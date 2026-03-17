@@ -80,7 +80,7 @@ select {
     position: sticky;
     top: 0;
     z-index: 200;
-    background: rgba(255, 255, 255, 0.88);
+    background:  #F6CE28;
     backdrop-filter: blur(14px);
     border-bottom: 1px solid rgba(120, 98, 44, 0.08);
 }
@@ -1053,5 +1053,329 @@ select {
     .hero-swiper .swiper-slide .hero-copy,
     .hero-swiper .swiper-slide .hero-panel {
         opacity: 1 !important;
+    }
+}
+/* =========================================================
+   WCAG 2.2 AA-oriented accessibility override
+   Paste this at the END of your current CSS file
+   ========================================================= */
+
+:root {
+    --text-main: #221d14;
+    --text-soft: #4f4535;
+    --text-light: #4f4535;
+    --border-soft: rgba(82, 68, 31, 0.24);
+    --glass-border: rgba(99, 84, 41, 0.35);
+    --control-border: #7a6840;
+    --focus-ring: #111111;
+    --focus-offset: #fffdf8;
+    --link-color: #6b5200;
+}
+
+/* Prefer no smooth motion by default; enable only when motion is allowed */
+html {
+    scroll-behavior: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html {
+        scroll-behavior: smooth;
+    }
+}
+
+body.site-body {
+    line-height: 1.7;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+/* Better readable line length */
+p,
+li {
+    max-width: 72ch;
+}
+
+/* Prevent sticky header from obscuring anchor targets */
+main [id] {
+    scroll-margin-top: 7rem;
+}
+
+/* Header contrast */
+.site-header {
+    background: rgba(246, 206, 40, 0.97);
+    border-bottom: 2px solid rgba(82, 68, 31, 0.18);
+}
+
+/* Small text contrast improvements */
+.site-nav a,
+.brand-tag,
+.panel-kicker,
+.hero-stat-label,
+.movie-meta,
+.path-number,
+.footer-inner a {
+    color: var(--text-main);
+}
+
+/* Navigation targets */
+.site-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 0.25rem;
+    font-weight: 800;
+}
+
+/* Make non-button links not rely on color alone */
+a[href]:not(.button):not(.brand):not(.site-nav a) {
+    color: var(--link-color);
+    text-decoration-line: underline;
+    text-decoration-thickness: 0.08em;
+    text-underline-offset: 0.18em;
+    text-decoration-color: currentColor;
+}
+
+/* Larger target sizes */
+.button,
+.site-nav a,
+.brand,
+.footer-inner a,
+.skip-link {
+    min-width: 44px;
+    min-height: 44px;
+}
+
+/* Stronger borders for non-text contrast */
+.button-secondary,
+.button-outline,
+.button-outline-light,
+.hero-panel,
+.movie-card,
+.caption-card,
+.benefit-card,
+.path-card,
+.hero-stats,
+.caption-side-note,
+.hero-swiper {
+    border-color: rgba(82, 68, 31, 0.18);
+}
+
+/* Buttons */
+.button-primary,
+.button-gold {
+    color: var(--text-main);
+}
+
+.button-secondary,
+.button-outline,
+.button-outline-light {
+    border-color: var(--control-border);
+    color: var(--text-main);
+}
+
+/* Clear disabled state */
+.button:disabled,
+[aria-disabled="true"] {
+    opacity: 0.65;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* Global keyboard focus */
+:where(
+    a[href],
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [tabindex]:not([tabindex="-1"]),
+    .swiper-pagination-bullet
+):focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 6px var(--focus-offset);
+    border-radius: 14px;
+}
+
+/* Skip link must be very obvious */
+.skip-link:focus {
+    left: 16px;
+    top: 16px;
+    box-shadow: 0 0 0 4px #ffffff, 0 0 0 7px #111111;
+}
+
+/* Inputs and form controls if/when added later */
+input,
+select,
+textarea {
+    min-height: 44px;
+    border: 2px solid var(--control-border);
+    border-radius: 12px;
+    background: #ffffff;
+    color: var(--text-main);
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: #635746;
+    opacity: 1;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    background: #ffffff;
+}
+
+/* Hero readability */
+.hero-copy h1 {
+    max-width: 11.5ch;
+    line-height: 1.04;
+    letter-spacing: -0.04em;
+}
+
+.hero-text,
+.panel-copy,
+.section-text,
+.movie-card-body p,
+.caption-card p,
+.benefit-card p,
+.path-card p,
+.caption-side-note p {
+    color: var(--text-soft);
+    line-height: 1.72;
+}
+
+/* Hero pagination: bigger click targets */
+.hero-pagination {
+    min-height: 44px;
+    padding: 4px 8px;
+    background: rgba(255, 255, 255, 0.92);
+    border-color: rgba(82, 68, 31, 0.25);
+}
+
+.hero-pagination .swiper-pagination-bullet {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    margin: 0 !important;
+    background: transparent !important;
+    opacity: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+}
+
+.hero-pagination .swiper-pagination-bullet::before {
+    content: "";
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    background: rgba(79, 69, 53, 0.45);
+    transition: all 0.2s ease;
+}
+
+.hero-pagination .swiper-pagination-bullet-active::before {
+    width: 24px;
+    background: var(--brand-yellow);
+    box-shadow: 0 0 0 1px rgba(82, 68, 31, 0.25);
+}
+
+/* Focus on bullets */
+.hero-pagination .swiper-pagination-bullet:focus-visible {
+    border-radius: 999px;
+}
+
+/* Hover only on hover-capable devices */
+@media (hover: hover) and (pointer: fine) {
+    .button:hover,
+    .button:focus-visible {
+        box-shadow: 0 10px 24px rgba(163, 134, 41, 0.18);
+    }
+}
+
+/* Mobile adjustments */
+@media (max-width: 980px) {
+    .site-nav a,
+    .button,
+    .button-large {
+        min-height: 48px;
+    }
+
+    .hero-stats {
+        gap: 16px;
+    }
+}
+
+@media (max-width: 760px) {
+    body.site-body {
+        line-height: 1.75;
+    }
+
+    .hero-copy h1 {
+        max-width: 12ch;
+        font-size: clamp(2rem, 9vw, 3rem);
+        line-height: 1.06;
+    }
+
+    .hero-text,
+    .section-text,
+    .panel-copy,
+    .caption-side-note p {
+        font-size: 1rem;
+    }
+
+    .hero-pagination {
+        min-height: 48px;
+    }
+
+    .hero-pagination .swiper-pagination-bullet {
+        width: 48px;
+        height: 48px;
+    }
+}
+
+/* Strong reduced-motion mode */
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto !important;
+    }
+
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* Windows high-contrast / forced colors support */
+@media (forced-colors: active) {
+    :where(
+        a[href],
+        button,
+        input,
+        select,
+        textarea,
+        summary,
+        [tabindex]:not([tabindex="-1"])
+    ):focus {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+    }
+
+    .button,
+    .hero-panel,
+    .movie-card,
+    .caption-card,
+    .benefit-card,
+    .path-card,
+    .hero-stats,
+    .caption-side-note {
+        forced-color-adjust: auto;
     }
 }
