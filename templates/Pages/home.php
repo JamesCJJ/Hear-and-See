@@ -29,7 +29,7 @@ $this->assign(
             <a href="#why-it-matters">Why it matters</a>
             <a href="#explore">Explore</a>
             <a href="#next-step">Next step</a>
-            <a href="/auth">Account</a>
+            <?= $this->Html->link('Account', ['controller' => 'Users', 'action' => 'auth']) ?>
         </nav>
 
         <div class="header-actions">
