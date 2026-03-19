@@ -10,6 +10,7 @@ use Cake\Core\Configure;
 $this->assign('title', 'Account');
 $recaptchaSiteKey = (string)Configure::read('Recaptcha.siteKey', '');
 $this->append('script', '<script src="https://www.google.com/recaptcha/api.js" async defer></script>');
+$this->append('css', $this->Html->css('auth'));
 ?>
 
 <main id="main-content" class="auth-main">

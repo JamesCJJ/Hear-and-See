@@ -5,6 +5,7 @@
  */
 
 $this->assign('title', 'Reset password');
+$this->append('css', $this->Html->css('auth'));
 ?>
 
 <main id="main-content" class="auth-main">

@@ -5,6 +5,7 @@
  */
 
 $this->assign('title', 'Dashboard');
+$this->append('css', $this->Html->css('auth'));
 ?>
 
 <main id="main-content" class="auth-main">
