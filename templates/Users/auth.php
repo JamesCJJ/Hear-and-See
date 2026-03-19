@@ -15,6 +15,10 @@ $this->append('css', $this->Html->css('auth'));
 
 <main id="main-content" class="auth-main">
     <div class="auth-container">
+        <div class="auth-back">
+            <?= $this->Html->link('← Back to Home', '/', ['class' => 'auth-back-link']) ?>
+        </div>
+
         <h1>Account</h1>
 
         <div class="auth-tabs">
