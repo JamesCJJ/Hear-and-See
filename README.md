@@ -51,6 +51,13 @@ Read and edit the environment specific `config/app_local.php` and set up the
 `'Datasources'` and any other configuration relevant for your application.
 Other environment agnostic settings can be changed in `config/app.php`.
 
+### Contact form
+
+- Page: `/contact` (also linked from the home page as **Contact**).
+- **reCAPTCHA**: uses the same keys as login/register (`Recaptcha` in `app_local.php`).
+- **Email**: set `Contact.adminEmail` in `app_local.php` (or env `CONTACT_ADMIN_EMAIL`) to the address that should receive messages. Configure `EmailTransport` / `Email` in `app_local.php` for SMTP if needed.
+- If no admin email is set or sending fails, the message is logged to `logs/contact.log`.
+
 ## Layout
 
 The app skeleton uses [Milligram](https://milligram.io/) (v1.3) minimalist CSS

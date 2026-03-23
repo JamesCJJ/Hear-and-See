@@ -62,6 +62,7 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/register', ['controller' => 'Users', 'action' => 'register']);
         $builder->connect('/dashboard', ['controller' => 'Users', 'action' => 'dashboard']);
         $builder->connect('/reset-password/*', ['controller' => 'Users', 'action' => 'resetPassword']);
+        $builder->connect('/contact', ['controller' => 'Contact', 'action' => 'index']);
 
         /*
          * ...and connect the rest of 'Pages' controller's URLs.

@@ -3,6 +3,8 @@
  * @var \App\View\AppView $this
  */
 
+$authUser = $this->request->getSession()->read('Auth.user');
+
 $this->assign('title', 'Hear and See | Has Captions');
 $this->assign(
     'metaDescription',
@@ -24,19 +26,30 @@ $this->assign(
         </a>
 
         <nav class="site-nav" aria-label="Primary navigation">
-            <a href="#featured">Featured</a>
-            <a href="#caption-types">Caption types</a>
-            <a href="#why-it-matters">Why it matters</a>
-            <a href="#explore">Explore</a>
-            <a href="#next-step">Next step</a>
-            <?= $this->Html->link('Account', ['controller' => 'Users', 'action' => 'auth']) ?>
+            <div class="site-nav-primary">
+                <a href="#featured">Featured</a>
+                <a href="#caption-types">Caption types</a>
+                <a href="#why-it-matters">Why it matters</a>
+                <a href="#explore">Explore</a>
+                <a href="#next-step">Next step</a>
+            </div>
+            <span class="site-nav-sep" aria-hidden="true"></span>
+            <div class="site-nav-utility">
+                <?= $this->Html->link('Contact us', ['controller' => 'Contact', 'action' => 'index']) ?>
+                <?php if ($authUser) : ?>
+                    <?= $this->Html->link('Account', ['controller' => 'Users', 'action' => 'dashboard']) ?>
+                    <?= $this->Html->link('Log out', ['controller' => 'Users', 'action' => 'logout'], ['class' => 'nav-logout']) ?>
+                <?php else : ?>
+                    <?= $this->Html->link('Account', ['controller' => 'Users', 'action' => 'auth']) ?>
+                <?php endif; ?>
+            </div>
         </nav>
 
         <div class="header-actions">
-            <a class="button button-secondary" href="https://hearandsee.com.au/" target="_blank" rel="noopener">
+            <a class="button button-secondary button-header" href="https://hearandsee.com.au/" target="_blank" rel="noopener">
                 Current site
             </a>
-            <a class="button button-primary" href="#featured">
+            <a class="button button-primary button-header" href="#featured">
                 Start browsing
             </a>
         </div>

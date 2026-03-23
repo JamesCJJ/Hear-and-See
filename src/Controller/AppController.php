@@ -17,6 +17,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use Cake\Controller\Controller;
+use Cake\Core\Configure;
 
 /**
  * Application Controller
@@ -48,5 +49,35 @@ class AppController extends Controller
          * see https://book.cakephp.org/5/en/controllers/components/form-protection.html
          */
         //$this->loadComponent('FormProtection');
+    }
+
+    /**
+     * Verify Google reCAPTCHA v2 response token.
+     */
+    protected function verifyRecaptchaResponse(string $token): bool
+    {
+        $secret = (string)Configure::read('Recaptcha.secretKey', '');
+
+        if ($secret === '' || $secret === 'YOUR_RECAPTCHA_SECRET_KEY') {
+            return true;
+        }
+
+        if ($token === '') {
+            return false;
+        }
+
+        $response = @file_get_contents(
+            'https://www.google.com/recaptcha/api/siteverify?secret='
+            . urlencode($secret)
+            . '&response=' . urlencode($token)
+        );
+
+        if ($response === false) {
+            return false;
+        }
+
+        $data = json_decode($response, true);
+
+        return !empty($data['success']);
     }
 }

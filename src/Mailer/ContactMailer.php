@@ -1,0 +1,32 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Mailer;
+
+use Cake\Mailer\Mailer;
+
+class ContactMailer extends Mailer
+{
+    /**
+     * Send a contact form message to the site admin.
+     *
+     * @param array<string, string> $data Must include _admin_to, name, email, subject, message; optional phone.
+     */
+    public function inquiry(array $data): void
+    {
+        $adminTo = (string)($data['_admin_to'] ?? '');
+        $viewData = $data;
+        unset($viewData['_admin_to']);
+
+        $this->viewBuilder()
+            ->setTemplate('contact')
+            ->setLayout('default')
+            ->setEmailFormat('both');
+
+        $this
+            ->setTo($adminTo)
+            ->setReplyTo($viewData['email'], $viewData['name'])
+            ->setSubject('[Hear and See — Contact] ' . $viewData['subject'])
+            ->setViewVars($viewData);
+    }
+}

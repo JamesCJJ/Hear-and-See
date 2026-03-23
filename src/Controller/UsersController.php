@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use Cake\Core\Configure;
 use Cake\Routing\Router;
 use Cake\I18n\FrozenTime;
 
@@ -15,33 +14,17 @@ class UsersController extends AppController
         $this->loadComponent('Flash');
     }
 
-    private function verifyRecaptcha(string $token): bool
-    {
-        $secret = (string)Configure::read('Recaptcha.secretKey', '');
-
-        if ($secret === '' || $secret === 'YOUR_RECAPTCHA_SECRET_KEY') {
-            return true;
-        }
-
-        $response = @file_get_contents(
-            'https://www.google.com/recaptcha/api/siteverify?secret='
-            . urlencode($secret)
-            . '&response=' . urlencode($token)
-        );
-
-        if ($response === false) {
-            return false;
-        }
-
-        $data = json_decode($response, true);
-
-        return !empty($data['success']);
-    }
-
     public function auth()
     {
         $mode = (string)$this->request->getQuery('mode', 'login');
         $user = $this->Users->newEmptyEntity();
+        $session = $this->request->getSession();
+
+        if (!$this->request->is('post') && $session->check('Auth.user')) {
+            if (in_array($mode, ['login', 'register'], true)) {
+                return $this->redirect(['action' => 'dashboard']);
+            }
+        }
 
         if ($this->request->is('post')) {
             $formType = (string)$this->request->getData('form_type', 'login');
@@ -49,7 +32,7 @@ class UsersController extends AppController
 
             if ($formType === 'register') {
                 $recaptchaToken = (string)$this->request->getData('g-recaptcha-response', '');
-                if (!$this->verifyRecaptcha($recaptchaToken)) {
+                if (!$this->verifyRecaptchaResponse($recaptchaToken)) {
                     $this->Flash->error('Please complete the reCAPTCHA.');
                     $this->set(compact('user', 'mode'));
 
@@ -72,7 +55,7 @@ class UsersController extends AppController
                 $this->Flash->error('Unable to register. Please fix the errors and try again.');
             } elseif ($formType === 'login') {
                 $recaptchaToken = (string)$this->request->getData('g-recaptcha-response', '');
-                if (!$this->verifyRecaptcha($recaptchaToken)) {
+                if (!$this->verifyRecaptchaResponse($recaptchaToken)) {
                     $this->Flash->error('Please complete the reCAPTCHA.');
                     $this->set(compact('user', 'mode'));
 

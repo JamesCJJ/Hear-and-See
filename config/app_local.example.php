@@ -94,4 +94,12 @@ return [
             'url' => env('EMAIL_TRANSPORT_DEFAULT_URL', null),
         ],
     ],
+
+    /*
+     * Contact form messages are emailed to this address (see ContactController).
+     * If empty, submissions are only written to logs/logs/contact.log.
+     */
+    'Contact' => [
+        'adminEmail' => env('CONTACT_ADMIN_EMAIL', ''),
+    ],
 ];

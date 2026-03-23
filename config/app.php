@@ -249,6 +249,14 @@ return [
      * easier. Each profile accepts a number of keys. See `Cake\Mailer\Mailer`
      * for more information.
      */
+    /*
+     * Contact form: inbound messages are sent to this address via Email.default transport.
+     * Override in app_local.php or set env CONTACT_ADMIN_EMAIL.
+     */
+    'Contact' => [
+        'adminEmail' => env('CONTACT_ADMIN_EMAIL', ''),
+    ],
+
     'Email' => [
         'default' => [
             'transport' => 'default',
@@ -362,6 +370,14 @@ return [
             'scopes' => null,
             'levels' => ['warning', 'error', 'critical', 'alert', 'emergency'],
         ],
+        'contact' => [
+            'className' => FileLog::class,
+            'path' => LOGS,
+            'file' => 'contact',
+            'url' => env('LOG_CONTACT_URL', null),
+            'scopes' => ['contact'],
+            'levels' => ['notice', 'info', 'debug', 'warning', 'error'],
+        ],
         // To enable this dedicated query log, you need to set your datasource's log flag to true
         'queries' => [
             'className' => FileLog::class,
@@ -417,7 +433,14 @@ return [
      * To use database sessions, load the SQL file located at config/schema/sessions.sql
      */
     'Session' => [
-        'defaults' => 'php',
+        'defaults' => 'cake',
+        // Idle timeout in minutes (session expires if unused this long).
+        'timeout' => 10080,
+        'ini' => [
+            // Keep the session cookie across browser restarts (seconds). Should be >= timeout * 60.
+            'session.cookie_lifetime' => 60 * 60 * 24 * 14,
+            'session.cookie_samesite' => 'Lax',
+        ],
     ],
 
     /**
