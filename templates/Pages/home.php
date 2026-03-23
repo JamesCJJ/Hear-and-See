@@ -3,14 +3,21 @@
  * @var \App\View\AppView $this
  */
 
-$this->assign('title', 'Hear and See | Full Version');
+$this->assign('title', 'Hear and See | Find captioned sessions faster');
 $this->assign(
     'metaDescription',
-    'Browse captioned movie screenings in a visually engaging poster-based grid with clear caption labels and accessible details pages.'
+    'Find open-captioned and subtitled movie sessions faster with live listings, cinema filters, and a more visual browsing experience.'
 );
 
 $liteUrl = 'https://hearandsee.com.au/';
 $authUser = $this->request->getAttribute('identity');
+
+$quickStats = [
+    ['value' => '118', 'label' => 'sessions this week'],
+    ['value' => '24', 'label' => 'titles now showing'],
+    ['value' => '31', 'label' => 'cinemas tracked'],
+    ['value' => '8', 'label' => 'new sessions today'],
+];
 
 $featuredMovies = [
     [
@@ -19,7 +26,11 @@ $featuredMovies = [
         'poster' => 'posters/wicked.jpg',
         'poster_alt' => 'Poster for Wicked showing the two lead characters against a dramatic fantasy backdrop.',
         'caption_types' => ['Open Captions'],
-        'summary' => 'A visually rich musical fantasy with selected captioned screenings for subtitle-dependent viewers.',
+        'summary' => 'A visually rich musical fantasy with strong evening availability this week.',
+        'cinema' => 'HOYTS Melbourne Central',
+        'suburb' => 'Melbourne CBD',
+        'next_session' => 'Tonight · 7:20 PM',
+        'status' => 'Popular tonight',
     ],
     [
         'slug' => 'inside-out-2',
@@ -27,7 +38,11 @@ $featuredMovies = [
         'poster' => 'posters/inside-out-2.jpg',
         'poster_alt' => 'Poster for Inside Out 2 featuring colourful animated emotion characters.',
         'caption_types' => ['Open Captions'],
-        'summary' => 'A family-friendly animated feature with accessible sessions that are easy to spot in the full view.',
+        'summary' => 'A family-friendly pick with daytime captioned sessions across multiple cinemas.',
+        'cinema' => 'Village Southland',
+        'suburb' => 'Cheltenham',
+        'next_session' => 'Tomorrow · 1:40 PM',
+        'status' => 'Family favourite',
     ],
     [
         'slug' => 'parasite',
@@ -35,7 +50,11 @@ $featuredMovies = [
         'poster' => 'posters/parasite.jpg',
         'poster_alt' => 'Poster for Parasite showing the ensemble cast in a tense outdoor setting.',
         'caption_types' => ['Subtitles'],
-        'summary' => 'An acclaimed Korean film presented with subtitles for audiences who rely on readable dialogue.',
+        'summary' => 'A subtitled thriller with limited but high-demand boutique cinema sessions.',
+        'cinema' => 'Lido Cinemas',
+        'suburb' => 'Hawthorn',
+        'next_session' => 'Fri · 8:45 PM',
+        'status' => 'Limited release',
     ],
     [
         'slug' => 'spirited-away',
@@ -43,7 +62,11 @@ $featuredMovies = [
         'poster' => 'posters/spirited-away.jpg',
         'poster_alt' => 'Poster for Spirited Away showing Chihiro in front of the illuminated bathhouse.',
         'caption_types' => ['Subtitles'],
-        'summary' => 'A beloved Japanese animated classic with subtitled screenings in an accessible entertainment-hub layout.',
+        'summary' => 'A returning animated classic with strong after-work and weekend demand.',
+        'cinema' => 'ACMI',
+        'suburb' => 'Fed Square',
+        'next_session' => 'Sat · 5:10 PM',
+        'status' => 'Back on screen',
     ],
     [
         'slug' => 'dune-part-two',
@@ -51,7 +74,11 @@ $featuredMovies = [
         'poster' => 'posters/dune-part-two.jpg',
         'poster_alt' => 'Poster for Dune Part Two showing the main characters in desert tones.',
         'caption_types' => ['Open Captions', 'Subtitles'],
-        'summary' => 'An epic large-format release where clear caption information helps viewers compare session types quickly.',
+        'summary' => 'Large-format blockbuster sessions with both caption formats in selected locations.',
+        'cinema' => 'HOYTS Highpoint',
+        'suburb' => 'Maribyrnong',
+        'next_session' => 'Tonight · 8:10 PM',
+        'status' => 'Most sessions',
     ],
     [
         'slug' => 'your-name',
@@ -59,7 +86,95 @@ $featuredMovies = [
         'poster' => 'posters/your-name.jpg',
         'poster_alt' => 'Poster for Your Name featuring the two protagonists under a bright sky.',
         'caption_types' => ['Subtitles'],
-        'summary' => 'A popular Japanese animated romance surfaced in a poster-based browsing experience rather than a text-only list.',
+        'summary' => 'A frequently requested subtitled romance with strong evening traffic.',
+        'cinema' => 'Cinema Nova',
+        'suburb' => 'Carlton',
+        'next_session' => 'Sun · 6:30 PM',
+        'status' => 'Trending',
+    ],
+];
+
+$recentSessions = [
+    [
+        'movie' => 'Wicked',
+        'slug' => 'wicked',
+        'date' => 'Today',
+        'time' => '7:20 PM',
+        'cinema' => 'HOYTS Melbourne Central',
+        'suburb' => 'Melbourne CBD',
+        'caption' => 'Open Captions',
+    ],
+    [
+        'movie' => 'Dune: Part Two',
+        'slug' => 'dune-part-two',
+        'date' => 'Today',
+        'time' => '8:10 PM',
+        'cinema' => 'HOYTS Highpoint',
+        'suburb' => 'Maribyrnong',
+        'caption' => 'Open Captions',
+    ],
+    [
+        'movie' => 'Parasite',
+        'slug' => 'parasite',
+        'date' => 'Friday',
+        'time' => '8:45 PM',
+        'cinema' => 'Lido Cinemas',
+        'suburb' => 'Hawthorn',
+        'caption' => 'Subtitles',
+    ],
+    [
+        'movie' => 'Inside Out 2',
+        'slug' => 'inside-out-2',
+        'date' => 'Tomorrow',
+        'time' => '1:40 PM',
+        'cinema' => 'Village Southland',
+        'suburb' => 'Cheltenham',
+        'caption' => 'Open Captions',
+    ],
+    [
+        'movie' => 'Spirited Away',
+        'slug' => 'spirited-away',
+        'date' => 'Saturday',
+        'time' => '5:10 PM',
+        'cinema' => 'ACMI',
+        'suburb' => 'Fed Square',
+        'caption' => 'Subtitles',
+    ],
+    [
+        'movie' => 'Your Name',
+        'slug' => 'your-name',
+        'date' => 'Sunday',
+        'time' => '6:30 PM',
+        'cinema' => 'Cinema Nova',
+        'suburb' => 'Carlton',
+        'caption' => 'Subtitles',
+    ],
+];
+
+$cinemaGroups = [
+    [
+        'name' => 'HOYTS',
+        'coverage' => '12 sites tracked',
+        'note' => 'Best for high-volume releases and frequent open-caption sessions.',
+        'tags' => ['Open Captions', 'Blockbusters', 'CBD + West'],
+    ],
+    [
+        'name' => 'Village',
+        'coverage' => '9 sites tracked',
+        'note' => 'Strong family, animated and mainstream evening session coverage.',
+        'tags' => ['Family picks', 'South-east', 'Weekend traffic'],
+    ],
+    [
+        'name' => 'Palace / Boutique',
+        'coverage' => '6 sites tracked',
+        'note' => 'Good for international, festival and subtitled language films.',
+        'tags' => ['Subtitles', 'Art-house', 'Limited runs'],
+    ],
+    [
+        'name' => 'Independent venues',
+        'coverage' => '4 venues tracked',
+        'note' => 'Special events, seasonal re-releases and one-off accessible screenings.',
+        'tags' => ['Events', 'Classics', 'One-off sessions'],
     ],
 ];
 ?>
@@ -93,23 +208,16 @@ $featuredMovies = [
             <div class="nav-shell" id="nav-shell">
                 <nav class="site-nav" id="site-nav" aria-label="Primary navigation">
                     <div class="site-nav-primary">
-                        <a href="#featured" data-nav-link>Featured</a>
-                        <a href="#caption-types" data-nav-link>Caption types</a>
-                        <a href="#why-it-matters" data-nav-link>Why it matters</a>
-                        <a href="#explore" data-nav-link>Explore</a>
-                        <a href="#next-step" data-nav-link>Next step</a>
+                        <a href="#now-showing" data-nav-link>Now showing</a>
+                        <a href="#sessions" data-nav-link>Sessions</a>
+                        <a href="#cinemas" data-nav-link>Cinemas</a>
+                        <a href="#alerts" data-nav-link>Alerts</a>
                     </div>
 
                     <span class="site-nav-sep" aria-hidden="true"></span>
 
                     <div class="site-nav-utility">
-                        <?= $this->Html->link('Contact us', ['controller' => 'Contact', 'action' => 'index']) ?>
-                        <?php if ($authUser) : ?>
-                            <?= $this->Html->link('Account', ['controller' => 'Users', 'action' => 'dashboard']) ?>
-                            <?= $this->Html->link('Log out', ['controller' => 'Users', 'action' => 'logout'], ['class' => 'nav-logout']) ?>
-                        <?php else : ?>
-                            <?= $this->Html->link('Account', ['controller' => 'Users', 'action' => 'auth']) ?>
-                        <?php endif; ?>
+                        <?= $this->Html->link('Help', ['controller' => 'Contact', 'action' => 'index']) ?>
                     </div>
                 </nav>
             </div>
@@ -118,9 +226,14 @@ $featuredMovies = [
                 <a class="button button-secondary button-header" href="<?= h($liteUrl) ?>" target="_blank" rel="noopener">
                     Current site
                 </a>
-                <a class="button button-primary button-header" href="#featured">
-                    Start browsing
+                <a class="button button-primary button-header" href="#sessions">
+                    Browse sessions
                 </a>
+                <?php if ($authUser) : ?>
+                    <?= $this->Html->link('Account', ['controller' => 'Users', 'action' => 'dashboard'], ['class' => 'header-account-link']) ?>
+                <?php else : ?>
+                    <?= $this->Html->link('Account', ['controller' => 'Users', 'action' => 'auth'], ['class' => 'header-account-link']) ?>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -131,7 +244,7 @@ $featuredMovies = [
 
     <div class="nav-scrim" aria-hidden="true"></div>
 
-    <section class="hs-hero section" id="top">
+    <section class="hs-hero hero-section section" id="top">
         <div class="hero-blur hero-blur-a" aria-hidden="true"></div>
         <div class="hero-blur hero-blur-b" aria-hidden="true"></div>
         <div class="hero-grid-overlay" aria-hidden="true"></div>
@@ -140,58 +253,80 @@ $featuredMovies = [
 
         <div class="container hs-hero-layout">
             <div class="hs-hero-copy reveal">
-                <p class="eyebrow">Full Version</p>
-                <h1>Browse captioned movies in a visual, accessible full view</h1>
-                <p class="section-text">
-                    Hear and See helps subtitle-dependent viewers discover captioned screenings faster through a modern,
-                    poster-based browsing experience. Instead of scanning a wall of text, users can explore movies by title,
-                    poster and caption type in one responsive interface.
+                <p class="eyebrow">Live platform</p>
+                <h1>Find captioned movie sessions faster</h1>
+                <p class="section-text hs-hero-subtext">
+                    Search movies, cinemas and upcoming captioned sessions in a more visual, user-first experience built for
+                    subtitle-dependent audiences.
                 </p>
 
-                <div class="hs-hero-actions">
-                    <a class="button button-primary" href="#featured">Browse featured movies</a>
-                    <a class="button button-secondary" href="<?= h($liteUrl) ?>" target="_blank" rel="noopener">
-                        Open lite version
-                    </a>
-                </div>
+                <form class="hs-search-form" action="<?= $this->Url->build('/movies') ?>" method="get" role="search">
+                    <div class="hs-search-input-wrap">
+                        <span class="hs-search-icon" aria-hidden="true">⌕</span>
+                        <input
+                            type="search"
+                            name="q"
+                            class="hs-search-input"
+                            placeholder="Search movies, cinemas or suburbs"
+                            aria-label="Search movies, cinemas or suburbs"
+                        >
+                    </div>
+                    <button type="submit" class="button button-primary hs-search-submit">Search</button>
+                </form>
 
-                <ul class="hs-hero-points" aria-label="Key features">
-                    <li>Poster-based movie discovery</li>
-                    <li>Clear text badges for caption types</li>
-                    <li>Accessible single movie detail pages</li>
-                </ul>
+                <div class="hs-filter-chip-row" aria-label="Quick filters">
+                    <a class="hs-filter-chip" href="<?= $this->Url->build('/movies?caption=open-captions') ?>">Open Captions</a>
+                    <a class="hs-filter-chip" href="<?= $this->Url->build('/movies?caption=subtitles') ?>">Subtitles</a>
+                    <a class="hs-filter-chip" href="#sessions">Today</a>
+                    <a class="hs-filter-chip" href="#cinemas">Near me</a>
+                </div>
             </div>
 
-            <div class="hs-hero-panel reveal" aria-hidden="true">
-                <div class="hs-hero-card">
-                    <span class="hs-mini-label">Accessible browsing</span>
-                    <strong>Interactive Movie Grid</strong>
-                    <p>Find open-captioned and subtitled screenings quickly in a full entertainment-hub experience.</p>
+            <div class="hs-hero-media hero-panel reveal" aria-label="Featured activity">
+                <div class="hs-highlight-card">
+                    <div class="hs-highlight-top">
+                        <span class="hs-highlight-pill">Tonight in Melbourne</span>
+                        <span class="hs-highlight-status">Live</span>
+                    </div>
+
+                    <h2>Fast access to the next available captioned sessions</h2>
+                    <p>
+                        Jump straight to what is screening now, what was recently added, and which cinemas have the strongest
+                        accessible coverage this week.
+                    </p>
+
+                    <div class="hs-highlight-actions">
+                        <a class="button button-primary" href="#sessions">View latest sessions</a>
+                        <a class="button button-secondary" href="#now-showing">Explore movies</a>
+                    </div>
                 </div>
 
-                <div class="hs-hero-card">
-                    <span class="hs-mini-label">Responsive layout</span>
-                    <strong>Desktop to mobile</strong>
-                    <p>Semantic cards and flexible layout support browsing across desktop, tablet and mobile screens.</p>
+                <div class="hero-stats hs-live-strip reveal" aria-label="Platform summary">
+                    <?php foreach ($quickStats as $stat): ?>
+                        <article class="hs-stat-card">
+                            <strong><?= h($stat['value']) ?></strong>
+                            <span><?= h($stat['label']) ?></span>
+                        </article>
+                    <?php endforeach; ?>
                 </div>
             </div>
         </div>
     </section>
 
-    <section id="featured" class="section hs-featured-section" aria-labelledby="featured-heading">
+    <section id="now-showing" class="section hs-content-section" aria-labelledby="now-showing-heading">
         <div class="container">
             <div class="section-heading reveal">
-                <p class="eyebrow">Featured</p>
-                <h2 id="featured-heading">Interactive Movie Grid</h2>
+                <p class="eyebrow">Now showing</p>
+                <h2 id="now-showing-heading">Browse popular captioned titles</h2>
                 <p class="section-text">
-                    Browse captioned screenings through semantic movie cards with poster images, meaningful alt text,
-                    real-text movie titles and clearly labelled caption types.
+                    Discover what is available now, compare caption formats quickly, and jump into session details without
+                    scanning long text-heavy listings.
                 </p>
             </div>
 
-            <div class="movies-grid" aria-label="Featured movie results">
+            <div class="hs-movie-grid" aria-label="Now showing titles">
                 <?php foreach ($featuredMovies as $movie): ?>
-                    <article class="movie-grid-card reveal" data-tilt-card>
+                    <article class="movie-grid-card movie-card reveal" data-tilt-card>
                         <a
                             class="movie-card-link"
                             href="<?= $this->Url->build('/movies/' . $movie['slug']) ?>"
@@ -203,10 +338,17 @@ $featuredMovies = [
                                     'class' => 'movie-poster-image',
                                     'loading' => 'lazy',
                                 ]) ?>
+
+                                <div class="hs-movie-status-badge">
+                                    <?= h($movie['status']) ?>
+                                </div>
                             </div>
 
                             <div class="movie-card-content">
-                                <h3 class="movie-title"><?= h($movie['title']) ?></h3>
+                                <div class="hs-movie-head">
+                                    <h3 class="movie-title"><?= h($movie['title']) ?></h3>
+                                    <span class="hs-save-chip">Save</span>
+                                </div>
 
                                 <div class="movie-badges" aria-label="Caption types">
                                     <?php foreach ($movie['caption_types'] as $type): ?>
@@ -215,7 +357,14 @@ $featuredMovies = [
                                 </div>
 
                                 <p class="movie-summary"><?= h($movie['summary']) ?></p>
-                                <span class="movie-details-link">View movie details</span>
+
+                                <div class="hs-movie-meta">
+                                    <span><?= h($movie['cinema']) ?></span>
+                                    <span><?= h($movie['suburb']) ?></span>
+                                    <span><?= h($movie['next_session']) ?></span>
+                                </div>
+
+                                <span class="movie-details-link">View sessions</span>
                             </div>
                         </a>
                     </article>
@@ -224,116 +373,130 @@ $featuredMovies = [
         </div>
     </section>
 
-    <section id="caption-types" class="section" aria-labelledby="caption-types-heading">
+    <section id="sessions" class="section hs-content-section hs-sessions-section" aria-labelledby="sessions-heading">
         <div class="container">
             <div class="section-heading reveal">
-                <p class="eyebrow">Caption types</p>
-                <h2 id="caption-types-heading">Understand the difference at a glance</h2>
+                <p class="eyebrow">Recently added</p>
+                <h2 id="sessions-heading">Latest captioned sessions</h2>
                 <p class="section-text">
-                    Caption information is shown as clear text badges on each card so users do not need to rely on icons alone.
+                    A live-looking feed of recently surfaced sessions helps the homepage feel active, current and worth
+                    revisiting throughout the week.
                 </p>
             </div>
 
-            <div class="hs-info-grid">
-                <article class="hs-info-card reveal" data-tilt-card>
-                    <span class="caption-badge">Open Captions</span>
+            <div class="hs-session-grid" aria-label="Recently added sessions">
+                <?php foreach ($recentSessions as $session): ?>
+                    <article class="hs-session-card reveal" data-tilt-card>
+                        <div class="hs-session-top">
+                            <span class="hs-session-date"><?= h($session['date']) ?></span>
+                            <span class="caption-badge"><?= h($session['caption']) ?></span>
+                        </div>
+
+                        <h3><?= h($session['movie']) ?></h3>
+
+                        <div class="hs-session-meta">
+                            <span><?= h($session['time']) ?></span>
+                            <span><?= h($session['cinema']) ?></span>
+                            <span><?= h($session['suburb']) ?></span>
+                        </div>
+
+                        <div class="hs-session-actions">
+                            <a class="button button-secondary hs-session-button" href="<?= $this->Url->build('/movies/' . $session['slug']) ?>">
+                                View details
+                            </a>
+                            <span class="hs-session-inline-link">Set alert</span>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    </section>
+
+    <section class="section hs-format-section" aria-labelledby="format-heading">
+        <div class="container">
+            <div class="section-heading reveal">
+                <p class="eyebrow">Browse faster</p>
+                <h2 id="format-heading">Choose a caption format and dive straight in</h2>
+                <p class="section-text">
+                    Keep educational content short and make the format cards act like real product entry points.
+                </p>
+            </div>
+
+            <div class="hs-format-grid">
+                <a class="hs-format-card reveal" href="<?= $this->Url->build('/movies?caption=open-captions') ?>" data-tilt-card>
+                    <span class="hs-format-icon" aria-hidden="true">OC</span>
                     <h3>Open Captions</h3>
-                    <p>
-                        Open Captions are visible on screen for everyone in the cinema. They support viewers who depend on
-                        readable dialogue and sound cues during a screening.
-                    </p>
-                </article>
+                    <p>Sessions where captions appear on screen for everyone in the cinema.</p>
+                    <span class="hs-format-link">Browse open-caption sessions</span>
+                </a>
 
-                <article class="hs-info-card reveal" data-tilt-card>
-                    <span class="caption-badge">Subtitles</span>
+                <a class="hs-format-card reveal" href="<?= $this->Url->build('/movies?caption=subtitles') ?>" data-tilt-card>
+                    <span class="hs-format-icon" aria-hidden="true">SUB</span>
                     <h3>Subtitles</h3>
-                    <p>
-                        Subtitles usually provide spoken dialogue in text form. They are particularly useful for films presented
-                        in languages other than English and for viewers who rely on text support.
-                    </p>
-                </article>
+                    <p>Great for international releases and language films with readable dialogue on screen.</p>
+                    <span class="hs-format-link">Browse subtitled movies</span>
+                </a>
             </div>
         </div>
     </section>
 
-    <section id="why-it-matters" class="section hs-why-section" aria-labelledby="why-it-matters-heading">
+    <section id="cinemas" class="section hs-content-section hs-cinema-section" aria-labelledby="cinemas-heading">
         <div class="container">
             <div class="section-heading reveal">
-                <p class="eyebrow">Why it matters</p>
-                <h2 id="why-it-matters-heading">From text-heavy listings to a modern entertainment hub</h2>
+                <p class="eyebrow">Cinemas</p>
+                <h2 id="cinemas-heading">Browse by cinema network</h2>
+                <p class="section-text">
+                    Many users start with a cinema or suburb rather than a movie title. This section makes the homepage feel
+                    closer to a real service platform.
+                </p>
             </div>
 
-            <div class="hs-why-grid">
-                <article class="hs-why-card reveal" data-tilt-card>
-                    <h3>Faster discovery</h3>
-                    <p>
-                        Users can identify a movie by poster and title first, then confirm caption type without scanning a long
-                        text list line by line.
-                    </p>
-                </article>
+            <div class="hs-cinema-grid">
+                <?php foreach ($cinemaGroups as $cinema): ?>
+                    <article class="hs-cinema-card reveal" data-tilt-card>
+                        <div class="hs-cinema-top">
+                            <h3><?= h($cinema['name']) ?></h3>
+                            <span class="hs-cinema-count"><?= h($cinema['coverage']) ?></span>
+                        </div>
 
-                <article class="hs-why-card reveal" data-tilt-card>
-                    <h3>Better accessibility</h3>
-                    <p>
-                        Real text labels, meaningful alt text and semantic structure improve clarity for assistive technologies
-                        and for users who need a more readable browsing experience.
-                    </p>
-                </article>
+                        <p><?= h($cinema['note']) ?></p>
 
-                <article class="hs-why-card reveal" data-tilt-card>
-                    <h3>More engaging experience</h3>
-                    <p>
-                        A visual grid feels closer to a contemporary cinema platform, helping Hear and See evolve beyond a
-                        simple table of screenings.
-                    </p>
-                </article>
-            </div>
-        </div>
-    </section>
+                        <div class="hs-cinema-tags">
+                            <?php foreach ($cinema['tags'] as $tag): ?>
+                                <span><?= h($tag) ?></span>
+                            <?php endforeach; ?>
+                        </div>
 
-    <section id="explore" class="section" aria-labelledby="explore-heading">
-        <div class="container">
-            <div class="section-heading reveal">
-                <p class="eyebrow">Explore</p>
-                <h2 id="explore-heading">Designed for accessible browsing across devices</h2>
-            </div>
-
-            <div class="hs-explore-grid">
-                <article class="hs-explore-card reveal" data-tilt-card>
-                    <h3>Desktop</h3>
-                    <p>Multi-column poster grid for quick comparison and efficient browsing.</p>
-                </article>
-
-                <article class="hs-explore-card reveal" data-tilt-card>
-                    <h3>Tablet</h3>
-                    <p>Flexible card layout that keeps caption badges visible and readable.</p>
-                </article>
-
-                <article class="hs-explore-card reveal" data-tilt-card>
-                    <h3>Mobile</h3>
-                    <p>Single-column stacked cards for easy scrolling, tapping and reading on smaller screens.</p>
-                </article>
+                        <a class="hs-cinema-link" href="#sessions">View matching sessions</a>
+                    </article>
+                <?php endforeach; ?>
             </div>
         </div>
     </section>
 
-    <section id="next-step" class="section hs-next-step-section" aria-labelledby="next-step-heading">
+    <section id="alerts" class="section hs-alerts-section" aria-labelledby="alerts-heading">
         <div class="container">
-            <div class="hs-next-step-card">
-                <div class="hs-next-step-copy reveal">
-                    <p class="eyebrow">Next step</p>
-                    <h2 id="next-step-heading">Go deeper with individual movie pages</h2>
+            <div class="hs-alerts-card reveal">
+                <div class="hs-alerts-copy">
+                    <p class="eyebrow">Alerts and saved items</p>
+                    <h2 id="alerts-heading">
+                        <?= $authUser ? 'Keep track of the titles and cinemas you care about' : 'Create an account to save titles and get alerts' ?>
+                    </h2>
                     <p class="section-text">
-                        Each movie card links to an accessible single page where users can view more details about that title,
-                        including screening context, caption information and next actions.
+                        <?= $authUser
+                            ? 'Your account area can become the place to manage saved movies, preferred caption formats and alerts for new sessions near you.'
+                            : 'A real operating product should help users come back. Alerts, saved titles and preferred locations make the platform useful beyond a single visit.' ?>
                     </p>
                 </div>
 
-                <div class="hs-next-step-actions reveal">
-                    <a class="button button-primary" href="#featured">Browse movies</a>
-                    <a class="button button-secondary" href="<?= h($liteUrl) ?>" target="_blank" rel="noopener">
-                        Visit original site
-                    </a>
+                <div class="hs-alerts-actions">
+                    <?php if ($authUser) : ?>
+                        <?= $this->Html->link('Open account dashboard', ['controller' => 'Users', 'action' => 'dashboard'], ['class' => 'button button-primary']) ?>
+                    <?php else : ?>
+                        <?= $this->Html->link('Create an account', ['controller' => 'Users', 'action' => 'auth'], ['class' => 'button button-primary']) ?>
+                    <?php endif; ?>
+
+                    <a class="button button-secondary" href="#sessions">Browse latest sessions</a>
                 </div>
             </div>
         </div>
@@ -343,14 +506,15 @@ $featuredMovies = [
         <div class="container">
             <div class="hs-contact-cta-card reveal">
                 <div class="hs-contact-cta-copy">
-                    <p class="eyebrow">Contact us</p>
-                    <h2 id="contact-cta-heading">Need help or want to share feedback?</h2>
+                    <p class="eyebrow">Need help?</p>
+                    <h2 id="contact-cta-heading">Missing a session or want to send feedback?</h2>
                     <p class="section-text">
-                        Visit the dedicated Contact page to get in touch, ask questions, or share feedback about accessible screenings.
+                        Keep the dedicated Contact page as the support entry point, while the homepage stays focused on live
+                        browsing, discovery and user tasks.
                     </p>
                 </div>
 
-                <div class="hs-contact-cta-actions reveal">
+                <div class="hs-contact-cta-actions">
                     <?= $this->Html->link(
                         'Go to contact page',
                         ['controller' => 'Contact', 'action' => 'index'],
