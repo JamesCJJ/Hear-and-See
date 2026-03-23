@@ -5,8 +5,10 @@
 
 $pageTitle = $this->fetch('title') ?: 'Hear and See';
 $metaDescription = trim((string)$this->fetch('metaDescription'));
+$liteUrl = 'https://hearandsee.com.au/';
+
 if ($metaDescription === '') {
-    $metaDescription = 'Find open caption and English-subtitled cinema sessions in Australia with a softer, more accessible onboarding experience.';
+    $metaDescription = 'Browse captioned movies through a more visual and accessible Hear and See experience.';
 }
 ?>
 <!DOCTYPE html>
@@ -18,9 +20,6 @@ if ($metaDescription === '') {
     <meta name="description" content="<?= h($metaDescription) ?>">
     <meta name="theme-color" content="#FAD02C">
     <?= $this->Html->meta('icon') ?>
-
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css">
 
     <?= $this->Html->css(['normalize.min', 'hearandsee-home']) ?>
 
@@ -34,9 +33,25 @@ if ($metaDescription === '') {
 <?= $this->Flash->render() ?>
 <?= $this->fetch('content') ?>
 
-<script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
+<footer class="hs-site-footer" aria-label="Site footer">
+    <div class="container">
+        <div class="hs-site-footer-inner">
+            <div class="hs-footer-copy">
+                <span class="hs-footer-badge">Hear and See</span>
+                <p class="hs-footer-text">
+                    © 2026 HEAR AND SEE - HAS CAPTIONS. Proudly powered by Sydney.
+                </p>
+            </div>
+
+            <nav class="hs-footer-links" aria-label="Footer links">
+                <a href="<?= $this->Url->build('/') ?>#featured">Featured</a>
+                <?= $this->Html->link('Contact', ['controller' => 'Contact', 'action' => 'index']) ?>
+                <a href="<?= h($liteUrl) ?>" target="_blank" rel="noopener">Lite version</a>
+            </nav>
+        </div>
+    </div>
+</footer>
+
 <?= $this->Html->script('hearandsee-home') ?>
 </body>
 </html>
