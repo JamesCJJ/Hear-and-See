@@ -3,427 +3,361 @@
  * @var \App\View\AppView $this
  */
 
-$authUser = $this->request->getSession()->read('Auth.user');
-
-$this->assign('title', 'Hear and See | Has Captions');
+$this->assign('title', 'Hear and See | Full Version');
 $this->assign(
     'metaDescription',
-    'A softer, more accessible Hear and See homepage concept that explains open captions and English subtitles while feeling more polished and mobile-friendly.'
+    'Browse captioned movie screenings in a visually engaging poster-based grid with clear caption labels and accessible details pages.'
 );
+
+$liteUrl = 'https://hearandsee.com.au/';
+$authUser = $this->request->getAttribute('identity');
+
+$featuredMovies = [
+    [
+        'slug' => 'wicked',
+        'title' => 'Wicked',
+        'poster' => 'posters/wicked.jpg',
+        'poster_alt' => 'Poster for Wicked showing the two lead characters against a dramatic fantasy backdrop.',
+        'caption_types' => ['Open Captions'],
+        'summary' => 'A visually rich musical fantasy with selected captioned screenings for subtitle-dependent viewers.',
+    ],
+    [
+        'slug' => 'inside-out-2',
+        'title' => 'Inside Out 2',
+        'poster' => 'posters/inside-out-2.jpg',
+        'poster_alt' => 'Poster for Inside Out 2 featuring colourful animated emotion characters.',
+        'caption_types' => ['Open Captions'],
+        'summary' => 'A family-friendly animated feature with accessible sessions that are easy to spot in the full view.',
+    ],
+    [
+        'slug' => 'parasite',
+        'title' => 'Parasite',
+        'poster' => 'posters/parasite.jpg',
+        'poster_alt' => 'Poster for Parasite showing the ensemble cast in a tense outdoor setting.',
+        'caption_types' => ['Subtitles'],
+        'summary' => 'An acclaimed Korean film presented with subtitles for audiences who rely on readable dialogue.',
+    ],
+    [
+        'slug' => 'spirited-away',
+        'title' => 'Spirited Away',
+        'poster' => 'posters/spirited-away.jpg',
+        'poster_alt' => 'Poster for Spirited Away showing Chihiro in front of the illuminated bathhouse.',
+        'caption_types' => ['Subtitles'],
+        'summary' => 'A beloved Japanese animated classic with subtitled screenings in an accessible entertainment-hub layout.',
+    ],
+    [
+        'slug' => 'dune-part-two',
+        'title' => 'Dune: Part Two',
+        'poster' => 'posters/dune-part-two.jpg',
+        'poster_alt' => 'Poster for Dune Part Two showing the main characters in desert tones.',
+        'caption_types' => ['Open Captions', 'Subtitles'],
+        'summary' => 'An epic large-format release where clear caption information helps viewers compare session types quickly.',
+    ],
+    [
+        'slug' => 'your-name',
+        'title' => 'Your Name',
+        'poster' => 'posters/your-name.jpg',
+        'poster_alt' => 'Poster for Your Name featuring the two protagonists under a bright sky.',
+        'caption_types' => ['Subtitles'],
+        'summary' => 'A popular Japanese animated romance surfaced in a poster-based browsing experience rather than a text-only list.',
+    ],
+];
 ?>
 
-<header class="site-header">
-    <div class="container header-inner">
-        <a href="#top" class="brand" aria-label="Hear and See home">
-            <?= $this->Html->image('hearandsee_logo.png', [
-                'alt' => 'Hear and See logo',
-                'class' => 'brand-logo',
-            ]) ?>
-            <div class="brand-text">
-                <span class="brand-name">HEAR AND SEE</span>
-                <span class="brand-tag">Has Captions</span>
-            </div>
-        </a>
-
-        <nav class="site-nav" aria-label="Primary navigation">
-            <div class="site-nav-primary">
-                <a href="#featured">Featured</a>
-                <a href="#caption-types">Caption types</a>
-                <a href="#why-it-matters">Why it matters</a>
-                <a href="#explore">Explore</a>
-                <a href="#next-step">Next step</a>
-            </div>
-            <span class="site-nav-sep" aria-hidden="true"></span>
-            <div class="site-nav-utility">
-                <?= $this->Html->link('Contact us', ['controller' => 'Contact', 'action' => 'index']) ?>
-                <?php if ($authUser) : ?>
-                    <?= $this->Html->link('Account', ['controller' => 'Users', 'action' => 'dashboard']) ?>
-                    <?= $this->Html->link('Log out', ['controller' => 'Users', 'action' => 'logout'], ['class' => 'nav-logout']) ?>
-                <?php else : ?>
-                    <?= $this->Html->link('Account', ['controller' => 'Users', 'action' => 'auth']) ?>
-                <?php endif; ?>
-            </div>
-        </nav>
-
-        <div class="header-actions">
-            <a class="button button-secondary button-header" href="https://hearandsee.com.au/" target="_blank" rel="noopener">
-                Current site
+<main id="main-content" class="hs-home-page">
+    <header class="site-header" data-smart-header>
+        <div class="container header-inner">
+            <a href="#top" class="brand" aria-label="Hear and See home">
+                <?= $this->Html->image('hearandsee_logo.png', [
+                    'alt' => 'Hear and See logo',
+                    'class' => 'brand-logo',
+                ]) ?>
+                <div class="brand-text">
+                    <span class="brand-name">HEAR AND SEE</span>
+                    <span class="brand-tag">Has Captions</span>
+                </div>
             </a>
-            <a class="button button-primary button-header" href="#featured">
-                Start browsing
-            </a>
-        </div>
-    </div>
-</header>
 
-<main id="main-content">
-    <section class="hero-section" id="top">
-        <div class="hero-blur hero-blur-a"></div>
-        <div class="hero-blur hero-blur-b"></div>
+            <button
+                class="nav-toggle"
+                type="button"
+                aria-expanded="false"
+                aria-controls="site-nav"
+                aria-label="Open navigation"
+            >
+                <span class="nav-toggle-line"></span>
+                <span class="nav-toggle-line"></span>
+                <span class="nav-toggle-line"></span>
+            </button>
 
-        <div class="container hero-frame">
-            <div class="swiper hero-swiper heroSwiper">
-                <div class="swiper-wrapper">
-                    <article class="swiper-slide hero-slide hero-slide-one">
-                        <div class="hero-overlay"></div>
-                        <div class="hero-slide-inner">
-                            <div class="hero-copy">
-                                <p class="eyebrow">Accessible cinema, made easier</p>
-                                <h1>Find captioned movie sessions in a clearer, calmer way.</h1>
-                                <p class="hero-text">
-                                    Hear and See can grow from a dense reference-style experience into a more welcoming movie homepage
-                                    that still stays focused on open captions and English subtitles.
-                                </p>
+            <div class="nav-shell" id="nav-shell">
+                <nav class="site-nav" id="site-nav" aria-label="Primary navigation">
+                    <div class="site-nav-primary">
+                        <a href="#featured" data-nav-link>Featured</a>
+                        <a href="#caption-types" data-nav-link>Caption types</a>
+                        <a href="#why-it-matters" data-nav-link>Why it matters</a>
+                        <a href="#explore" data-nav-link>Explore</a>
+                        <a href="#next-step" data-nav-link>Next step</a>
+                    </div>
 
-                                <div class="hero-actions">
-                                    <a class="button button-primary button-large" href="#featured">Browse featured</a>
-                                    <a class="button button-outline button-large" href="#caption-types">Learn caption types</a>
-                                </div>
-                            </div>
+                    <span class="site-nav-sep" aria-hidden="true"></span>
 
-                            <aside class="hero-panel glass-panel">
-                                <span class="panel-kicker">Homepage direction</span>
-                                <h2>Gentler visuals, guided discovery, clearer next steps.</h2>
-                                <p class="panel-copy">
-                                    The aim is to feel more polished than a text-heavy listings page while staying easy to understand and navigate.
-                                </p>
-                            </aside>
-                        </div>
-                    </article>
-
-                    <article class="swiper-slide hero-slide hero-slide-two">
-                        <div class="hero-overlay"></div>
-                        <div class="hero-slide-inner">
-                            <div class="hero-copy">
-                                <p class="eyebrow">Know what you are booking</p>
-                                <h1>Open Captions or English Subtitles? Make the difference obvious.</h1>
-                                <p class="hero-text">
-                                    One of the homepage’s main jobs is education. New visitors should understand session types quickly,
-                                    before they move into more detailed listings and booking links.
-                                </p>
-
-                                <div class="hero-actions">
-                                    <a class="button button-primary button-large" href="#caption-types">See the difference</a>
-                                    <a class="button button-outline button-large" href="#why-it-matters">Who it helps</a>
-                                </div>
-                            </div>
-
-                            <aside class="hero-panel glass-panel">
-                                <span class="panel-kicker">Why this helps</span>
-                                <h2>Start by guiding, not overwhelming.</h2>
-                                <p class="panel-copy">
-                                    This gives first-time users, families and support workers a clearer entry point before the search becomes detailed.
-                                </p>
-                            </aside>
-                        </div>
-                    </article>
-
-                    <article class="swiper-slide hero-slide hero-slide-three">
-                        <div class="hero-overlay"></div>
-                        <div class="hero-slide-inner">
-                            <div class="hero-copy">
-                                <p class="eyebrow">Inclusive by design</p>
-                                <h1>Built for Deaf audiences, hard of hearing viewers, and anyone who prefers captions.</h1>
-                                <p class="hero-text">
-                                    The homepage can feel polished and modern without losing the accessibility-first purpose
-                                    that makes Hear and See genuinely useful.
-                                </p>
-
-                                <div class="hero-actions">
-                                    <a class="button button-primary button-large" href="#why-it-matters">Why it matters</a>
-                                    <a class="button button-outline button-large" href="#next-step">Final CTA</a>
-                                </div>
-                            </div>
-
-                            <aside class="hero-panel glass-panel">
-                                <span class="panel-kicker">Brand tone</span>
-                                <h2>Entertainment energy with accessible clarity.</h2>
-                                <p class="panel-copy">
-                                    Stronger presentation should still keep the site calm, readable and comfortable on both desktop and mobile.
-                                </p>
-                            </aside>
-                        </div>
-                    </article>
-                </div>
-
-                <div class="hero-controls" aria-label="Hero slide pagination">
-                    <div class="swiper-pagination hero-pagination"></div>
-                </div>
+                    <div class="site-nav-utility">
+                        <?= $this->Html->link('Contact us', ['controller' => 'Contact', 'action' => 'index']) ?>
+                        <?php if ($authUser) : ?>
+                            <?= $this->Html->link('Account', ['controller' => 'Users', 'action' => 'dashboard']) ?>
+                            <?= $this->Html->link('Log out', ['controller' => 'Users', 'action' => 'logout'], ['class' => 'nav-logout']) ?>
+                        <?php else : ?>
+                            <?= $this->Html->link('Account', ['controller' => 'Users', 'action' => 'auth']) ?>
+                        <?php endif; ?>
+                    </div>
+                </nav>
             </div>
-        </div>
 
-        <div class="container">
-            <div class="hero-stats glass-panel reveal">
-                <div class="hero-stat">
-                    <span class="hero-stat-label">Format focus</span>
-                    <strong>Open Captions + English Subtitles</strong>
-                </div>
-                <div class="hero-stat">
-                    <span class="hero-stat-label">Design goal</span>
-                    <strong>Closer to a cinema homepage, while staying clear</strong>
-                </div>
-                <div class="hero-stat">
-                    <span class="hero-stat-label">Next stage</span>
-                    <strong>Connect later to real listings and search</strong>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <section class="section featured-section" id="featured">
-        <div class="container">
-            <div class="section-head reveal">
-                <div>
-                    <p class="eyebrow eyebrow-dark">Featured</p>
-                    <h2>Featured accessible discovery cards</h2>
-                    <p class="section-text">
-                        This section introduces a softer browsing rhythm: visual cards, simple labels, and clearer handoff
-                        into future listings and cinema search.
-                    </p>
-                </div>
-
-                <a class="button button-secondary" href="https://hearandsee.com.au/" target="_blank" rel="noopener">
-                    View current listings site
+            <div class="header-actions">
+                <a class="button button-secondary button-header" href="<?= h($liteUrl) ?>" target="_blank" rel="noopener">
+                    Current site
+                </a>
+                <a class="button button-primary button-header" href="#featured">
+                    Start browsing
                 </a>
             </div>
+        </div>
 
-            <div class="swiper movie-swiper movieSwiper">
-                <div class="swiper-wrapper">
-                    <div class="swiper-slide">
-                        <article class="movie-card reveal" data-tilt-card>
-                            <div class="movie-poster poster-one">
-                                <span class="movie-badge">Open Captions</span>
-                            </div>
-                            <div class="movie-card-body">
-                                <p class="movie-meta">Featured journey</p>
-                                <h3>Start with a visual session highlight</h3>
-                                <p>
-                                    A more visual homepage makes browsing feel less intimidating than a list-first experience.
-                                </p>
-                                <a class="text-link" href="#caption-types">Learn more</a>
-                            </div>
-                        </article>
-                    </div>
+        <div class="header-progress" aria-hidden="true">
+            <span class="header-progress-bar"></span>
+        </div>
+    </header>
 
-                    <div class="swiper-slide">
-                        <article class="movie-card reveal" data-tilt-card>
-                            <div class="movie-poster poster-two">
-                                <span class="movie-badge">English Subtitles</span>
-                            </div>
-                            <div class="movie-card-body">
-                                <p class="movie-meta">Education + discovery</p>
-                                <h3>Help users understand formats faster</h3>
-                                <p>
-                                    Clear card-based content supports quick learning before visitors move into real session listings.
-                                </p>
-                                <a class="text-link" href="#caption-types">Compare formats</a>
-                            </div>
-                        </article>
-                    </div>
+    <div class="nav-scrim" aria-hidden="true"></div>
 
-                    <div class="swiper-slide">
-                        <article class="movie-card reveal" data-tilt-card>
-                            <div class="movie-poster poster-three">
-                                <span class="movie-badge">Inclusive design</span>
-                            </div>
-                            <div class="movie-card-body">
-                                <p class="movie-meta">Accessibility first</p>
-                                <h3>Show who the platform supports</h3>
-                                <p>
-                                    Better presentation should still keep accessibility needs central rather than secondary.
-                                </p>
-                                <a class="text-link" href="#why-it-matters">See audiences</a>
-                            </div>
-                        </article>
-                    </div>
+    <section class="hs-hero section" id="top">
+        <div class="hero-blur hero-blur-a" aria-hidden="true"></div>
+        <div class="hero-blur hero-blur-b" aria-hidden="true"></div>
+        <div class="hero-grid-overlay" aria-hidden="true"></div>
+        <div class="hero-orbit hero-orbit-a" aria-hidden="true"></div>
+        <div class="hero-orbit hero-orbit-b" aria-hidden="true"></div>
 
-                    <div class="swiper-slide">
-                        <article class="movie-card reveal" data-tilt-card>
-                            <div class="movie-poster poster-four">
-                                <span class="movie-badge">Browse by cinema</span>
-                            </div>
-                            <div class="movie-card-body">
-                                <p class="movie-meta">Future flow</p>
-                                <h3>Transition later into cinema and movie filters</h3>
-                                <p>
-                                    The homepage can lead naturally into future location, cinema and film-based search.
-                                </p>
-                                <a class="text-link" href="#explore">Explore paths</a>
-                            </div>
-                        </article>
-                    </div>
+        <div class="container hs-hero-layout">
+            <div class="hs-hero-copy reveal">
+                <p class="eyebrow">Full Version</p>
+                <h1>Browse captioned movies in a visual, accessible full view</h1>
+                <p class="section-text">
+                    Hear and See helps subtitle-dependent viewers discover captioned screenings faster through a modern,
+                    poster-based browsing experience. Instead of scanning a wall of text, users can explore movies by title,
+                    poster and caption type in one responsive interface.
+                </p>
 
-                    <div class="swiper-slide">
-                        <article class="movie-card reveal" data-tilt-card>
-                            <div class="movie-poster poster-five">
-                                <span class="movie-badge">Clean CTA</span>
-                            </div>
-                            <div class="movie-card-body">
-                                <p class="movie-meta">Action design</p>
-                                <h3>Make the next click more obvious</h3>
-                                <p>
-                                    Each section should gently guide visitors toward confident browsing and booking.
-                                </p>
-                                <a class="text-link" href="#next-step">Go to CTA</a>
-                            </div>
-                        </article>
-                    </div>
+                <div class="hs-hero-actions">
+                    <a class="button button-primary" href="#featured">Browse featured movies</a>
+                    <a class="button button-secondary" href="<?= h($liteUrl) ?>" target="_blank" rel="noopener">
+                        Open lite version
+                    </a>
+                </div>
 
-                    <div class="swiper-slide">
-                        <article class="movie-card reveal" data-tilt-card>
-                            <div class="movie-poster poster-six">
-                                <span class="movie-badge">Brand upgrade</span>
-                            </div>
-                            <div class="movie-card-body">
-                                <p class="movie-meta">Look and feel</p>
-                                <h3>More cinematic, less purely informational</h3>
-                                <p>
-                                    This is where the site starts feeling like a destination instead of only a reference page.
-                                </p>
-                                <a class="text-link" href="https://hearandsee.com.au/" target="_blank" rel="noopener">Current site</a>
-                            </div>
-                        </article>
-                    </div>
+                <ul class="hs-hero-points" aria-label="Key features">
+                    <li>Poster-based movie discovery</li>
+                    <li>Clear text badges for caption types</li>
+                    <li>Accessible single movie detail pages</li>
+                </ul>
+            </div>
+
+            <div class="hs-hero-panel reveal" aria-hidden="true">
+                <div class="hs-hero-card">
+                    <span class="hs-mini-label">Accessible browsing</span>
+                    <strong>Interactive Movie Grid</strong>
+                    <p>Find open-captioned and subtitled screenings quickly in a full entertainment-hub experience.</p>
+                </div>
+
+                <div class="hs-hero-card">
+                    <span class="hs-mini-label">Responsive layout</span>
+                    <strong>Desktop to mobile</strong>
+                    <p>Semantic cards and flexible layout support browsing across desktop, tablet and mobile screens.</p>
                 </div>
             </div>
         </div>
     </section>
 
-    <section class="section caption-section" id="caption-types">
-        <div class="container caption-grid">
-            <div class="section-copy reveal">
-                <p class="eyebrow eyebrow-dark">Caption types</p>
-                <h2>Keep the explanation simple, visible and easy to scan.</h2>
+    <section id="featured" class="section hs-featured-section" aria-labelledby="featured-heading">
+        <div class="container">
+            <div class="section-heading reveal">
+                <p class="eyebrow">Featured</p>
+                <h2 id="featured-heading">Interactive Movie Grid</h2>
                 <p class="section-text">
-                    This section should do the educational work early so visitors know exactly what they are looking at
-                    before they move into a more detailed listings experience.
+                    Browse captioned screenings through semantic movie cards with poster images, meaningful alt text,
+                    real-text movie titles and clearly labelled caption types.
                 </p>
-
-                <div class="caption-side-note glass-panel">
-                    <strong>Why this matters</strong>
-                    <p>
-                        Good onboarding means people understand before they search. Clear structure is part of accessibility.
-                    </p>
-                </div>
             </div>
 
-            <div class="caption-card-wrap">
-                <article class="caption-card caption-card-dark reveal" data-tilt-card>
-                    <div class="caption-icon">OC</div>
+            <div class="movies-grid" aria-label="Featured movie results">
+                <?php foreach ($featuredMovies as $movie): ?>
+                    <article class="movie-grid-card reveal" data-tilt-card>
+                        <a
+                            class="movie-card-link"
+                            href="<?= $this->Url->build('/movies/' . $movie['slug']) ?>"
+                            aria-label="View details for <?= h($movie['title']) ?>"
+                        >
+                            <div class="movie-poster-wrap">
+                                <?= $this->Html->image($movie['poster'], [
+                                    'alt' => $movie['poster_alt'],
+                                    'class' => 'movie-poster-image',
+                                    'loading' => 'lazy',
+                                ]) ?>
+                            </div>
+
+                            <div class="movie-card-content">
+                                <h3 class="movie-title"><?= h($movie['title']) ?></h3>
+
+                                <div class="movie-badges" aria-label="Caption types">
+                                    <?php foreach ($movie['caption_types'] as $type): ?>
+                                        <span class="caption-badge"><?= h($type) ?></span>
+                                    <?php endforeach; ?>
+                                </div>
+
+                                <p class="movie-summary"><?= h($movie['summary']) ?></p>
+                                <span class="movie-details-link">View movie details</span>
+                            </div>
+                        </a>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    </section>
+
+    <section id="caption-types" class="section" aria-labelledby="caption-types-heading">
+        <div class="container">
+            <div class="section-heading reveal">
+                <p class="eyebrow">Caption types</p>
+                <h2 id="caption-types-heading">Understand the difference at a glance</h2>
+                <p class="section-text">
+                    Caption information is shown as clear text badges on each card so users do not need to rely on icons alone.
+                </p>
+            </div>
+
+            <div class="hs-info-grid">
+                <article class="hs-info-card reveal" data-tilt-card>
+                    <span class="caption-badge">Open Captions</span>
                     <h3>Open Captions</h3>
                     <p>
-                        English-language films where dialogue, sound effects and speaker identification appear on screen for all viewers.
+                        Open Captions are visible on screen for everyone in the cinema. They support viewers who depend on
+                        readable dialogue and sound cues during a screening.
                     </p>
                 </article>
 
-                <article class="caption-card caption-card-light reveal" data-tilt-card>
-                    <div class="caption-icon">ES</div>
-                    <h3>English Subtitles</h3>
+                <article class="hs-info-card reveal" data-tilt-card>
+                    <span class="caption-badge">Subtitles</span>
+                    <h3>Subtitles</h3>
                     <p>
-                        Foreign-language films where English translation appears on screen.
+                        Subtitles usually provide spoken dialogue in text form. They are particularly useful for films presented
+                        in languages other than English and for viewers who rely on text support.
                     </p>
                 </article>
             </div>
         </div>
     </section>
 
-    <section class="section section-dark" id="why-it-matters">
-        <div class="container why-grid">
-            <div class="why-copy reveal">
-                <p class="eyebrow eyebrow-light">Why it matters</p>
-                <h2>Accessible cinema serves more audiences than many movie websites make visible.</h2>
-                <p class="section-text section-text-light">
-                    The design should celebrate the entertainment side of film-going while still keeping caption access
-                    clear, calm and central.
-                </p>
+    <section id="why-it-matters" class="section hs-why-section" aria-labelledby="why-it-matters-heading">
+        <div class="container">
+            <div class="section-heading reveal">
+                <p class="eyebrow">Why it matters</p>
+                <h2 id="why-it-matters-heading">From text-heavy listings to a modern entertainment hub</h2>
             </div>
 
-            <div class="benefit-grid">
-                <article class="benefit-card reveal">
-                    <h3>Deaf and hard of hearing</h3>
-                    <p>Make caption-first discovery clear and respectful from the first screen.</p>
+            <div class="hs-why-grid">
+                <article class="hs-why-card reveal" data-tilt-card>
+                    <h3>Faster discovery</h3>
+                    <p>
+                        Users can identify a movie by poster and title first, then confirm caption type without scanning a long
+                        text list line by line.
+                    </p>
                 </article>
 
-                <article class="benefit-card reveal">
-                    <h3>Cochlear implant users</h3>
-                    <p>Reduce uncertainty by making session type and next actions more explicit.</p>
+                <article class="hs-why-card reveal" data-tilt-card>
+                    <h3>Better accessibility</h3>
+                    <p>
+                        Real text labels, meaningful alt text and semantic structure improve clarity for assistive technologies
+                        and for users who need a more readable browsing experience.
+                    </p>
                 </article>
 
-                <article class="benefit-card reveal">
-                    <h3>Second-language viewers</h3>
-                    <p>Support audiences who benefit from clear on-screen text for comprehension.</p>
-                </article>
-
-                <article class="benefit-card reveal">
-                    <h3>Anyone who prefers captions</h3>
-                    <p>Position captioned cinema as mainstream, discoverable and easy to browse.</p>
+                <article class="hs-why-card reveal" data-tilt-card>
+                    <h3>More engaging experience</h3>
+                    <p>
+                        A visual grid feels closer to a contemporary cinema platform, helping Hear and See evolve beyond a
+                        simple table of screenings.
+                    </p>
                 </article>
             </div>
         </div>
     </section>
 
-    <section class="section explore-section" id="explore">
+    <section id="explore" class="section" aria-labelledby="explore-heading">
         <div class="container">
-            <div class="section-head reveal">
-                <div>
-                    <p class="eyebrow eyebrow-dark">Explore</p>
-                    <h2>Give visitors different paths into the platform</h2>
+            <div class="section-heading reveal">
+                <p class="eyebrow">Explore</p>
+                <h2 id="explore-heading">Designed for accessible browsing across devices</h2>
+            </div>
+
+            <div class="hs-explore-grid">
+                <article class="hs-explore-card reveal" data-tilt-card>
+                    <h3>Desktop</h3>
+                    <p>Multi-column poster grid for quick comparison and efficient browsing.</p>
+                </article>
+
+                <article class="hs-explore-card reveal" data-tilt-card>
+                    <h3>Tablet</h3>
+                    <p>Flexible card layout that keeps caption badges visible and readable.</p>
+                </article>
+
+                <article class="hs-explore-card reveal" data-tilt-card>
+                    <h3>Mobile</h3>
+                    <p>Single-column stacked cards for easy scrolling, tapping and reading on smaller screens.</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section id="next-step" class="section hs-next-step-section" aria-labelledby="next-step-heading">
+        <div class="container">
+            <div class="hs-next-step-card">
+                <div class="hs-next-step-copy reveal">
+                    <p class="eyebrow">Next step</p>
+                    <h2 id="next-step-heading">Go deeper with individual movie pages</h2>
                     <p class="section-text">
-                        This section acts like a gentle “explore more” area, giving users more than one way to continue.
+                        Each movie card links to an accessible single page where users can view more details about that title,
+                        including screening context, caption information and next actions.
                     </p>
                 </div>
-            </div>
 
-            <div class="path-grid">
-                <article class="path-card reveal" data-tilt-card>
-                    <span class="path-number">01</span>
-                    <h3>Browse by film</h3>
-                    <p>Best for people who already know what they want to watch.</p>
-                </article>
-
-                <article class="path-card reveal" data-tilt-card>
-                    <span class="path-number">02</span>
-                    <h3>Browse by cinema</h3>
-                    <p>Useful for visitors who trust a preferred venue and want nearby options first.</p>
-                </article>
-
-                <article class="path-card reveal" data-tilt-card>
-                    <span class="path-number">03</span>
-                    <h3>Browse by caption type</h3>
-                    <p>Ideal for onboarding and fast clarification before the search gets detailed.</p>
-                </article>
+                <div class="hs-next-step-actions reveal">
+                    <a class="button button-primary" href="#featured">Browse movies</a>
+                    <a class="button button-secondary" href="<?= h($liteUrl) ?>" target="_blank" rel="noopener">
+                        Visit original site
+                    </a>
+                </div>
             </div>
         </div>
     </section>
 
-    <section class="section cta-section" id="next-step">
+    <section class="section hs-contact-cta-section" aria-labelledby="contact-cta-heading">
         <div class="container">
-            <div class="cta-box reveal">
-                <div class="cta-copy">
-                    <p class="eyebrow eyebrow-light">Next step</p>
-                    <h2>Turn the homepage into a calm front door, then connect it to real listings.</h2>
-                    <p class="section-text section-text-light">
-                        This build is still static by design. The visual system comes first; real session search, cinema data
-                        and booking handoff can be connected afterwards.
+            <div class="hs-contact-cta-card reveal">
+                <div class="hs-contact-cta-copy">
+                    <p class="eyebrow">Contact us</p>
+                    <h2 id="contact-cta-heading">Need help or want to share feedback?</h2>
+                    <p class="section-text">
+                        Visit the dedicated Contact page to get in touch, ask questions, or share feedback about accessible screenings.
                     </p>
                 </div>
 
-                <div class="cta-actions">
-                    <a class="button button-gold" href="https://hearandsee.com.au/" target="_blank" rel="noopener">
-                        View current Hear and See
-                    </a>
-                    <a class="button button-outline-light" href="#featured">
-                        Back to featured
-                    </a>
+                <div class="hs-contact-cta-actions reveal">
+                    <?= $this->Html->link(
+                        'Go to contact page',
+                        ['controller' => 'Contact', 'action' => 'index'],
+                        ['class' => 'button button-primary']
+                    ) ?>
                 </div>
             </div>
         </div>
     </section>
-
-    <footer class="site-footer">
-        <div class="container footer-inner">
-            <p>Hear and See homepage concept for CakePHP</p>
-            <a href="#top">Back to top</a>
-        </div>
-    </footer>
 </main>
