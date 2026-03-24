@@ -139,6 +139,12 @@
     background: #ffffff;
 }
 
+.auth-recaptcha {
+    margin-top: 18px;
+    display: flex;
+    justify-content: center;
+}
+
 .auth-actions {
     margin-top: 22px;
 }

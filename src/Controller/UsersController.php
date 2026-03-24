@@ -45,6 +45,8 @@ class UsersController extends AppController
                     $session->write('Auth.user', [
                         'id' => $user->id,
                         'email' => $user->email,
+                        'name' => $user->name,
+                        'created' => $user->created,
                     ]);
 
                     $this->Flash->success('Registration successful. You are now logged in.');
@@ -74,6 +76,8 @@ class UsersController extends AppController
                     $session->write('Auth.user', [
                         'id' => $user->id,
                         'email' => $user->email,
+                        'name' => $user->name,
+                        'created' => $user->created,
                     ]);
 
                     $this->Flash->success('Logged in successfully.');
@@ -113,11 +117,19 @@ class UsersController extends AppController
 
     public function register()
     {
+        if ($this->request->is('post')) {
+            return $this->redirect('/auth', 307);
+        }
+
         return $this->redirect(['action' => 'auth', '?' => ['mode' => 'register']]);
     }
 
     public function login()
     {
+        if ($this->request->is('post')) {
+            return $this->redirect('/auth', 307);
+        }
+
         return $this->redirect(['action' => 'auth', '?' => ['mode' => 'login']]);
     }
 
@@ -142,7 +154,74 @@ class UsersController extends AppController
             return $this->redirect(['action' => 'auth', '?' => ['mode' => 'login']]);
         }
 
-        $this->set('authUser', $authUser);
+        // Refresh name/created from DB in case it was registered without them in session
+        if (empty($authUser['name']) || empty($authUser['created'])) {
+            $dbUser = $this->Users->find()->where(['id' => $authUser['id']])->first();
+            if ($dbUser) {
+                $authUser['name'] = $dbUser->name;
+                $authUser['created'] = $dbUser->created;
+                $session->write('Auth.user', $authUser);
+            }
+        }
+
+        $upcomingSessions = [
+            [
+                'movie' => 'Wicked',
+                'slug' => 'wicked',
+                'poster' => 'posters/wicked.png',
+                'date' => 'Today',
+                'time' => '7:20 PM',
+                'cinema' => 'HOYTS Melbourne Central',
+                'suburb' => 'Melbourne CBD',
+                'caption' => 'Open Captions',
+            ],
+            [
+                'movie' => 'Inside Out 2',
+                'slug' => 'inside-out-2',
+                'poster' => 'posters/inside-out-2.jpg',
+                'date' => 'Tomorrow',
+                'time' => '1:40 PM',
+                'cinema' => 'Village Southland',
+                'suburb' => 'Cheltenham',
+                'caption' => 'Open Captions',
+            ],
+            [
+                'movie' => 'Spirited Away',
+                'slug' => 'spirited-away',
+                'poster' => 'posters/spirited-away.png',
+                'date' => 'Saturday',
+                'time' => '5:10 PM',
+                'cinema' => 'ACMI',
+                'suburb' => 'Fed Square',
+                'caption' => 'Subtitles',
+            ],
+        ];
+
+        $savedMovies = [
+            [
+                'slug' => 'wicked',
+                'title' => 'Wicked',
+                'poster' => 'posters/wicked.png',
+                'caption_types' => ['Open Captions'],
+                'next_session' => 'Tonight · 7:20 PM',
+            ],
+            [
+                'slug' => 'your-name',
+                'title' => 'Your Name',
+                'poster' => 'posters/your-name.png',
+                'caption_types' => ['Subtitles'],
+                'next_session' => 'Sun · 6:30 PM',
+            ],
+            [
+                'slug' => 'dune-part-two',
+                'title' => 'Dune: Part Two',
+                'poster' => 'posters/dune-part-two.jpg',
+                'caption_types' => ['Open Captions', 'Subtitles'],
+                'next_session' => 'Tonight · 8:10 PM',
+            ],
+        ];
+
+        $this->set(compact('authUser', 'upcomingSessions', 'savedMovies'));
     }
 
     public function resetPassword(string $token)

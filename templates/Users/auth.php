@@ -3,7 +3,11 @@
  * @var \App\View\AppView $this
  */
 
+use Cake\Core\Configure;
+
 $this->assign('title', 'Account');
+$recaptchaSiteKey = (string)Configure::read('Recaptcha.siteKey', '');
+$this->append('script', '<script src="https://www.google.com/recaptcha/api.js" async defer></script>');
 $this->append('css', $this->Html->css(['auth']));
 ?>
 
@@ -59,9 +63,10 @@ $this->append('css', $this->Html->css(['auth']));
                         <h2>Login</h2>
 
                         <?= $this->Form->create(null, [
-                            'url' => ['controller' => 'Users', 'action' => 'login'],
-                            'class' => 'auth-form'
+                            'url' => '/auth',
+                            'class' => 'auth-form',
                         ]) ?>
+                        <?= $this->Form->hidden('form_type', ['value' => 'login']) ?>
 
                         <div class="auth-field">
                             <label for="login-email">Email address</label>
@@ -85,6 +90,12 @@ $this->append('css', $this->Html->css(['auth']));
                             >
                         </div>
 
+                        <?php if ($recaptchaSiteKey !== '') : ?>
+                            <div class="auth-recaptcha">
+                                <div class="g-recaptcha" data-sitekey="<?= h($recaptchaSiteKey) ?>"></div>
+                            </div>
+                        <?php endif; ?>
+
                         <div class="auth-actions">
                             <?= $this->Form->button('Login', ['class' => 'button button-primary auth-submit']) ?>
                         </div>
@@ -101,9 +112,10 @@ $this->append('css', $this->Html->css(['auth']));
                         <h2>Register</h2>
 
                         <?= $this->Form->create(null, [
-                            'url' => ['controller' => 'Users', 'action' => 'register'],
-                            'class' => 'auth-form'
+                            'url' => '/auth',
+                            'class' => 'auth-form',
                         ]) ?>
+                        <?= $this->Form->hidden('form_type', ['value' => 'register']) ?>
 
                         <div class="auth-field">
                             <label for="register-name">Full name</label>
@@ -138,6 +150,12 @@ $this->append('css', $this->Html->css(['auth']));
                             >
                         </div>
 
+                        <?php if ($recaptchaSiteKey !== '') : ?>
+                            <div class="auth-recaptcha">
+                                <div class="g-recaptcha" data-sitekey="<?= h($recaptchaSiteKey) ?>"></div>
+                            </div>
+                        <?php endif; ?>
+
                         <div class="auth-actions">
                             <?= $this->Form->button('Create account', ['class' => 'button button-primary auth-submit']) ?>
                         </div>
@@ -149,9 +167,10 @@ $this->append('css', $this->Html->css(['auth']));
                         <h2>Forgot password</h2>
 
                         <?= $this->Form->create(null, [
-                            'url' => ['controller' => 'Users', 'action' => 'resetPassword'],
-                            'class' => 'auth-form'
+                            'url' => '/auth',
+                            'class' => 'auth-form',
                         ]) ?>
+                        <?= $this->Form->hidden('form_type', ['value' => 'forgot']) ?>
 
                         <div class="auth-field">
                             <label for="forgot-email">Email address</label>
