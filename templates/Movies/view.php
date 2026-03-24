@@ -8,6 +8,8 @@ $this->assign('title', 'Hear and See | ' . $movie['title']);
 $this->assign('metaDescription', (string)$movie['summary']);
 
 $liteUrl = 'https://hearandsee.com.au/';
+$homeUrl = $this->Url->build(['controller' => 'Pages', 'action' => 'display', 'home']);
+$cinemaCount = count((array)$movie['cinemas']);
 
 /**
  * Demo session data to make the detail page feel more like a real product page.
@@ -36,30 +38,12 @@ $sessionCards = [
         'caption' => 'Open Captions',
     ],
 ];
-
-$similarTitles = [
-    [
-        'title' => 'Wicked',
-        'slug' => 'wicked',
-        'caption' => 'Open Captions',
-    ],
-    [
-        'title' => 'Parasite',
-        'slug' => 'parasite',
-        'caption' => 'Subtitles',
-    ],
-    [
-        'title' => 'Spirited Away',
-        'slug' => 'spirited-away',
-        'caption' => 'Subtitles',
-    ],
-];
 ?>
 
-<main id="main-content" class="movie-detail-page">
+<main id="main-content" class="movie-detail-page movie-detail-page--enhanced">
     <header class="site-header" data-smart-header>
         <div class="container header-inner">
-            <a href="<?= $this->Url->build('/') ?>" class="brand" aria-label="Hear and See home">
+            <a href="<?= $homeUrl ?>" class="brand" aria-label="Hear and See home">
                 <?= $this->Html->image('hearandsee_logo.png', [
                     'alt' => 'Hear and See logo',
                     'class' => 'brand-logo',
@@ -85,10 +69,10 @@ $similarTitles = [
             <div class="nav-shell" id="nav-shell">
                 <nav class="site-nav" id="site-nav" aria-label="Primary navigation">
                     <div class="site-nav-primary">
-                        <a href="<?= $this->Url->build('/') ?>#now-showing">Now showing</a>
-                        <a href="<?= $this->Url->build('/') ?>#sessions">Sessions</a>
-                        <a href="<?= $this->Url->build('/') ?>#cinemas">Cinemas</a>
-                        <a href="<?= $this->Url->build('/') ?>#alerts">Alerts</a>
+                        <a href="<?= $homeUrl ?>#now-showing">Now showing</a>
+                        <a href="<?= $homeUrl ?>#sessions">Sessions</a>
+                        <a href="<?= $homeUrl ?>#cinemas">Cinemas</a>
+                        <a href="<?= $homeUrl ?>#alerts">Alerts</a>
                     </div>
 
                     <span class="site-nav-sep" aria-hidden="true"></span>
@@ -103,7 +87,7 @@ $similarTitles = [
                 <a class="button button-secondary button-header" href="<?= h($liteUrl) ?>" target="_blank" rel="noopener">
                     Current site
                 </a>
-                <a class="button button-primary button-header" href="<?= $this->Url->build('/') ?>#sessions">
+                <a class="button button-primary button-header" href="<?= $homeUrl ?>#sessions">
                     Browse sessions
                 </a>
                 <?= $this->Html->link('Account', ['controller' => 'Users', 'action' => 'auth'], ['class' => 'header-account-link']) ?>
@@ -120,33 +104,56 @@ $similarTitles = [
     <section class="movie-detail-hero section">
         <div class="container">
             <div class="movie-detail-top">
-                <a class="detail-back-link" href="<?= $this->Url->build('/') ?>#now-showing">← Back to movies</a>
+                <a class="detail-back-link" href="<?= $homeUrl ?>#now-showing">← Back to movies</a>
             </div>
 
-            <div class="movie-detail-layout">
-                <div class="movie-detail-poster">
-                    <?= $this->Html->image((string)$movie['poster'], [
-                        'alt' => (string)$movie['poster_alt'],
-                        'class' => 'movie-detail-image',
-                    ]) ?>
-                </div>
+            <div class="movie-detail-layout movie-detail-layout--enhanced">
+                <aside class="movie-detail-poster movie-detail-poster--enhanced">
+                    <div class="movie-detail-poster-card">
+                        <div class="movie-detail-poster-frame">
+                            <?= $this->Html->image((string)$movie['poster'], [
+                                'alt' => (string)$movie['poster_alt'],
+                                'class' => 'movie-detail-image',
+                            ]) ?>
+                        </div>
 
-                <article class="movie-detail-content">
-                    <p class="eyebrow">Movie details</p>
-                    <h1><?= h((string)$movie['title']) ?></h1>
-
-                    <div class="movie-badges" aria-label="Caption types">
-                        <?php foreach ((array)$movie['caption_types'] as $type): ?>
-                            <span class="caption-badge"><?= h((string)$type) ?></span>
-                        <?php endforeach; ?>
+                        <div class="movie-detail-poster-meta">
+                            <div class="movie-detail-poster-stat">
+                                <span class="movie-detail-poster-label">Format</span>
+                                <strong><?= h(implode(', ', (array)$movie['caption_types'])) ?></strong>
+                            </div>
+                            <div class="movie-detail-poster-stat">
+                                <span class="movie-detail-poster-label">Available at</span>
+                                <strong><?= h((string)$cinemaCount) ?> cinemas</strong>
+                            </div>
+                        </div>
                     </div>
+                </aside>
+
+                <article class="movie-detail-content movie-detail-content--enhanced">
+                    <div class="movie-detail-heading">
+                        <div>
+                            <p class="eyebrow">Movie details</p>
+                            <h1><?= h((string)$movie['title']) ?></h1>
+                        </div>
+
+                        <div class="movie-badges" aria-label="Caption types">
+                            <?php foreach ((array)$movie['caption_types'] as $type): ?>
+                                <span class="caption-badge"><?= h((string)$type) ?></span>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+
+                    <p class="movie-detail-kicker">
+                        Accessible movie information designed to help users confirm caption format before booking.
+                    </p>
 
                     <p class="section-text movie-detail-summary">
                         <?= h((string)$movie['summary']) ?>
                     </p>
 
-                    <div class="movie-meta-list" aria-label="Movie information">
-                        <div class="movie-meta-item">
+                    <div class="movie-meta-list movie-meta-list--enhanced" aria-label="Movie information">
+                        <div class="movie-meta-item movie-meta-item--accent">
                             <span class="movie-meta-label">Language</span>
                             <span class="movie-meta-value"><?= h((string)$movie['language']) ?></span>
                         </div>
@@ -160,9 +167,19 @@ $similarTitles = [
                             <span class="movie-meta-label">Caption format</span>
                             <span class="movie-meta-value"><?= h(implode(', ', (array)$movie['caption_types'])) ?></span>
                         </div>
+
+                        <div class="movie-meta-item">
+                            <span class="movie-meta-label">Cinema partners</span>
+                            <span class="movie-meta-value"><?= h((string)$cinemaCount) ?> locations</span>
+                        </div>
                     </div>
 
-                    <div class="hs-detail-actions">
+                    <div class="movie-detail-note">
+                        <span class="movie-detail-note-dot" aria-hidden="true"></span>
+                        Caption format is shown upfront so users can check accessibility before moving to booking.
+                    </div>
+
+                    <div class="hs-detail-actions hs-detail-actions--enhanced">
                         <a class="button button-primary" href="#session-list">View sessions</a>
                         <a class="button button-secondary" href="<?= h((string)$movie['booking_url']) ?>" target="_blank" rel="noopener">
                             Check current listings
@@ -173,37 +190,40 @@ $similarTitles = [
         </div>
     </section>
 
-    <section id="session-list" class="section hs-content-section hs-sessions-section">
+    <section id="session-list" class="section hs-content-section hs-sessions-section hs-sessions-section--enhanced">
         <div class="container">
-            <div class="section-heading">
+            <div class="section-heading section-heading--detail">
                 <p class="eyebrow">Available sessions</p>
                 <h2>Next available screenings</h2>
                 <p class="section-text">
-                    A real product detail page should help users move from title discovery into practical next actions.
+                    Choose a time, confirm the caption type, and jump directly to the partner cinema listing.
                 </p>
             </div>
 
-            <div class="hs-session-grid" aria-label="Available sessions">
+            <div class="hs-session-grid hs-session-grid--enhanced" aria-label="Available sessions">
                 <?php foreach ($sessionCards as $session): ?>
-                    <article class="hs-session-card">
-                        <div class="hs-session-top">
-                            <span class="hs-session-date"><?= h($session['date']) ?></span>
-                            <span class="caption-badge"><?= h($session['caption']) ?></span>
-                        </div>
+                    <article class="hs-session-card hs-session-card--enhanced">
+                        <div class="hs-session-card-inner">
+                            <div class="hs-session-top">
+                                <span class="hs-session-date"><?= h($session['date']) ?></span>
+                                <span class="caption-badge"><?= h($session['caption']) ?></span>
+                            </div>
 
-                        <h3><?= h((string)$movie['title']) ?></h3>
+                            <div class="hs-session-time"><?= h($session['time']) ?></div>
 
-                        <div class="hs-session-meta">
-                            <span><?= h($session['time']) ?></span>
-                            <span><?= h($session['cinema']) ?></span>
-                            <span><?= h($session['suburb']) ?></span>
-                        </div>
+                            <h3><?= h((string)$movie['title']) ?></h3>
 
-                        <div class="hs-session-actions">
-                            <a class="button button-secondary hs-session-button" href="<?= h((string)$movie['booking_url']) ?>" target="_blank" rel="noopener">
-                                Go to listing
-                            </a>
-                            <span class="hs-session-inline-link">Save alert</span>
+                            <div class="hs-session-meta hs-session-meta--enhanced">
+                                <span class="hs-session-cinema"><?= h($session['cinema']) ?></span>
+                                <span class="hs-session-location"><?= h($session['suburb']) ?></span>
+                            </div>
+
+                            <div class="hs-session-actions hs-session-actions--enhanced">
+                                <a class="button button-secondary hs-session-button" href="<?= h((string)$movie['booking_url']) ?>" target="_blank" rel="noopener">
+                                    Go to listing
+                                </a>
+                                <span class="hs-session-inline-link">Save alert</span>
+                            </div>
                         </div>
                     </article>
                 <?php endforeach; ?>
@@ -211,15 +231,17 @@ $similarTitles = [
         </div>
     </section>
 
-    <section class="section hs-content-section">
+    <section class="section hs-content-section hs-content-section--detail-panels">
         <div class="container">
-            <div class="movie-detail-info-grid">
-                <section class="movie-info-card">
+            <div class="movie-detail-info-grid movie-detail-info-grid--enhanced">
+                <section class="movie-info-card movie-info-card--enhanced">
+                    <span class="movie-info-eyebrow">Story</span>
                     <h2>Synopsis</h2>
                     <p><?= h((string)$movie['synopsis']) ?></p>
                 </section>
 
-                <section class="movie-info-card">
+                <section class="movie-info-card movie-info-card--enhanced">
+                    <span class="movie-info-eyebrow">Where to watch</span>
                     <h2>Available at</h2>
                     <ul class="movie-cinema-list">
                         <?php foreach ((array)$movie['cinemas'] as $cinema): ?>
@@ -228,42 +250,14 @@ $similarTitles = [
                     </ul>
                 </section>
 
-                <section class="movie-info-card">
+                <section class="movie-info-card movie-info-card--enhanced">
+                    <span class="movie-info-eyebrow">Accessibility</span>
                     <h2>Accessibility note</h2>
                     <p>
-                        Caption formats are displayed here as real text so subtitle-dependent viewers can confirm the format
-                        before moving to booking or session checking.
+                        Caption formats are displayed as real text rather than icons alone, helping users confirm the format
+                        before booking or checking session times.
                     </p>
                 </section>
-            </div>
-        </div>
-    </section>
-
-    <section class="section hs-format-section">
-        <div class="container">
-            <div class="section-heading">
-                <p class="eyebrow">You may also like</p>
-                <h2>Similar captioned titles</h2>
-                <p class="section-text">
-                    Cross-linking related titles helps the site feel like a real discovery platform instead of a static project page.
-                </p>
-            </div>
-
-            <div class="hs-cinema-grid">
-                <?php foreach ($similarTitles as $item): ?>
-                    <article class="hs-cinema-card">
-                        <div class="hs-cinema-top">
-                            <h3><?= h($item['title']) ?></h3>
-                            <span class="hs-cinema-count"><?= h($item['caption']) ?></span>
-                        </div>
-
-                        <p>Jump to another accessible title and keep browsing within the platform.</p>
-
-                        <a class="hs-cinema-link" href="<?= $this->Url->build('/movies/' . $item['slug']) ?>">
-                            View movie details
-                        </a>
-                    </article>
-                <?php endforeach; ?>
             </div>
         </div>
     </section>
