@@ -220,6 +220,26 @@
     color: var(--text-soft);
 }
 
+.db-topbar-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border-soft);
+    background: #ffffff;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text-main);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.db-topbar-back:hover {
+    background: var(--brand-cream-2);
+}
+
 /* ── Sections ── */
 
 .db-section {
@@ -240,6 +260,36 @@
     gap: 20px;
     margin-bottom: 32px;
     flex-wrap: wrap;
+}
+
+.db-welcome-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.db-back-home {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 0 16px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid var(--border-soft);
+    box-shadow: 0 8px 20px rgba(163, 134, 41, 0.08);
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: var(--text-main);
+    text-decoration: none;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.db-back-home:hover {
+    background: var(--brand-cream-2);
+    transform: translateY(-1px);
+    box-shadow: 0 12px 24px rgba(163, 134, 41, 0.12);
 }
 
 .db-eyebrow {

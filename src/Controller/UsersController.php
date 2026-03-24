@@ -118,7 +118,7 @@ class UsersController extends AppController
     public function register()
     {
         if ($this->request->is('post')) {
-            return $this->redirect('/auth', 307);
+            return $this->redirect(['action' => 'auth'], 307);
         }
 
         return $this->redirect(['action' => 'auth', '?' => ['mode' => 'register']]);
@@ -127,7 +127,7 @@ class UsersController extends AppController
     public function login()
     {
         if ($this->request->is('post')) {
-            return $this->redirect('/auth', 307);
+            return $this->redirect(['action' => 'auth'], 307);
         }
 
         return $this->redirect(['action' => 'auth', '?' => ['mode' => 'login']]);
@@ -141,7 +141,7 @@ class UsersController extends AppController
 
         $this->Flash->success('You have been logged out.');
 
-        return $this->redirect('/');
+        return $this->redirect(['controller' => 'Pages', 'action' => 'display', 'home']);
     }
 
     public function dashboard()
@@ -207,7 +207,7 @@ class UsersController extends AppController
             'Your alert preferences have been saved. Overview now shows ' . $count . ' active alert ' . ($count === 1 ? 'category' : 'categories') . '.'
         );
 
-        return $this->redirect('/dashboard#alerts');
+        return $this->redirect(Router::url(['action' => 'dashboard']) . '#alerts');
     }
 
     public function removeSavedMovie()
@@ -224,14 +224,14 @@ class UsersController extends AppController
         if ($slug === '' || !isset($catalog[$slug])) {
             $this->Flash->error('That title could not be removed.');
 
-            return $this->redirect('/dashboard#saved');
+            return $this->redirect(Router::url(['action' => 'dashboard']) . '#saved');
         }
 
         $slugs = $this->readSavedSlugs($session, $userId);
         if (!in_array($slug, $slugs, true)) {
             $this->Flash->error('That title is not in your saved list.');
 
-            return $this->redirect('/dashboard#saved');
+            return $this->redirect(Router::url(['action' => 'dashboard']) . '#saved');
         }
 
         $slugs = array_values(array_filter($slugs, fn ($s) => $s !== $slug));
@@ -240,7 +240,7 @@ class UsersController extends AppController
         $displayTitle = (string)$catalog[$slug]['title'];
         $this->Flash->success('You have successfully removed "' . $displayTitle . '" from your saved movies.');
 
-        return $this->redirect('/dashboard#saved');
+        return $this->redirect(Router::url(['action' => 'dashboard']) . '#saved');
     }
 
     public function resetPassword(string $token)

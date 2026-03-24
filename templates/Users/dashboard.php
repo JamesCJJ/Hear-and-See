@@ -25,7 +25,7 @@ if (!empty($authUser['created'])) {
 
     <!-- ── Sidebar ── -->
     <aside class="db-sidebar" id="db-sidebar" aria-label="Dashboard navigation">
-        <a href="/" class="db-brand" aria-label="Hear and See home">
+        <a href="<?= $this->Url->build(['controller' => 'Pages', 'action' => 'display', 'home']) ?>" class="db-brand" aria-label="Hear and See home">
             <?= $this->Html->image('hearandsee_logo.png', ['alt' => 'Hear and See logo', 'class' => 'db-brand-logo']) ?>
             <div class="db-brand-text">
                 <span class="db-brand-name">HEAR AND SEE</span>
@@ -77,6 +77,7 @@ if (!empty($authUser['created'])) {
                 <span></span><span></span><span></span>
             </button>
             <span class="db-topbar-title">My Account</span>
+            <?= $this->Html->link('Home', ['controller' => 'Pages', 'action' => 'display', 'home'], ['class' => 'db-topbar-back']) ?>
             <?= $this->Html->link('Sign out', ['action' => 'logout'], ['class' => 'db-topbar-logout']) ?>
         </header>
 
@@ -93,9 +94,12 @@ if (!empty($authUser['created'])) {
                         Your personalised captioned movie hub — saved titles, upcoming sessions and alert preferences all in one place.
                     </p>
                 </div>
-                <?php if ($memberSince !== '') : ?>
-                    <span class="db-member-badge">Member since <?= h($memberSince) ?></span>
-                <?php endif; ?>
+                <div class="db-welcome-actions">
+                    <?= $this->Html->link('← Back to Home', ['controller' => 'Pages', 'action' => 'display', 'home'], ['class' => 'db-back-home']) ?>
+                    <?php if ($memberSince !== '') : ?>
+                        <span class="db-member-badge">Member since <?= h($memberSince) ?></span>
+                    <?php endif; ?>
+                </div>
             </div>
 
             <div class="db-stats-row">
@@ -184,7 +188,7 @@ if (!empty($authUser['created'])) {
 
             <?php if (empty($savedMovies)) : ?>
                 <div class="db-empty">
-                    <p>You have not saved any movies yet. <a href="/">Browse titles</a> and hit <strong>Save</strong> to add them here.</p>
+                    <p>You have not saved any movies yet. <?= $this->Html->link('Browse titles', ['controller' => 'Pages', 'action' => 'display', 'home']) ?> and hit <strong>Save</strong> to add them here.</p>
                 </div>
             <?php else : ?>
                 <div class="db-movie-grid">
@@ -209,7 +213,7 @@ if (!empty($authUser['created'])) {
                                 </div>
                             </a>
                             <?= $this->Form->create(null, [
-                                'url' => '/dashboard/remove-saved',
+                                'url' => ['action' => 'removeSavedMovie'],
                                 'class' => 'db-remove-form',
                             ]) ?>
                             <?= $this->Form->hidden('slug', ['value' => $m['slug']]) ?>
@@ -270,7 +274,7 @@ if (!empty($authUser['created'])) {
             <?php endif; ?>
 
             <p class="db-browse-prompt">
-                Looking for more? <?= $this->Html->link('Browse all captioned sessions', '/') ?>
+                Looking for more? <?= $this->Html->link('Browse all captioned sessions', ['controller' => 'Pages', 'action' => 'display', 'home']) ?>
             </p>
 
         </section>
@@ -284,7 +288,7 @@ if (!empty($authUser['created'])) {
                 <p class="db-section-sub">Choose which caption formats and cinemas you want to be notified about, then save. The <strong>Active alerts</strong> number on Overview updates after you save.</p>
             </div>
 
-            <?= $this->Form->create(null, ['url' => '/dashboard/save-alerts', 'class' => 'db-alerts-form']) ?>
+            <?= $this->Form->create(null, ['url' => ['action' => 'saveAlerts'], 'class' => 'db-alerts-form']) ?>
 
             <div class="db-alert-grid">
 
@@ -422,65 +426,65 @@ if (!empty($authUser['created'])) {
 </div>
 
 <script>
-document.addEventListener('DOMContentLoaded', function () {
-    var navItems = document.querySelectorAll('[data-db-nav]');
-    var sections = document.querySelectorAll('[data-db-section]');
-    var gotoLinks = document.querySelectorAll('[data-db-goto]');
+    document.addEventListener('DOMContentLoaded', function () {
+        var navItems = document.querySelectorAll('[data-db-nav]');
+        var sections = document.querySelectorAll('[data-db-section]');
+        var gotoLinks = document.querySelectorAll('[data-db-goto]');
 
-    function showSection(name) {
+        function showSection(name) {
+            navItems.forEach(function (el) {
+                el.classList.toggle('is-active', el.dataset.dbNav === name);
+            });
+            sections.forEach(function (el) {
+                var active = el.dataset.dbSection === name;
+                el.classList.toggle('is-active', active);
+                el.hidden = !active;
+            });
+            window.scrollTo(0, 0);
+        }
+
         navItems.forEach(function (el) {
-            el.classList.toggle('is-active', el.dataset.dbNav === name);
+            el.addEventListener('click', function (e) {
+                e.preventDefault();
+                showSection(el.dataset.dbNav);
+                if (sidebar.classList.contains('is-open')) sidebar.classList.remove('is-open');
+            });
         });
-        sections.forEach(function (el) {
-            var active = el.dataset.dbSection === name;
-            el.classList.toggle('is-active', active);
-            el.hidden = !active;
-        });
-        window.scrollTo(0, 0);
-    }
 
-    navItems.forEach(function (el) {
-        el.addEventListener('click', function (e) {
-            e.preventDefault();
-            showSection(el.dataset.dbNav);
-            if (sidebar.classList.contains('is-open')) sidebar.classList.remove('is-open');
+        gotoLinks.forEach(function (el) {
+            el.addEventListener('click', function (e) {
+                e.preventDefault();
+                showSection(el.dataset.dbGoto);
+            });
         });
+
+        // Toggle labels for alert badges
+        document.querySelectorAll('.db-toggle input').forEach(function (chk) {
+            var card = chk.closest('.db-alert-card');
+            if (!card) return;
+            chk.addEventListener('change', function () {
+                var anyOn = Array.from(card.querySelectorAll('.db-toggle input')).some(function (c) { return c.checked; });
+                var badge = card.querySelector('.db-alert-badge');
+                if (badge) {
+                    badge.textContent = anyOn ? 'Active' : 'Off';
+                    badge.classList.toggle('db-alert-badge--on', anyOn);
+                    badge.classList.toggle('db-alert-badge--off', !anyOn);
+                }
+            });
+        });
+
+        // Mobile sidebar toggle
+        var sidebar = document.getElementById('db-sidebar');
+        var sidebarToggle = document.querySelector('.db-sidebar-toggle');
+        if (sidebarToggle) {
+            sidebarToggle.addEventListener('click', function () {
+                var open = sidebar.classList.toggle('is-open');
+                sidebarToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            });
+        }
+
+        // Handle URL hash on load
+        var hash = window.location.hash.replace('#', '');
+        if (hash && document.getElementById(hash)) showSection(hash);
     });
-
-    gotoLinks.forEach(function (el) {
-        el.addEventListener('click', function (e) {
-            e.preventDefault();
-            showSection(el.dataset.dbGoto);
-        });
-    });
-
-    // Toggle labels for alert badges
-    document.querySelectorAll('.db-toggle input').forEach(function (chk) {
-        var card = chk.closest('.db-alert-card');
-        if (!card) return;
-        chk.addEventListener('change', function () {
-            var anyOn = Array.from(card.querySelectorAll('.db-toggle input')).some(function (c) { return c.checked; });
-            var badge = card.querySelector('.db-alert-badge');
-            if (badge) {
-                badge.textContent = anyOn ? 'Active' : 'Off';
-                badge.classList.toggle('db-alert-badge--on', anyOn);
-                badge.classList.toggle('db-alert-badge--off', !anyOn);
-            }
-        });
-    });
-
-    // Mobile sidebar toggle
-    var sidebar = document.getElementById('db-sidebar');
-    var sidebarToggle = document.querySelector('.db-sidebar-toggle');
-    if (sidebarToggle) {
-        sidebarToggle.addEventListener('click', function () {
-            var open = sidebar.classList.toggle('is-open');
-            sidebarToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-        });
-    }
-
-    // Handle URL hash on load
-    var hash = window.location.hash.replace('#', '');
-    if (hash && document.getElementById(hash)) showSection(hash);
-});
 </script>
