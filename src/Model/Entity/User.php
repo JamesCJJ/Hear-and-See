@@ -11,6 +11,7 @@ class User extends Entity
         'name' => true,
         'email' => true,
         'password' => true,
+        'role' => true,
         'password_reset_token' => true,
         'password_reset_expires' => true,
         'created' => true,
@@ -21,4 +22,3 @@ class User extends Entity
         'password',
     ];
 }
-

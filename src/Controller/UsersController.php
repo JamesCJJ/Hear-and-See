@@ -22,6 +22,11 @@ class UsersController extends AppController
 
         if (!$this->request->is('post') && $session->check('Auth.user')) {
             if (in_array($mode, ['login', 'register'], true)) {
+                $existingUser = $session->read('Auth.user');
+                if (($existingUser['role'] ?? 'user') === 'admin') {
+                    return $this->redirect(['action' => 'adminDashboard']);
+                }
+
                 return $this->redirect(['action' => 'dashboard']);
             }
         }
@@ -38,7 +43,10 @@ class UsersController extends AppController
 
                     return;
                 }
-                $user = $this->Users->patchEntity($user, $this->request->getData());
+                $user = $this->Users->patchEntity($user, $this->request->getData(), [
+                    'fields' => ['name', 'email', 'password'],
+                ]);
+                $user->set('role', 'user', ['guard' => false]);
 
                 if ($this->Users->save($user)) {
                     $session = $this->request->getSession();
@@ -47,6 +55,7 @@ class UsersController extends AppController
                         'email' => $user->email,
                         'name' => $user->name,
                         'created' => $user->created,
+                        'role' => (string)($user->role ?? 'user'),
                     ]);
 
                     $this->Flash->success('Registration successful. You are now logged in.');
@@ -66,21 +75,36 @@ class UsersController extends AppController
 
                 $email = (string)$this->request->getData('email', '');
                 $password = (string)$this->request->getData('password', '');
+                $loginScope = (string)$this->request->getData('login_scope', $this->request->getQuery('scope', 'user'));
 
                 $user = $this->Users->find()
                     ->where(['email' => $email])
                     ->first();
 
                 if ($user && password_verify($password, (string)$user->password)) {
+                    $role = (string)($user->role ?? 'user');
+
+                    if ($loginScope === 'admin' && $role !== 'admin') {
+                        $this->Flash->error('This account does not have admin access.');
+                        $this->set(compact('user', 'mode'));
+
+                        return;
+                    }
+
                     $session = $this->request->getSession();
                     $session->write('Auth.user', [
                         'id' => $user->id,
                         'email' => $user->email,
                         'name' => $user->name,
                         'created' => $user->created,
+                        'role' => $role,
                     ]);
 
                     $this->Flash->success('Logged in successfully.');
+
+                    if ($role === 'admin') {
+                        return $this->redirect(['action' => 'adminDashboard']);
+                    }
 
                     return $this->redirect(['action' => 'dashboard']);
                 }
@@ -118,7 +142,7 @@ class UsersController extends AppController
     public function register()
     {
         if ($this->request->is('post')) {
-            return $this->redirect(['action' => 'auth'], 307);
+            return $this->redirect('/auth', 307);
         }
 
         return $this->redirect(['action' => 'auth', '?' => ['mode' => 'register']]);
@@ -127,10 +151,19 @@ class UsersController extends AppController
     public function login()
     {
         if ($this->request->is('post')) {
-            return $this->redirect(['action' => 'auth'], 307);
+            return $this->redirect('/auth', 307);
         }
 
         return $this->redirect(['action' => 'auth', '?' => ['mode' => 'login']]);
+    }
+
+    public function adminLogin()
+    {
+        if ($this->request->is('post')) {
+            return $this->redirect('/auth?scope=admin', 307);
+        }
+
+        return $this->redirect(['action' => 'auth', '?' => ['mode' => 'login', 'scope' => 'admin']]);
     }
 
     public function logout()
@@ -141,7 +174,7 @@ class UsersController extends AppController
 
         $this->Flash->success('You have been logged out.');
 
-        return $this->redirect(['controller' => 'Pages', 'action' => 'display', 'home']);
+        return $this->redirect('/');
     }
 
     public function dashboard()
@@ -161,6 +194,7 @@ class UsersController extends AppController
             if ($dbUser) {
                 $authUser['name'] = $dbUser->name;
                 $authUser['created'] = $dbUser->created;
+                $authUser['role'] = (string)($dbUser->role ?? ($authUser['role'] ?? 'user'));
                 $session->write('Auth.user', $authUser);
             }
         }
@@ -179,6 +213,56 @@ class UsersController extends AppController
             'savedMovies',
             'alertPreferences',
             'activeAlertCount',
+        ));
+    }
+
+    public function adminDashboard()
+    {
+        $session = $this->request->getSession();
+        $authUser = $session->read('Auth.user');
+
+        if (!$authUser) {
+            $this->Flash->error('Please log in to access that page.');
+
+            return $this->redirect(['action' => 'auth', '?' => ['mode' => 'login', 'scope' => 'admin']]);
+        }
+
+        if (($authUser['role'] ?? 'user') !== 'admin') {
+            $this->Flash->error('Admin access only.');
+
+            return $this->redirect(['action' => 'dashboard']);
+        }
+
+        if (empty($authUser['name']) || empty($authUser['created'])) {
+            $dbUser = $this->Users->find()->where(['id' => $authUser['id']])->first();
+            if ($dbUser) {
+                $authUser['name'] = $dbUser->name;
+                $authUser['created'] = $dbUser->created;
+                $authUser['role'] = (string)($dbUser->role ?? 'user');
+                $session->write('Auth.user', $authUser);
+            }
+        }
+
+        $recentMembers = $this->Users->find()
+            ->orderByDesc('created')
+            ->limit(6)
+            ->all()
+            ->toList();
+
+        $adminStats = $this->buildAdminStats();
+        $contentQueue = $this->adminContentQueue();
+        $cinemaPartners = $this->adminCinemaPartners();
+        $alertCampaigns = $this->adminAlertCampaigns();
+        $activityFeed = $this->adminActivityFeed();
+
+        $this->set(compact(
+            'authUser',
+            'adminStats',
+            'contentQueue',
+            'cinemaPartners',
+            'alertCampaigns',
+            'recentMembers',
+            'activityFeed',
         ));
     }
 
@@ -207,7 +291,7 @@ class UsersController extends AppController
             'Your alert preferences have been saved. Overview now shows ' . $count . ' active alert ' . ($count === 1 ? 'category' : 'categories') . '.'
         );
 
-        return $this->redirect(Router::url(['action' => 'dashboard']) . '#alerts');
+        return $this->redirect('/dashboard#alerts');
     }
 
     public function removeSavedMovie()
@@ -224,14 +308,14 @@ class UsersController extends AppController
         if ($slug === '' || !isset($catalog[$slug])) {
             $this->Flash->error('That title could not be removed.');
 
-            return $this->redirect(Router::url(['action' => 'dashboard']) . '#saved');
+            return $this->redirect('/dashboard#saved');
         }
 
         $slugs = $this->readSavedSlugs($session, $userId);
         if (!in_array($slug, $slugs, true)) {
             $this->Flash->error('That title is not in your saved list.');
 
-            return $this->redirect(Router::url(['action' => 'dashboard']) . '#saved');
+            return $this->redirect('/dashboard#saved');
         }
 
         $slugs = array_values(array_filter($slugs, fn ($s) => $s !== $slug));
@@ -240,7 +324,7 @@ class UsersController extends AppController
         $displayTitle = (string)$catalog[$slug]['title'];
         $this->Flash->success('You have successfully removed "' . $displayTitle . '" from your saved movies.');
 
-        return $this->redirect(Router::url(['action' => 'dashboard']) . '#saved');
+        return $this->redirect('/dashboard#saved');
     }
 
     public function resetPassword(string $token)
@@ -512,5 +596,205 @@ class UsersController extends AppController
             fn ($row) => isset($set[(string)($row['slug'] ?? '')])
         ));
     }
-}
 
+
+    /**
+     * @return array<string, int>
+     */
+    private function buildAdminStats(): array
+    {
+        $memberCount = $this->Users->find()->count();
+
+        return [
+            'members' => $memberCount,
+            'contentQueue' => count($this->adminContentQueue()),
+            'partners' => count($this->adminCinemaPartners()),
+            'unread' => 7,
+        ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function adminContentQueue(): array
+    {
+        return [
+            [
+                'type' => 'New release',
+                'title' => 'Mickey 17',
+                'priority' => 'High priority',
+                'priority_class' => 'high',
+                'summary' => 'The title page is live, but it still needs final poster art, trailer embed and caption format confirmation.',
+                'tasks' => [
+                    'Upload theatrical poster',
+                    'Confirm Open Captions sessions',
+                    'Add trailer and synopsis polish',
+                ],
+                'owner' => 'Content team',
+                'updated' => 'Updated 20 min ago',
+            ],
+            [
+                'type' => 'Accessibility review',
+                'title' => 'The Boy and the Heron',
+                'priority' => 'Medium priority',
+                'priority_class' => 'medium',
+                'summary' => 'Japanese-language listing is already visible, but subtitle notes and accessibility labels need a final QA pass.',
+                'tasks' => [
+                    'Review subtitle wording',
+                    'Check language tag consistency',
+                    'Approve live listing copy',
+                ],
+                'owner' => 'Accessibility editor',
+                'updated' => 'Updated 1 hr ago',
+            ],
+            [
+                'type' => 'Partner sync',
+                'title' => 'HOYTS weekly feed refresh',
+                'priority' => 'Low priority',
+                'priority_class' => 'low',
+                'summary' => 'Most sessions synced correctly, but two suburban locations need a manual metadata refresh before Monday digest.',
+                'tasks' => [
+                    'Re-run partner feed import',
+                    'Validate suburb labels',
+                    'Check duplicate session suppression',
+                ],
+                'owner' => 'Ops admin',
+                'updated' => 'Updated 3 hrs ago',
+            ],
+            [
+                'type' => 'Homepage feature',
+                'title' => 'Autumn accessible picks carousel',
+                'priority' => 'High priority',
+                'priority_class' => 'high',
+                'summary' => 'Seasonal curation block needs three featured titles, short descriptions and poster crops for desktop and mobile.',
+                'tasks' => [
+                    'Select three featured titles',
+                    'Write short editorial blurbs',
+                    'Upload mobile-safe crops',
+                ],
+                'owner' => 'Marketing',
+                'updated' => 'Updated today',
+            ],
+        ];
+    }
+
+    /**
+     * @return list<array<string, string>>
+     */
+    private function adminCinemaPartners(): array
+    {
+        return [
+            [
+                'name' => 'HOYTS',
+                'note' => 'National chain listings',
+                'status' => 'Healthy',
+                'status_class' => 'ok',
+                'locations' => '24',
+                'feed' => 'Automatic sync',
+                'sync' => '12 min ago',
+            ],
+            [
+                'name' => 'Village Cinemas',
+                'note' => 'Metro and suburban sites',
+                'status' => 'Reviewing',
+                'status_class' => 'warning',
+                'locations' => '15',
+                'feed' => 'Automatic sync',
+                'sync' => '48 min ago',
+            ],
+            [
+                'name' => 'Palace & Boutique',
+                'note' => 'Specialty and festival venues',
+                'status' => 'Healthy',
+                'status_class' => 'ok',
+                'locations' => '8',
+                'feed' => 'Manual + import',
+                'sync' => '1 hr ago',
+            ],
+            [
+                'name' => 'ACMI',
+                'note' => 'Accessibility-led curated screenings',
+                'status' => 'Pending',
+                'status_class' => 'pending',
+                'locations' => '1',
+                'feed' => 'Manual entry',
+                'sync' => 'Yesterday',
+            ],
+        ];
+    }
+
+    /**
+     * @return list<array<string, string>>
+     */
+    private function adminAlertCampaigns(): array
+    {
+        return [
+            [
+                'name' => 'Weekly digest',
+                'audience' => 'Members',
+                'status' => 'Sending well',
+                'summary' => 'Monday roundup featuring newly added captioned sessions and top saved-title matches.',
+                'open' => '58%',
+                'click' => '21%',
+                'subscribers' => '1,284',
+            ],
+            [
+                'name' => 'New release alerts',
+                'audience' => 'Caption followers',
+                'status' => 'Sending well',
+                'summary' => 'Triggered when a new title with Open Captions or English subtitles is published.',
+                'open' => '64%',
+                'click' => '24%',
+                'subscribers' => '816',
+            ],
+            [
+                'name' => 'Partner spotlight',
+                'audience' => 'Cinema community',
+                'status' => 'Sending well',
+                'summary' => 'Feature campaign highlighting partner venues and their latest accessible screenings.',
+                'open' => '49%',
+                'click' => '17%',
+                'subscribers' => '432',
+            ],
+            [
+                'name' => 'Saved-title reminders',
+                'audience' => 'Returning users',
+                'status' => 'Sending well',
+                'summary' => 'Reminders for users who saved a movie and now have an upcoming session match.',
+                'open' => '61%',
+                'click' => '28%',
+                'subscribers' => '590',
+            ],
+        ];
+    }
+
+    /**
+     * @return list<array<string, string>>
+     */
+    private function adminActivityFeed(): array
+    {
+        return [
+            [
+                'time' => '9:12 AM',
+                'title' => 'Village feed partially refreshed',
+                'description' => 'Two locations were updated successfully and one needs manual session verification.',
+            ],
+            [
+                'time' => '8:35 AM',
+                'title' => 'New member registrations increased',
+                'description' => 'Morning sign-ups are pacing ahead of the same time last week.',
+            ],
+            [
+                'time' => 'Yesterday',
+                'title' => 'Autumn homepage feature drafted',
+                'description' => 'Editorial team prepared the seasonal accessible picks layout for approval.',
+            ],
+            [
+                'time' => 'Yesterday',
+                'title' => 'Digest campaign completed',
+                'description' => 'The weekly digest finished with strong open rates and no delivery warnings.',
+            ],
+        ];
+    }
+
+}

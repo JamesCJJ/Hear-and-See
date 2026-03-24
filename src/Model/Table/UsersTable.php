@@ -39,6 +39,12 @@ class UsersTable extends Table
             ->requirePresence('password', 'create')
             ->notEmptyString('password', 'Please enter a password');
 
+        $validator
+            ->scalar('role')
+            ->maxLength('role', 20)
+            ->allowEmptyString('role')
+            ->inList('role', ['user', 'admin'], 'Role must be either user or admin');
+
         return $validator;
     }
 
@@ -49,4 +55,3 @@ class UsersTable extends Table
         }
     }
 }
-
