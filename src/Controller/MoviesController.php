@@ -16,7 +16,7 @@ class MoviesController extends AppController
             [
                 'slug' => 'wicked',
                 'title' => 'Wicked',
-                'poster' => 'posters/wicked.jpg',
+                'poster' => 'posters/wicked.png',
                 'poster_alt' => 'Poster for Wicked showing the two lead characters against a dramatic fantasy backdrop.',
                 'caption_types' => ['Open Captions'],
                 'summary' => 'A visually rich musical fantasy with selected captioned screenings for subtitle-dependent viewers.',
@@ -48,7 +48,7 @@ class MoviesController extends AppController
             [
                 'slug' => 'parasite',
                 'title' => 'Parasite',
-                'poster' => 'posters/parasite.jpg',
+                'poster' => 'posters/parasite.png',
                 'poster_alt' => 'Poster for Parasite showing the ensemble cast in a tense outdoor setting.',
                 'caption_types' => ['Subtitles'],
                 'summary' => 'An acclaimed Korean film presented with subtitles for audiences who rely on readable dialogue.',
@@ -64,7 +64,7 @@ class MoviesController extends AppController
             [
                 'slug' => 'spirited-away',
                 'title' => 'Spirited Away',
-                'poster' => 'posters/spirited-away.jpg',
+                'poster' => 'posters/spirited-away.png',
                 'poster_alt' => 'Poster for Spirited Away showing Chihiro in front of the illuminated bathhouse.',
                 'caption_types' => ['Subtitles'],
                 'summary' => 'A beloved Japanese animated classic with subtitled screenings in an accessible entertainment-hub layout.',
@@ -96,7 +96,7 @@ class MoviesController extends AppController
             [
                 'slug' => 'your-name',
                 'title' => 'Your Name',
-                'poster' => 'posters/your-name.jpg',
+                'poster' => 'posters/your-name.png',
                 'poster_alt' => 'Poster for Your Name featuring the two protagonists under a bright sky.',
                 'caption_types' => ['Subtitles'],
                 'summary' => 'A popular Japanese animated romance surfaced in a poster-based browsing experience rather than a text-only list.',

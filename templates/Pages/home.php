@@ -23,7 +23,7 @@ $featuredMovies = [
     [
         'slug' => 'wicked',
         'title' => 'Wicked',
-        'poster' => 'posters/wicked.jpg',
+        'poster' => 'posters/wicked.png',
         'poster_alt' => 'Poster for Wicked showing the two lead characters against a dramatic fantasy backdrop.',
         'caption_types' => ['Open Captions'],
         'summary' => 'A visually rich musical fantasy with strong evening availability this week.',
@@ -47,7 +47,7 @@ $featuredMovies = [
     [
         'slug' => 'parasite',
         'title' => 'Parasite',
-        'poster' => 'posters/parasite.jpg',
+        'poster' => 'posters/parasite.png',
         'poster_alt' => 'Poster for Parasite showing the ensemble cast in a tense outdoor setting.',
         'caption_types' => ['Subtitles'],
         'summary' => 'A subtitled thriller with limited but high-demand boutique cinema sessions.',
@@ -59,7 +59,7 @@ $featuredMovies = [
     [
         'slug' => 'spirited-away',
         'title' => 'Spirited Away',
-        'poster' => 'posters/spirited-away.jpg',
+        'poster' => 'posters/spirited-away.png',
         'poster_alt' => 'Poster for Spirited Away showing Chihiro in front of the illuminated bathhouse.',
         'caption_types' => ['Subtitles'],
         'summary' => 'A returning animated classic with strong after-work and weekend demand.',
@@ -83,7 +83,7 @@ $featuredMovies = [
     [
         'slug' => 'your-name',
         'title' => 'Your Name',
-        'poster' => 'posters/your-name.jpg',
+        'poster' => 'posters/your-name.png',
         'poster_alt' => 'Poster for Your Name featuring the two protagonists under a bright sky.',
         'caption_types' => ['Subtitles'],
         'summary' => 'A frequently requested subtitled romance with strong evening traffic.',
@@ -98,6 +98,8 @@ $recentSessions = [
     [
         'movie' => 'Wicked',
         'slug' => 'wicked',
+        'poster' => 'posters/wicked.png',
+        'poster_alt' => 'Poster for Wicked showing the two lead characters against a dramatic fantasy backdrop.',
         'date' => 'Today',
         'time' => '7:20 PM',
         'cinema' => 'HOYTS Melbourne Central',
@@ -107,6 +109,8 @@ $recentSessions = [
     [
         'movie' => 'Dune: Part Two',
         'slug' => 'dune-part-two',
+        'poster' => 'posters/dune-part-two.jpg',
+        'poster_alt' => 'Poster for Dune Part Two showing the main characters in desert tones.',
         'date' => 'Today',
         'time' => '8:10 PM',
         'cinema' => 'HOYTS Highpoint',
@@ -116,6 +120,8 @@ $recentSessions = [
     [
         'movie' => 'Parasite',
         'slug' => 'parasite',
+        'poster' => 'posters/parasite.png',
+        'poster_alt' => 'Poster for Parasite showing the ensemble cast in a tense outdoor setting.',
         'date' => 'Friday',
         'time' => '8:45 PM',
         'cinema' => 'Lido Cinemas',
@@ -125,6 +131,8 @@ $recentSessions = [
     [
         'movie' => 'Inside Out 2',
         'slug' => 'inside-out-2',
+        'poster' => 'posters/inside-out-2.jpg',
+        'poster_alt' => 'Poster for Inside Out 2 featuring colourful animated emotion characters.',
         'date' => 'Tomorrow',
         'time' => '1:40 PM',
         'cinema' => 'Village Southland',
@@ -134,6 +142,8 @@ $recentSessions = [
     [
         'movie' => 'Spirited Away',
         'slug' => 'spirited-away',
+        'poster' => 'posters/spirited-away.png',
+        'poster_alt' => 'Poster for Spirited Away showing Chihiro in front of the illuminated bathhouse.',
         'date' => 'Saturday',
         'time' => '5:10 PM',
         'cinema' => 'ACMI',
@@ -143,6 +153,8 @@ $recentSessions = [
     [
         'movie' => 'Your Name',
         'slug' => 'your-name',
+        'poster' => 'posters/your-name.png',
+        'poster_alt' => 'Poster for Your Name featuring the two protagonists under a bright sky.',
         'date' => 'Sunday',
         'time' => '6:30 PM',
         'cinema' => 'Cinema Nova',
@@ -387,24 +399,34 @@ $cinemaGroups = [
             <div class="hs-session-grid" aria-label="Recently added sessions">
                 <?php foreach ($recentSessions as $session): ?>
                     <article class="hs-session-card reveal" data-tilt-card>
-                        <div class="hs-session-top">
-                            <span class="hs-session-date"><?= h($session['date']) ?></span>
-                            <span class="caption-badge"><?= h($session['caption']) ?></span>
+                        <div class="hs-session-poster-wrap">
+                            <?= $this->Html->image($session['poster'], [
+                                'alt' => $session['poster_alt'],
+                                'class' => 'hs-session-poster-image',
+                                'loading' => 'lazy',
+                            ]) ?>
                         </div>
 
-                        <h3><?= h($session['movie']) ?></h3>
+                        <div class="hs-session-card-body">
+                            <div class="hs-session-top">
+                                <span class="hs-session-date"><?= h($session['date']) ?></span>
+                                <span class="caption-badge"><?= h($session['caption']) ?></span>
+                            </div>
 
-                        <div class="hs-session-meta">
-                            <span><?= h($session['time']) ?></span>
-                            <span><?= h($session['cinema']) ?></span>
-                            <span><?= h($session['suburb']) ?></span>
-                        </div>
+                            <h3><?= h($session['movie']) ?></h3>
 
-                        <div class="hs-session-actions">
-                            <a class="button button-secondary hs-session-button" href="<?= $this->Url->build('/movies/' . $session['slug']) ?>">
-                                View details
-                            </a>
-                            <span class="hs-session-inline-link">Set alert</span>
+                            <div class="hs-session-meta">
+                                <span><?= h($session['time']) ?></span>
+                                <span><?= h($session['cinema']) ?></span>
+                                <span><?= h($session['suburb']) ?></span>
+                            </div>
+
+                            <div class="hs-session-actions">
+                                <a class="button button-secondary hs-session-button" href="<?= $this->Url->build('/movies/' . $session['slug']) ?>">
+                                    View details
+                                </a>
+                                <span class="hs-session-inline-link">Set alert</span>
+                            </div>
                         </div>
                     </article>
                 <?php endforeach; ?>
