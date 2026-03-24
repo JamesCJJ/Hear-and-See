@@ -137,6 +137,7 @@ class UsersController extends AppController
     {
         $session = $this->request->getSession();
         $session->delete('Auth.user');
+        $session->delete('Dashboard');
 
         $this->Flash->success('You have been logged out.');
 
@@ -164,64 +165,82 @@ class UsersController extends AppController
             }
         }
 
-        $upcomingSessions = [
-            [
-                'movie' => 'Wicked',
-                'slug' => 'wicked',
-                'poster' => 'posters/wicked.png',
-                'date' => 'Today',
-                'time' => '7:20 PM',
-                'cinema' => 'HOYTS Melbourne Central',
-                'suburb' => 'Melbourne CBD',
-                'caption' => 'Open Captions',
-            ],
-            [
-                'movie' => 'Inside Out 2',
-                'slug' => 'inside-out-2',
-                'poster' => 'posters/inside-out-2.jpg',
-                'date' => 'Tomorrow',
-                'time' => '1:40 PM',
-                'cinema' => 'Village Southland',
-                'suburb' => 'Cheltenham',
-                'caption' => 'Open Captions',
-            ],
-            [
-                'movie' => 'Spirited Away',
-                'slug' => 'spirited-away',
-                'poster' => 'posters/spirited-away.png',
-                'date' => 'Saturday',
-                'time' => '5:10 PM',
-                'cinema' => 'ACMI',
-                'suburb' => 'Fed Square',
-                'caption' => 'Subtitles',
-            ],
-        ];
+        $userId = (int)$authUser['id'];
+        $alertPreferences = $this->readAlertPreferences($session, $userId);
+        $activeAlertCount = $this->countActiveAlertCategories($alertPreferences);
+        $savedSlugs = $this->readSavedSlugs($session, $userId);
+        $savedMovies = $this->buildSavedMoviesList($savedSlugs);
+        $allUpcoming = $this->defaultUpcomingSessions();
+        $upcomingSessions = $this->filterUpcomingForSaved($allUpcoming, $savedSlugs);
 
-        $savedMovies = [
-            [
-                'slug' => 'wicked',
-                'title' => 'Wicked',
-                'poster' => 'posters/wicked.png',
-                'caption_types' => ['Open Captions'],
-                'next_session' => 'Tonight · 7:20 PM',
-            ],
-            [
-                'slug' => 'your-name',
-                'title' => 'Your Name',
-                'poster' => 'posters/your-name.png',
-                'caption_types' => ['Subtitles'],
-                'next_session' => 'Sun · 6:30 PM',
-            ],
-            [
-                'slug' => 'dune-part-two',
-                'title' => 'Dune: Part Two',
-                'poster' => 'posters/dune-part-two.jpg',
-                'caption_types' => ['Open Captions', 'Subtitles'],
-                'next_session' => 'Tonight · 8:10 PM',
-            ],
-        ];
+        $this->set(compact(
+            'authUser',
+            'upcomingSessions',
+            'savedMovies',
+            'alertPreferences',
+            'activeAlertCount',
+        ));
+    }
 
-        $this->set(compact('authUser', 'upcomingSessions', 'savedMovies'));
+    public function saveAlerts()
+    {
+        $session = $this->request->getSession();
+        $authUser = $session->read('Auth.user');
+        if (!$authUser || !$this->request->is('post')) {
+            return $this->redirect(['action' => 'dashboard']);
+        }
+
+        $userId = (int)$authUser['id'];
+        $prefs = [
+            'open_captions' => (bool)$this->request->getData('alert_open_captions'),
+            'subtitles' => (bool)$this->request->getData('alert_subtitles'),
+            'cinema_hoyts' => (bool)$this->request->getData('alert_cinema_hoyts'),
+            'cinema_village' => (bool)$this->request->getData('alert_cinema_village'),
+            'cinema_palace' => (bool)$this->request->getData('alert_cinema_palace'),
+            'weekly_digest' => (bool)$this->request->getData('alert_weekly_digest'),
+            'new_releases' => (bool)$this->request->getData('alert_new_releases'),
+        ];
+        $this->writeAlertPreferences($session, $userId, $prefs);
+
+        $count = $this->countActiveAlertCategories($prefs);
+        $this->Flash->success(
+            'Your alert preferences have been saved. Overview now shows ' . $count . ' active alert ' . ($count === 1 ? 'category' : 'categories') . '.'
+        );
+
+        return $this->redirect('/dashboard#alerts');
+    }
+
+    public function removeSavedMovie()
+    {
+        $session = $this->request->getSession();
+        $authUser = $session->read('Auth.user');
+        if (!$authUser || !$this->request->is('post')) {
+            return $this->redirect(['action' => 'dashboard']);
+        }
+
+        $userId = (int)$authUser['id'];
+        $slug = (string)$this->request->getData('slug');
+        $catalog = $this->savedMovieCatalog();
+        if ($slug === '' || !isset($catalog[$slug])) {
+            $this->Flash->error('That title could not be removed.');
+
+            return $this->redirect('/dashboard#saved');
+        }
+
+        $slugs = $this->readSavedSlugs($session, $userId);
+        if (!in_array($slug, $slugs, true)) {
+            $this->Flash->error('That title is not in your saved list.');
+
+            return $this->redirect('/dashboard#saved');
+        }
+
+        $slugs = array_values(array_filter($slugs, fn ($s) => $s !== $slug));
+        $this->writeSavedSlugs($session, $userId, $slugs);
+
+        $displayTitle = (string)$catalog[$slug]['title'];
+        $this->Flash->success('You have successfully removed "' . $displayTitle . '" from your saved movies.');
+
+        return $this->redirect('/dashboard#saved');
     }
 
     public function resetPassword(string $token)
@@ -263,6 +282,235 @@ class UsersController extends AppController
         }
 
         $this->set(compact('user'));
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    private function savedMovieCatalog(): array
+    {
+        return [
+            'wicked' => [
+                'slug' => 'wicked',
+                'title' => 'Wicked',
+                'poster' => 'posters/wicked.png',
+                'caption_types' => ['Open Captions'],
+                'next_session' => 'Tonight · 7:20 PM',
+            ],
+            'your-name' => [
+                'slug' => 'your-name',
+                'title' => 'Your Name',
+                'poster' => 'posters/your-name.png',
+                'caption_types' => ['Subtitles'],
+                'next_session' => 'Sun · 6:30 PM',
+            ],
+            'dune-part-two' => [
+                'slug' => 'dune-part-two',
+                'title' => 'Dune: Part Two',
+                'poster' => 'posters/dune-part-two.jpg',
+                'caption_types' => ['Open Captions', 'Subtitles'],
+                'next_session' => 'Tonight · 8:10 PM',
+            ],
+        ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function defaultUpcomingSessions(): array
+    {
+        return [
+            [
+                'movie' => 'Wicked',
+                'slug' => 'wicked',
+                'poster' => 'posters/wicked.png',
+                'date' => 'Today',
+                'time' => '7:20 PM',
+                'cinema' => 'HOYTS Melbourne Central',
+                'suburb' => 'Melbourne CBD',
+                'caption' => 'Open Captions',
+            ],
+            [
+                'movie' => 'Inside Out 2',
+                'slug' => 'inside-out-2',
+                'poster' => 'posters/inside-out-2.jpg',
+                'date' => 'Tomorrow',
+                'time' => '1:40 PM',
+                'cinema' => 'Village Southland',
+                'suburb' => 'Cheltenham',
+                'caption' => 'Open Captions',
+            ],
+            [
+                'movie' => 'Spirited Away',
+                'slug' => 'spirited-away',
+                'poster' => 'posters/spirited-away.png',
+                'date' => 'Saturday',
+                'time' => '5:10 PM',
+                'cinema' => 'ACMI',
+                'suburb' => 'Fed Square',
+                'caption' => 'Subtitles',
+            ],
+        ];
+    }
+
+    /**
+     * @param \Cake\Http\Session $session
+     * @return array<string, bool>
+     */
+    private function defaultAlertPreferences(): array
+    {
+        return [
+            'open_captions' => true,
+            'subtitles' => true,
+            'cinema_hoyts' => true,
+            'cinema_village' => false,
+            'cinema_palace' => false,
+            'weekly_digest' => false,
+            'new_releases' => false,
+        ];
+    }
+
+    /**
+     * @param \Cake\Http\Session $session
+     * @return array<string, mixed>|null
+     */
+    private function readUserDashboardBucket($session, int $userId): ?array
+    {
+        $all = $session->read('Dashboard');
+        if (!is_array($all) || !isset($all[$userId]) || !is_array($all[$userId])) {
+            return null;
+        }
+
+        return $all[$userId];
+    }
+
+    /**
+     * @param \Cake\Http\Session $session
+     */
+    private function mergeUserDashboardBucket($session, int $userId, array $patch): void
+    {
+        $all = $session->read('Dashboard');
+        if (!is_array($all)) {
+            $all = [];
+        }
+        $bucket = isset($all[$userId]) && is_array($all[$userId]) ? $all[$userId] : [];
+        $all[$userId] = array_merge($bucket, $patch);
+        $session->write('Dashboard', $all);
+    }
+
+    /**
+     * @param \Cake\Http\Session $session
+     * @return array<string, bool>
+     */
+    private function readAlertPreferences($session, int $userId): array
+    {
+        $bucket = $this->readUserDashboardBucket($session, $userId);
+        $stored = is_array($bucket) && isset($bucket['alerts']) && is_array($bucket['alerts'])
+            ? $bucket['alerts']
+            : [];
+
+        return array_merge($this->defaultAlertPreferences(), $stored);
+    }
+
+    /**
+     * @param \Cake\Http\Session $session
+     * @param array<string, bool> $prefs
+     */
+    private function writeAlertPreferences($session, int $userId, array $prefs): void
+    {
+        $this->mergeUserDashboardBucket($session, $userId, ['alerts' => $prefs]);
+    }
+
+    /**
+     * @param array<string, bool> $prefs
+     */
+    private function countActiveAlertCategories(array $prefs): int
+    {
+        $n = 0;
+        if (!empty($prefs['open_captions']) || !empty($prefs['subtitles'])) {
+            $n++;
+        }
+        if (!empty($prefs['cinema_hoyts']) || !empty($prefs['cinema_village']) || !empty($prefs['cinema_palace'])) {
+            $n++;
+        }
+        if (!empty($prefs['weekly_digest'])) {
+            $n++;
+        }
+        if (!empty($prefs['new_releases'])) {
+            $n++;
+        }
+
+        return $n;
+    }
+
+    /**
+     * Slugs the user has saved. Before any edit, all catalog titles are saved.
+     *
+     * @param \Cake\Http\Session $session
+     * @return list<string>
+     */
+    private function readSavedSlugs($session, int $userId): array
+    {
+        $catalogKeys = array_keys($this->savedMovieCatalog());
+        $bucket = $this->readUserDashboardBucket($session, $userId);
+        if ($bucket === null || !array_key_exists('savedSlugs', $bucket)) {
+            return $catalogKeys;
+        }
+        $saved = $bucket['savedSlugs'];
+        if (!is_array($saved)) {
+            return $catalogKeys;
+        }
+
+        return array_values(array_filter($saved, fn ($s) => is_string($s) && in_array($s, $catalogKeys, true)));
+    }
+
+    /**
+     * @param \Cake\Http\Session $session
+     * @param list<string> $slugs
+     */
+    private function writeSavedSlugs($session, int $userId, array $slugs): void
+    {
+        $catalogKeys = array_keys($this->savedMovieCatalog());
+        $clean = array_values(array_unique(array_filter(
+            $slugs,
+            fn ($s) => is_string($s) && in_array($s, $catalogKeys, true)
+        )));
+        $this->mergeUserDashboardBucket($session, $userId, ['savedSlugs' => $clean]);
+    }
+
+    /**
+     * @param list<string> $slugs
+     * @return list<array<string, mixed>>
+     */
+    private function buildSavedMoviesList(array $slugs): array
+    {
+        $catalog = $this->savedMovieCatalog();
+        $out = [];
+        foreach ($slugs as $slug) {
+            if (isset($catalog[$slug])) {
+                $out[] = $catalog[$slug];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $sessions
+     * @param list<string> $savedSlugs
+     * @return list<array<string, mixed>>
+     */
+    private function filterUpcomingForSaved(array $sessions, array $savedSlugs): array
+    {
+        if ($savedSlugs === []) {
+            return [];
+        }
+        $set = array_flip($savedSlugs);
+
+        return array_values(array_filter(
+            $sessions,
+            fn ($row) => isset($set[(string)($row['slug'] ?? '')])
+        ));
     }
 }
 

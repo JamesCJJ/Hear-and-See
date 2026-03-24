@@ -4,6 +4,8 @@
  * @var array $authUser
  * @var array $upcomingSessions
  * @var array $savedMovies
+ * @var array<string, bool> $alertPreferences
+ * @var int $activeAlertCount
  */
 
 $this->assign('title', 'My Account – Hear and See');
@@ -106,7 +108,7 @@ if (!empty($authUser['created'])) {
                     <span class="db-stat-label">Upcoming sessions</span>
                 </div>
                 <div class="db-stat-card">
-                    <strong class="db-stat-value">2</strong>
+                    <strong class="db-stat-value"><?= (int)$activeAlertCount ?></strong>
                     <span class="db-stat-label">Active alerts</span>
                 </div>
                 <div class="db-stat-card">
@@ -114,6 +116,10 @@ if (!empty($authUser['created'])) {
                     <span class="db-stat-label">Sessions this week</span>
                 </div>
             </div>
+            <p class="db-stats-hint">
+                <strong>Active alerts</strong> matches your <a href="#alerts" data-db-goto="alerts">Alert preferences</a>:
+                each of the four cards there (caption formats, cinemas, weekly digest, new releases) counts as one when at least one option in that card is on. Save preferences to refresh this number.
+            </p>
 
             <!-- Quick: Next session -->
             <?php if (!empty($upcomingSessions[0])) :
@@ -135,6 +141,12 @@ if (!empty($authUser['created'])) {
                         </div>
                         <?= $this->Html->link('View session details', '/movies/' . $next['slug'], ['class' => 'button button-primary db-next-btn']) ?>
                     </div>
+                </div>
+            <?php elseif (!empty($savedMovies)) : ?>
+                <div class="db-next-card db-next-card--empty">
+                    <p class="db-empty-next">
+                        No upcoming sessions match your <strong>saved movies</strong> right now. Add titles from the homepage or check back later.
+                    </p>
                 </div>
             <?php endif; ?>
 
@@ -196,7 +208,17 @@ if (!empty($authUser['created'])) {
                                     <p class="db-movie-next"><?= h($m['next_session']) ?></p>
                                 </div>
                             </a>
-                            <button class="db-unsave-btn" type="button" aria-label="Remove <?= h($m['title']) ?> from saved">Remove</button>
+                            <?= $this->Form->create(null, [
+                                'url' => '/dashboard/remove-saved',
+                                'class' => 'db-remove-form',
+                            ]) ?>
+                            <?= $this->Form->hidden('slug', ['value' => $m['slug']]) ?>
+                            <?= $this->Form->button('Remove', [
+                                'class' => 'db-unsave-btn',
+                                'type' => 'submit',
+                                'aria-label' => 'Remove ' . h($m['title']) . ' from saved',
+                            ]) ?>
+                            <?= $this->Form->end() ?>
                         </article>
                     <?php endforeach; ?>
                 </div>
@@ -213,30 +235,39 @@ if (!empty($authUser['created'])) {
                 <p class="db-section-sub">Captioned sessions matched to your saved titles and alert preferences.</p>
             </div>
 
-            <div class="db-sessions-list">
-                <?php foreach ($upcomingSessions as $s) : ?>
-                    <article class="db-session-row">
-                        <div class="db-session-poster">
-                            <?= $this->Html->image($s['poster'], [
-                                'alt' => h($s['movie']) . ' poster',
-                                'class' => 'db-session-poster-img',
-                                'loading' => 'lazy',
-                            ]) ?>
-                        </div>
-                        <div class="db-session-info">
-                            <h3 class="db-session-movie"><?= h($s['movie']) ?></h3>
-                            <div class="db-session-meta">
-                                <span class="caption-badge-db"><?= h($s['caption']) ?></span>
-                                <span><?= h($s['date']) ?> · <?= h($s['time']) ?></span>
-                                <span><?= h($s['cinema']) ?>, <?= h($s['suburb']) ?></span>
+            <?php if (empty($upcomingSessions)) : ?>
+                <div class="db-empty">
+                    <p>
+                        No sample sessions are linked to your saved movies yet. Save titles that appear on the homepage
+                        (for example Wicked or Dune) to see matching sessions listed here.
+                    </p>
+                </div>
+            <?php else : ?>
+                <div class="db-sessions-list">
+                    <?php foreach ($upcomingSessions as $s) : ?>
+                        <article class="db-session-row">
+                            <div class="db-session-poster">
+                                <?= $this->Html->image($s['poster'], [
+                                    'alt' => h($s['movie']) . ' poster',
+                                    'class' => 'db-session-poster-img',
+                                    'loading' => 'lazy',
+                                ]) ?>
                             </div>
-                        </div>
-                        <div class="db-session-actions">
-                            <?= $this->Html->link('Details', '/movies/' . $s['slug'], ['class' => 'button button-secondary db-session-btn']) ?>
-                        </div>
-                    </article>
-                <?php endforeach; ?>
-            </div>
+                            <div class="db-session-info">
+                                <h3 class="db-session-movie"><?= h($s['movie']) ?></h3>
+                                <div class="db-session-meta">
+                                    <span class="caption-badge-db"><?= h($s['caption']) ?></span>
+                                    <span><?= h($s['date']) ?> · <?= h($s['time']) ?></span>
+                                    <span><?= h($s['cinema']) ?>, <?= h($s['suburb']) ?></span>
+                                </div>
+                            </div>
+                            <div class="db-session-actions">
+                                <?= $this->Html->link('Details', '/movies/' . $s['slug'], ['class' => 'button button-secondary db-session-btn']) ?>
+                            </div>
+                        </article>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
 
             <p class="db-browse-prompt">
                 Looking for more? <?= $this->Html->link('Browse all captioned sessions', '/') ?>
@@ -250,25 +281,34 @@ if (!empty($authUser['created'])) {
             <div class="db-section-head">
                 <p class="db-eyebrow">Notifications</p>
                 <h1 class="db-section-title">Alert preferences</h1>
-                <p class="db-section-sub">Choose which caption formats and cinemas you want to be notified about.</p>
+                <p class="db-section-sub">Choose which caption formats and cinemas you want to be notified about, then save. The <strong>Active alerts</strong> number on Overview updates after you save.</p>
             </div>
 
+            <?= $this->Form->create(null, ['url' => '/dashboard/save-alerts', 'class' => 'db-alerts-form']) ?>
+
             <div class="db-alert-grid">
+
+                <?php
+                $capOn = !empty($alertPreferences['open_captions']) || !empty($alertPreferences['subtitles']);
+                $cinOn = !empty($alertPreferences['cinema_hoyts']) || !empty($alertPreferences['cinema_village']) || !empty($alertPreferences['cinema_palace']);
+                $digOn = !empty($alertPreferences['weekly_digest']);
+                $newOn = !empty($alertPreferences['new_releases']);
+                ?>
 
                 <div class="db-alert-card">
                     <div class="db-alert-card-head">
                         <h3>Caption format</h3>
-                        <span class="db-alert-badge db-alert-badge--on">Active</span>
+                        <span class="db-alert-badge <?= $capOn ? 'db-alert-badge--on' : 'db-alert-badge--off' ?>"><?= $capOn ? 'Active' : 'Off' ?></span>
                     </div>
                     <p>Get notified when new sessions match your preferred caption type.</p>
                     <div class="db-toggle-row">
                         <label class="db-toggle">
-                            <input type="checkbox" checked>
+                            <input type="checkbox" name="alert_open_captions" value="1"<?= !empty($alertPreferences['open_captions']) ? ' checked' : '' ?>>
                             <span class="db-toggle-track"></span>
                             Open Captions
                         </label>
                         <label class="db-toggle">
-                            <input type="checkbox" checked>
+                            <input type="checkbox" name="alert_subtitles" value="1"<?= !empty($alertPreferences['subtitles']) ? ' checked' : '' ?>>
                             <span class="db-toggle-track"></span>
                             Subtitles
                         </label>
@@ -278,22 +318,22 @@ if (!empty($authUser['created'])) {
                 <div class="db-alert-card">
                     <div class="db-alert-card-head">
                         <h3>Cinema networks</h3>
-                        <span class="db-alert-badge db-alert-badge--on">Active</span>
+                        <span class="db-alert-badge <?= $cinOn ? 'db-alert-badge--on' : 'db-alert-badge--off' ?>"><?= $cinOn ? 'Active' : 'Off' ?></span>
                     </div>
                     <p>Receive alerts from specific cinema chains you follow.</p>
                     <div class="db-toggle-row">
                         <label class="db-toggle">
-                            <input type="checkbox" checked>
+                            <input type="checkbox" name="alert_cinema_hoyts" value="1"<?= !empty($alertPreferences['cinema_hoyts']) ? ' checked' : '' ?>>
                             <span class="db-toggle-track"></span>
                             HOYTS
                         </label>
                         <label class="db-toggle">
-                            <input type="checkbox">
+                            <input type="checkbox" name="alert_cinema_village" value="1"<?= !empty($alertPreferences['cinema_village']) ? ' checked' : '' ?>>
                             <span class="db-toggle-track"></span>
                             Village
                         </label>
                         <label class="db-toggle">
-                            <input type="checkbox">
+                            <input type="checkbox" name="alert_cinema_palace" value="1"<?= !empty($alertPreferences['cinema_palace']) ? ' checked' : '' ?>>
                             <span class="db-toggle-track"></span>
                             Palace / Boutique
                         </label>
@@ -303,11 +343,11 @@ if (!empty($authUser['created'])) {
                 <div class="db-alert-card">
                     <div class="db-alert-card-head">
                         <h3>Email digest</h3>
-                        <span class="db-alert-badge db-alert-badge--off">Off</span>
+                        <span class="db-alert-badge <?= $digOn ? 'db-alert-badge--on' : 'db-alert-badge--off' ?>"><?= $digOn ? 'Active' : 'Off' ?></span>
                     </div>
                     <p>A weekly summary of captioned sessions near you, delivered every Monday.</p>
                     <label class="db-toggle">
-                        <input type="checkbox">
+                        <input type="checkbox" name="alert_weekly_digest" value="1"<?= !empty($alertPreferences['weekly_digest']) ? ' checked' : '' ?>>
                         <span class="db-toggle-track"></span>
                         Weekly email digest
                     </label>
@@ -316,11 +356,11 @@ if (!empty($authUser['created'])) {
                 <div class="db-alert-card">
                     <div class="db-alert-card-head">
                         <h3>New release alerts</h3>
-                        <span class="db-alert-badge db-alert-badge--off">Off</span>
+                        <span class="db-alert-badge <?= $newOn ? 'db-alert-badge--on' : 'db-alert-badge--off' ?>"><?= $newOn ? 'Active' : 'Off' ?></span>
                     </div>
                     <p>Be the first to know when a new captioned title is added to the site.</p>
                     <label class="db-toggle">
-                        <input type="checkbox">
+                        <input type="checkbox" name="alert_new_releases" value="1"<?= !empty($alertPreferences['new_releases']) ? ' checked' : '' ?>>
                         <span class="db-toggle-track"></span>
                         Notify on new titles
                     </label>
@@ -329,8 +369,10 @@ if (!empty($authUser['created'])) {
             </div>
 
             <div class="db-alert-save-row">
-                <button class="button button-primary" type="button">Save alert preferences</button>
+                <?= $this->Form->button('Save alert preferences', ['class' => 'button button-primary', 'type' => 'submit']) ?>
             </div>
+
+            <?= $this->Form->end() ?>
 
         </section>
 

@@ -314,6 +314,24 @@
     font-weight: 600;
 }
 
+.db-stats-hint {
+    margin: -8px 0 28px;
+    padding: 14px 18px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.65);
+    border: 1px solid var(--border-soft);
+    font-size: 0.86rem;
+    color: var(--text-soft);
+    line-height: 1.55;
+}
+
+.db-stats-hint a {
+    font-weight: 700;
+    color: var(--text-main);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
 /* ── Next up card ── */
 
 .db-next-card {
@@ -369,6 +387,20 @@
 .db-next-btn {
     min-height: 44px;
     padding: 0 20px;
+}
+
+.db-next-card--empty {
+    align-items: center;
+    justify-content: center;
+    min-height: 120px;
+}
+
+.db-empty-next {
+    margin: 0;
+    text-align: center;
+    color: var(--text-soft);
+    line-height: 1.65;
+    max-width: 480px;
 }
 
 /* ── Overview saved row ── */
@@ -529,8 +561,11 @@
     font-weight: 600;
 }
 
-.db-unsave-btn {
+.db-remove-form {
     margin: 0 14px 14px;
+}
+
+.db-unsave-btn {
     padding: 8px 0;
     border: none;
     background: none;
@@ -541,6 +576,7 @@
     text-align: left;
     text-decoration: underline;
     text-underline-offset: 2px;
+    width: auto;
 }
 
 .db-unsave-btn:hover {
