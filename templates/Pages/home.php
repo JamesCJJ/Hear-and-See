@@ -10,7 +10,7 @@ $this->assign(
 );
 
 $liteUrl = 'https://hearandsee.com.au/';
-$authUser = $this->request->getAttribute('identity');
+$authUser = $this->request->getSession()->read('Auth.user');
 
 $quickStats = [
     ['value' => '118', 'label' => 'sessions this week'],
@@ -241,10 +241,22 @@ $cinemaGroups = [
                 <a class="button button-primary button-header" href="#sessions">
                     Browse sessions
                 </a>
-                <?php if ($authUser) : ?>
-                    <?= $this->Html->link('Account', ['controller' => 'Users', 'action' => 'dashboard'], ['class' => 'header-account-link']) ?>
-                <?php else : ?>
+                <?php if (!$authUser) : ?>
+                    <?= $this->Html->link(
+                        'Admin Login',
+                        ['controller' => 'Users', 'action' => 'adminLogin'],
+                        ['class' => 'button button-secondary button-header']
+                    ) ?>
                     <?= $this->Html->link('Account', ['controller' => 'Users', 'action' => 'auth'], ['class' => 'header-account-link']) ?>
+                <?php else : ?>
+                    <?php if (($authUser['role'] ?? 'user') === 'admin') : ?>
+                        <?= $this->Html->link(
+                            'Admin Dashboard',
+                            ['controller' => 'Users', 'action' => 'adminDashboard'],
+                            ['class' => 'button button-secondary button-header']
+                        ) ?>
+                    <?php endif; ?>
+                    <?= $this->Html->link('Account', ['controller' => 'Users', 'action' => 'dashboard'], ['class' => 'header-account-link']) ?>
                 <?php endif; ?>
             </div>
         </div>
