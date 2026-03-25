@@ -32,6 +32,22 @@ return [
     ],
 
     /*
+     * Base URL for absolute links. Required when debug is false (see config/bootstrap.php).
+     * For `bin/cake server` the default port is 8765.
+     */
+    'App' => [
+        'fullBaseUrl' => env('APP_FULL_BASE_URL', 'http://localhost:8765'),
+    ],
+
+    /*
+     * Google reCAPTCHA v2 (login, register, contact). Use your own keys in production.
+     */
+    'Recaptcha' => [
+        'siteKey'   => env('RECAPTCHA_SITE_KEY', ''),
+        'secretKey' => env('RECAPTCHA_SECRET_KEY', ''),
+    ],
+
+    /*
      * Connection information used by the ORM to connect
      * to your application's datastores.
      *
