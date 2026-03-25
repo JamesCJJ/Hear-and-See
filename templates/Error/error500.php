@@ -3,34 +3,37 @@
  * @var \App\View\AppView $this
  * @var string $message
  * @var string $url
+ * @var int $code
+ * @var \Throwable|null $error
+ * @var list<array<string, mixed>>|null $trace
  */
+
 use Cake\Core\Configure;
-use Cake\Error\Debugger;
 
 $this->setLayout('error');
-
-if (Configure::read('debug')) :
-    $this->setLayout('dev_error');
-
-    $this->assign('title', $message);
-    $this->assign('templateName', 'error500.php');
-
-    $this->start('file');
+$this->assign('title', 'Something went wrong – Hear and See');
 ?>
-<?php if ($error instanceof Error) : ?>
-    <?php $file = $error->getFile() ?>
-    <?php $line = $error->getLine() ?>
-    <strong>Error in: </strong>
-    <?= $this->Html->link(sprintf('%s, line %s', Debugger::trimPath($file), $line), Debugger::editorUrl($file, $line)); ?>
-<?php endif; ?>
-<?php
-    echo $this->element('auto_table_warning');
+<div class="error-panel">
+    <p class="error-code" aria-hidden="true">500</p>
+    <h1 class="error-title">Something went wrong on our side</h1>
+    <p class="error-lead">
+        We’re sorry — a server error stopped this page from loading. Please try again in a moment, or go back to the home page.
+    </p>
 
-    $this->end();
-endif;
-?>
-<h2><?= __d('cake', 'An Internal Error Has Occurred.') ?></h2>
-<p class="error">
-    <strong><?= __d('cake', 'Error') ?>: </strong>
-    <?= h($message) ?>
-</p>
+    <?php if (!Configure::read('debug') && !empty($message)) : ?>
+        <p class="error-lead" style="font-size:0.9rem;"><?= h($message) ?></p>
+    <?php endif; ?>
+
+    <div class="error-actions">
+        <?= $this->Html->link('Go to home', '/', ['class' => 'button button-primary']) ?>
+        <?= $this->Html->link('Try again', 'javascript:location.reload()', ['class' => 'button button-secondary']) ?>
+        <?= $this->Html->link('Contact us', ['controller' => 'Contact', 'action' => 'index'], ['class' => 'button button-secondary']) ?>
+    </div>
+
+    <?php if (Configure::read('debug') && !empty($trace)) : ?>
+        <details class="error-debug">
+            <summary>Technical details (debug)</summary>
+            <pre><?= h(print_r($trace, true)) ?></pre>
+        </details>
+    <?php endif; ?>
+</div>
