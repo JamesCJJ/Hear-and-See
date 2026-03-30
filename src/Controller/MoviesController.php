@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use Cake\Datasource\FactoryLocator;
 use Cake\Http\Exception\NotFoundException;
 
 class MoviesController extends AppController
@@ -10,7 +11,7 @@ class MoviesController extends AppController
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function getMovies(): array
+    private function getFallbackMovies(): array
     {
         return [
             [
@@ -112,14 +113,78 @@ class MoviesController extends AppController
         ];
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function getMovieFromDatabase(string $slug): ?array
+    {
+        try {
+            $movies = FactoryLocator::get('Table')->get('Movies');
+            $movieSessions = FactoryLocator::get('Table')->get('MovieSessions');
+        } catch (\Throwable) {
+            return null;
+        }
+
+        try {
+            $movie = $movies->find()->where(['slug' => $slug])->first();
+            if (!$movie) {
+                return null;
+            }
+
+            $sessions = $movieSessions->find()
+                ->contain(['CinemaSources'])
+                ->where([
+                    'movie_id' => $movie->id,
+                    'session_start >=' => date('Y-m-d H:i:s'),
+                ])
+                ->orderByAsc('session_start')
+                ->all()
+                ->toList();
+
+            $captionTypes = [];
+            $cinemas = [];
+            foreach ($sessions as $session) {
+                $captionTypes[] = (string)$session->caption_type;
+                if ($session->cinema_source) {
+                    $cinemas[] = (string)$session->cinema_source->cinema_name;
+                }
+            }
+
+            $captionTypes = array_values(array_unique(array_filter($captionTypes)));
+            $cinemas = array_values(array_unique(array_filter($cinemas)));
+            $poster = (string)($movie->poster_url ?? '');
+            if ($poster === '') {
+                $poster = 'posters/wicked.png';
+            }
+
+            return [
+                'slug' => (string)$movie->slug,
+                'title' => (string)$movie->title,
+                'poster' => $poster,
+                'poster_alt' => 'Poster for ' . (string)$movie->title,
+                'caption_types' => $captionTypes !== [] ? $captionTypes : ['Accessible Session'],
+                'summary' => 'Imported from the Event Cinema data source.',
+                'synopsis' => 'This movie was imported from the Event Cinema scraper and is now backed by database session data.',
+                'cinemas' => $cinemas,
+                'language' => 'Unknown',
+                'runtime' => 'Unknown',
+                'booking_url' => $sessions[0]->booking_url ?? 'https://www.eventcinemas.com.au/',
+            ];
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     public function view(string $slug): void
     {
-        $movie = null;
+        $movie = $this->getMovieFromDatabase($slug);
 
-        foreach ($this->getMovies() as $item) {
-            if ($item['slug'] === $slug) {
-                $movie = $item;
-                break;
+        if ($movie === null) {
+            foreach ($this->getFallbackMovies() as $item) {
+                if ($item['slug'] === $slug) {
+                    $movie = $item;
+                    break;
+                }
             }
         }
 
