@@ -37,12 +37,44 @@ class PagesController extends AppController
             $moviesTable = \Cake\Datasource\FactoryLocator::get('Table')->get('Movies');
             $movieSessionsTable = \Cake\Datasource\FactoryLocator::get('Table')->get('MovieSessions');
             
-            // Get all movies that have upcoming sessions
+            $q = trim((string)$this->request->getQuery('q'));
+            $caption = trim((string)$this->request->getQuery('caption'));
+            $dateFilter = trim((string)$this->request->getQuery('date'));
+
+            $sessionConditions = ['session_start >=' => date('Y-m-d H:i:s')];
+            if ($caption === 'open-captions') {
+                $sessionConditions['caption_type LIKE'] = '%Open Captions%';
+            } elseif ($caption === 'subtitles') {
+                $sessionConditions['caption_type LIKE'] = '%Subtitles%';
+            }
+            if ($dateFilter === 'today') {
+                $sessionConditions['session_start >='] = date('Y-m-d 00:00:00');
+                $sessionConditions['session_start <='] = date('Y-m-d 23:59:59');
+            }
+
+            $movieConditions = [];
+            if ($q !== '') {
+                $cinemaIds = \Cake\Datasource\FactoryLocator::get('Table')->get('CinemaSources')
+                    ->find()
+                    ->select(['id'])
+                    ->where(['cinema_name LIKE' => '%' . $q . '%']);
+                    
+                $movieConditions['OR'] = [
+                    'title LIKE' => '%' . $q . '%',
+                    'id IN' => $movieSessionsTable->find()
+                        ->select(['movie_id'])
+                        ->where($sessionConditions)
+                        ->where(['cinema_source_id IN' => $cinemaIds])
+                ];
+            }
+            
+            // Get all movies that have upcoming sessions matching the filters
             $movies = $moviesTable->find()
+                ->where($movieConditions)
                 ->where([
                     'id IN' => $movieSessionsTable->find()
                         ->select(['movie_id'])
-                        ->where(['session_start >=' => date('Y-m-d H:i:s')])
+                        ->where($sessionConditions)
                 ])
                 ->all()
                 ->toList();
@@ -54,8 +86,7 @@ class PagesController extends AppController
                     ->contain(['CinemaSources'])
                     ->where([
                         'movie_id' => $movie->id,
-                        'session_start >=' => date('Y-m-d H:i:s'),
-                    ])
+                    ] + $sessionConditions)
                     ->orderByAsc('session_start')
                     ->all()
                     ->toList();

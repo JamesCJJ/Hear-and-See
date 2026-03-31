@@ -284,7 +284,7 @@ $cinemaGroups = [
                     subtitle-dependent audiences.
                 </p>
 
-                <form class="hs-search-form" action="<?= $this->Url->build('/movies') ?>" method="get" role="search">
+                <form class="hs-search-form" action="<?= $this->Url->build('/') ?>" method="get" role="search">
                     <div class="hs-search-input-wrap">
                         <span class="hs-search-icon" aria-hidden="true">⌕</span>
                         <input
@@ -293,16 +293,20 @@ $cinemaGroups = [
                             class="hs-search-input"
                             placeholder="Search movies, cinemas or suburbs"
                             aria-label="Search movies, cinemas or suburbs"
+                            value="<?= h($this->request->getQuery('q', '')) ?>"
                         >
                     </div>
                     <button type="submit" class="button button-primary hs-search-submit">Search</button>
                 </form>
 
                 <div class="hs-filter-chip-row" aria-label="Quick filters">
-                    <a class="hs-filter-chip" href="<?= $this->Url->build('/movies?caption=open-captions') ?>">Open Captions</a>
-                    <a class="hs-filter-chip" href="<?= $this->Url->build('/movies?caption=subtitles') ?>">Subtitles</a>
-                    <a class="hs-filter-chip" href="#sessions">Today</a>
+                    <a class="hs-filter-chip <?= $this->request->getQuery('caption') === 'open-captions' ? 'active' : '' ?>" href="<?= $this->Url->build('/?caption=open-captions') ?>">Open Captions</a>
+                    <a class="hs-filter-chip <?= $this->request->getQuery('caption') === 'subtitles' ? 'active' : '' ?>" href="<?= $this->Url->build('/?caption=subtitles') ?>">Subtitles</a>
+                    <a class="hs-filter-chip <?= $this->request->getQuery('date') === 'today' ? 'active' : '' ?>" href="<?= $this->Url->build('/?date=today') ?>">Today</a>
                     <a class="hs-filter-chip" href="#cinemas">Near me</a>
+                    <?php if ($this->request->getQuery('q') || $this->request->getQuery('caption') || $this->request->getQuery('date')): ?>
+                        <a class="hs-filter-chip hs-filter-chip--clear" href="<?= $this->Url->build('/') ?>">Clear Filters</a>
+                    <?php endif; ?>
                 </div>
             </div>
 

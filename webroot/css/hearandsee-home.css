@@ -597,6 +597,25 @@ body.nav-open .nav-scrim {
     box-shadow: 0 10px 20px rgba(163, 134, 41, 0.08);
 }
 
+.hs-filter-chip.active {
+    background: var(--brand-yellow);
+    border-color: var(--brand-yellow);
+    color: var(--text-main);
+}
+
+.hs-filter-chip--clear {
+    background: transparent;
+    border-color: transparent;
+    color: var(--text-soft);
+    text-decoration: underline;
+}
+
+.hs-filter-chip--clear:hover,
+.hs-filter-chip--clear:focus {
+    background: rgba(255, 255, 255, 0.5);
+    color: var(--text-main);
+}
+
 .hs-hero-media {
     display: grid;
     gap: 18px;
