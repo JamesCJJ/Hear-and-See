@@ -14,6 +14,7 @@ declare(strict_types=1);
  * @since     0.2.9
  * @license   https://opensource.org/licenses/mit-license.php MIT License
  */
+
 namespace App\Controller;
 
 use Cake\Core\Configure;
@@ -37,7 +38,7 @@ class PagesController extends AppController
             $moviesTable = \Cake\Datasource\FactoryLocator::get('Table')->get('Movies');
             $movieSessionsTable = \Cake\Datasource\FactoryLocator::get('Table')->get('MovieSessions');
             $cinemaSourcesTable = \Cake\Datasource\FactoryLocator::get('Table')->get('CinemaSources');
-            
+
             $q = trim((string)$this->request->getQuery('q'));
             $caption = trim((string)$this->request->getQuery('caption'));
             $dateFilter = trim((string)$this->request->getQuery('date'));
@@ -45,16 +46,20 @@ class PagesController extends AppController
             $cinemaFilter = trim((string)$this->request->getQuery('cinema'));
 
             $sessionConditions = ['session_start >=' => date('Y-m-d H:i:s')];
+
             if ($caption === 'open-captions') {
                 $sessionConditions['caption_type LIKE'] = '%Open Captions%';
             } elseif ($caption === 'subtitles') {
                 $sessionConditions['caption_type LIKE'] = '%Subtitles%';
             }
+
             if ($dateFilter === 'today') {
                 $sessionConditions['session_date'] = date('Y-m-d');
             } elseif (preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFilter)) {
                 $sessionConditions['session_date'] = $dateFilter;
-                // If filtering by a specific date, we might want to include past sessions for that day
+
+                // If filtering by a specific date, include past sessions for that day
+                // except when the date is today.
                 if ($dateFilter === date('Y-m-d')) {
                     $sessionConditions['session_start >='] = date('Y-m-d H:i:s');
                 } else {
@@ -63,10 +68,10 @@ class PagesController extends AppController
             }
 
             $cinemaConditions = [];
-            if ($stateFilter) {
+            if ($stateFilter !== '') {
                 $cinemaConditions['state_code'] = $stateFilter;
             }
-            if ($cinemaFilter) {
+            if ($cinemaFilter !== '') {
                 $cinemaConditions['id'] = $cinemaFilter;
             }
 
@@ -74,6 +79,7 @@ class PagesController extends AppController
                 $cinemaIds = $cinemaSourcesTable->find()
                     ->select(['id'])
                     ->where($cinemaConditions);
+
                 $sessionConditions['cinema_source_id IN'] = $cinemaIds;
             }
 
@@ -81,58 +87,59 @@ class PagesController extends AppController
             if ($q !== '') {
                 $movieConditions['title LIKE'] = '%' . $q . '%';
             }
-            
+
             // Get all movies that have upcoming sessions matching the filters
             $movies = $moviesTable->find()
                 ->where($movieConditions)
                 ->where([
                     'id IN' => $movieSessionsTable->find()
                         ->select(['movie_id'])
-                        ->where($sessionConditions)
+                        ->where($sessionConditions),
                 ])
                 ->all()
                 ->toList();
-                
+
             $featuredMovies = [];
             foreach ($movies as $movie) {
-                // Get sessions for this movie
                 $sessions = $movieSessionsTable->find()
                     ->contain(['CinemaSources'])
                     ->where([
-                        'movie_id' => $movie->id,
-                    ] + $sessionConditions)
+                            'movie_id' => $movie->id,
+                        ] + $sessionConditions)
                     ->orderByAsc('session_start')
                     ->all()
                     ->toList();
-                    
+
                 $captionTypes = [];
                 $cinemas = [];
                 $nextSession = null;
-                
+
                 foreach ($sessions as $session) {
                     $captionTypes[] = (string)$session->caption_type;
+
                     if ($session->cinema_source) {
                         $cinemas[] = (string)$session->cinema_source->cinema_name;
                     }
+
                     if ($nextSession === null) {
                         $nextSession = $session;
                     }
                 }
-                
+
                 $captionTypes = array_values(array_unique(array_filter($captionTypes)));
                 $cinemas = array_values(array_unique(array_filter($cinemas)));
-                
+
                 $poster = (string)($movie->poster_url ?? '');
                 if ($poster === '') {
                     $poster = 'posters/wicked.png';
                 }
-                
+
                 $nextSessionStr = 'TBA';
                 if ($nextSession) {
                     $date = new \DateTime($nextSession->session_start->format('Y-m-d H:i:s'));
                     $nextSessionStr = $date->format('D · g:i A');
                 }
-                
+
                 $featuredMovies[] = [
                     'slug' => (string)$movie->slug,
                     'title' => (string)$movie->title,
@@ -146,7 +153,7 @@ class PagesController extends AppController
                     'status' => 'Now Showing',
                 ];
             }
-            
+
             // Get recent sessions
             $recentSessionsData = $movieSessionsTable->find()
                 ->contain(['Movies', 'CinemaSources'])
@@ -155,13 +162,13 @@ class PagesController extends AppController
                 ->limit(6)
                 ->all()
                 ->toList();
-                
+
             $recentSessions = [];
             foreach ($recentSessionsData as $session) {
                 $date = new \DateTime($session->session_start->format('Y-m-d H:i:s'));
                 $isToday = $date->format('Y-m-d') === date('Y-m-d');
                 $isTomorrow = $date->format('Y-m-d') === date('Y-m-d', strtotime('+1 day'));
-                
+
                 if ($isToday) {
                     $dateStr = 'Today';
                 } elseif ($isTomorrow) {
@@ -169,12 +176,12 @@ class PagesController extends AppController
                 } else {
                     $dateStr = $date->format('l');
                 }
-                
+
                 $poster = (string)($session->movie->poster_url ?? '');
                 if ($poster === '') {
                     $poster = 'posters/wicked.png';
                 }
-                
+
                 $recentSessions[] = [
                     'movie' => (string)$session->movie->title,
                     'slug' => (string)$session->movie->slug,
@@ -187,72 +194,79 @@ class PagesController extends AppController
                     'caption' => (string)$session->caption_type,
                 ];
             }
-            
+
             // Calculate quick stats
             $sessionsThisWeek = $movieSessionsTable->find()
                 ->where([
                     'session_start >=' => date('Y-m-d H:i:s'),
-                    'session_start <=' => date('Y-m-d H:i:s', strtotime('+7 days'))
+                    'session_start <=' => date('Y-m-d H:i:s', strtotime('+7 days')),
                 ])
                 ->count();
-                
+
             $titlesNowShowing = $moviesTable->find()
                 ->where([
                     'id IN' => $movieSessionsTable->find()
                         ->select(['movie_id'])
-                        ->where(['session_start >=' => date('Y-m-d H:i:s')])
+                        ->where(['session_start >=' => date('Y-m-d H:i:s')]),
                 ])
                 ->count();
-                
-            $cinemasTracked = \Cake\Datasource\FactoryLocator::get('Table')->get('CinemaSources')->find()->count();
-            
+
+            $cinemasTracked = $cinemaSourcesTable->find()->count();
+
             $newSessionsToday = $movieSessionsTable->find()
                 ->where([
-                    'created >=' => date('Y-m-d 00:00:00', strtotime('-24 hours'))
+                    'created >=' => date('Y-m-d 00:00:00', strtotime('-24 hours')),
                 ])
                 ->count();
-                
+
             $quickStats = [
                 ['value' => (string)$sessionsThisWeek, 'label' => 'sessions this week'],
                 ['value' => (string)$titlesNowShowing, 'label' => 'titles now showing'],
                 ['value' => (string)$cinemasTracked, 'label' => 'cinemas tracked'],
                 ['value' => (string)$newSessionsToday, 'label' => 'new sessions today'],
             ];
-            
+
             // Filter options for the form
             $statesQuery = $cinemaSourcesTable->find()
                 ->select(['state_code'])
-                ->where(['state_code IS NOT NULL', 'state_code !=' => ''])
+                ->where([
+                    'state_code IS NOT NULL',
+                    'state_code !=' => '',
+                ])
                 ->distinct(['state_code'])
-                ->order(['state_code' => 'ASC'])
+                ->orderBy(['state_code' => 'ASC'])
                 ->all();
+
             $states = [];
             foreach ($statesQuery as $row) {
                 $states[] = $row->state_code;
             }
-                
-            $cinemasList = $cinemaSourcesTable->find('list', [
-                'keyField' => 'id',
-                'valueField' => 'cinema_name'
-            ])
-            ->where(['is_active' => true])
-            ->order(['cinema_name' => 'ASC'])
-            ->toArray();
-            
+
+            $cinemasList = $cinemaSourcesTable->find(
+                'list',
+                keyField: 'id',
+                valueField: 'cinema_name'
+            )
+                ->where(['is_active' => true])
+                ->orderBy(['cinema_name' => 'ASC'])
+                ->toArray();
+
             $datesQuery = $movieSessionsTable->find()
                 ->select(['session_date'])
                 ->where(['session_date >=' => date('Y-m-d')])
                 ->distinct(['session_date'])
-                ->order(['session_date' => 'ASC'])
+                ->orderBy(['session_date' => 'ASC'])
                 ->all();
+
             $datesList = [];
             foreach ($datesQuery as $row) {
                 $datesList[] = clone $row->session_date;
             }
-                
+
             $dateOptions = [];
             foreach ($datesList as $d) {
                 $dateObj = new \DateTime($d->format('Y-m-d'));
+
                 if ($d->format('Y-m-d') === date('Y-m-d')) {
                     $dateOptions[$d->format('Y-m-d')] = 'Today (' . $dateObj->format('D, j M') . ')';
                 } elseif ($d->format('Y-m-d') === date('Y-m-d', strtotime('+1 day'))) {
@@ -261,10 +275,18 @@ class PagesController extends AppController
                     $dateOptions[$d->format('Y-m-d')] = $dateObj->format('D, j M');
                 }
             }
-            
-            $this->set(compact('featuredMovies', 'recentSessions', 'quickStats', 'states', 'cinemasList', 'dateOptions'));
+
+            $this->set(compact(
+                'featuredMovies',
+                'recentSessions',
+                'quickStats',
+                'states',
+                'cinemasList',
+                'dateOptions'
+            ));
         } catch (\Throwable $e) {
             \Cake\Log\Log::error($e->getMessage());
+
             // Fallback if database fails
             $this->set('featuredMovies', null);
             $this->set('recentSessions', null);
@@ -273,7 +295,7 @@ class PagesController extends AppController
             $this->set('cinemasList', []);
             $this->set('dateOptions', []);
         }
-        
+
         return $this->render('home');
     }
 
@@ -294,17 +316,21 @@ class PagesController extends AppController
         if (!$path || $path[0] === 'home') {
             return $this->redirect(['controller' => 'Pages', 'action' => 'home']);
         }
+
         if (in_array('..', $path, true) || in_array('.', $path, true)) {
             throw new ForbiddenException();
         }
+
         $page = $subpage = null;
 
         if (!empty($path[0])) {
             $page = $path[0];
         }
+
         if (!empty($path[1])) {
             $subpage = $path[1];
         }
+
         $this->set(compact('page', 'subpage'));
 
         try {
@@ -313,6 +339,7 @@ class PagesController extends AppController
             if (Configure::read('debug')) {
                 throw $exception;
             }
+
             throw new NotFoundException();
         }
     }
