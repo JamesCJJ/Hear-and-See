@@ -718,10 +718,83 @@ class UsersController extends AppController
         }
         $set = array_flip($savedSlugs);
 
-        return array_values(array_filter(
+        $filtered = array_values(array_filter(
             $sessions,
             fn ($row) => isset($set[(string)($row['slug'] ?? '')])
         ));
+
+        // Also fetch from database for saved slugs
+        try {
+            $movieSessionsTable = FactoryLocator::get('Table')->get('MovieSessions');
+            $moviesTable = FactoryLocator::get('Table')->get('Movies');
+
+            $dbMovies = $moviesTable->find()
+                ->where(['slug IN' => $savedSlugs])
+                ->all()
+                ->toList();
+
+            $movieIds = array_map(fn($m) => $m->id, $dbMovies);
+            $movieMap = [];
+            foreach ($dbMovies as $m) {
+                $movieMap[$m->id] = $m;
+            }
+
+            if (!empty($movieIds)) {
+                $dbSessions = $movieSessionsTable->find()
+                    ->contain(['CinemaSources'])
+                    ->where([
+                        'movie_id IN' => $movieIds,
+                        'session_start >=' => date('Y-m-d H:i:s')
+                    ])
+                    ->orderByAsc('session_start')
+                    ->limit(20)
+                    ->all()
+                    ->toList();
+
+                foreach ($dbSessions as $session) {
+                    $movie = $movieMap[$session->movie_id];
+                    $date = new \DateTime($session->session_start->format('Y-m-d H:i:s'));
+                    $isToday = $date->format('Y-m-d') === date('Y-m-d');
+                    $isTomorrow = $date->format('Y-m-d') === date('Y-m-d', strtotime('+1 day'));
+                    
+                    if ($isToday) {
+                        $dateStr = 'Today';
+                    } elseif ($isTomorrow) {
+                        $dateStr = 'Tomorrow';
+                    } else {
+                        $dateStr = $date->format('l');
+                    }
+                    
+                    $poster = (string)($movie->poster_url ?? '');
+                    if ($poster === '') {
+                        $poster = 'posters/wicked.png';
+                    }
+
+                    $filtered[] = [
+                        'movie' => (string)$movie->title,
+                        'slug' => (string)$movie->slug,
+                        'poster' => $poster,
+                        'date' => $dateStr,
+                        'time' => $date->format('g:i A'),
+                        'cinema' => $session->cinema_source ? (string)$session->cinema_source->cinema_name : 'Unknown Cinema',
+                        'suburb' => 'Various Locations',
+                        'caption' => (string)$session->caption_type,
+                    ];
+                }
+            }
+            
+            // Sort combined list by date/time
+            usort($filtered, function($a, $b) {
+                $timeA = strtotime(str_replace(['Today', 'Tomorrow'], [date('Y-m-d'), date('Y-m-d', strtotime('+1 day'))], $a['date']) . ' ' . $a['time']);
+                $timeB = strtotime(str_replace(['Today', 'Tomorrow'], [date('Y-m-d'), date('Y-m-d', strtotime('+1 day'))], $b['date']) . ' ' . $b['time']);
+                return $timeA <=> $timeB;
+            });
+            
+        } catch (\Throwable $e) {
+            // Ignore DB errors and just return the static filtered list
+        }
+
+        return $filtered;
     }
 
 
