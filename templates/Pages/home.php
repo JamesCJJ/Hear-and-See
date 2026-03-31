@@ -291,26 +291,60 @@ $cinemaGroups = [
                 </p>
 
                 <form class="hs-search-form" action="<?= $this->Url->build('/') ?>" method="get" role="search">
-                    <div class="hs-search-input-wrap">
-                        <span class="hs-search-icon" aria-hidden="true">⌕</span>
-                        <input
-                            type="search"
-                            name="q"
-                            class="hs-search-input"
-                            placeholder="Search movies, cinemas or suburbs"
-                            aria-label="Search movies, cinemas or suburbs"
-                            value="<?= h($this->request->getQuery('q', '')) ?>"
-                        >
+                    <div class="hs-search-grid">
+                        <div class="hs-search-input-wrap hs-search-input-wrap--main">
+                            <span class="hs-search-icon" aria-hidden="true">⌕</span>
+                            <input
+                                type="search"
+                                name="q"
+                                class="hs-search-input"
+                                placeholder="Search movie title..."
+                                aria-label="Search movie title"
+                                value="<?= h($this->request->getQuery('q', '')) ?>"
+                            >
+                        </div>
+                        
+                        <div class="hs-search-select-wrap">
+                            <select name="state" class="hs-search-select" aria-label="Filter by state">
+                                <option value="">Any State</option>
+                                <?php foreach ($states as $state): ?>
+                                    <option value="<?= h($state) ?>" <?= $this->request->getQuery('state') === $state ? 'selected' : '' ?>><?= h($state) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+
+                        <div class="hs-search-select-wrap">
+                            <select name="cinema" class="hs-search-select" aria-label="Filter by cinema">
+                                <option value="">Any Cinema</option>
+                                <?php foreach ($cinemasList as $id => $name): ?>
+                                    <option value="<?= h($id) ?>" <?= (string)$this->request->getQuery('cinema') === (string)$id ? 'selected' : '' ?>><?= h($name) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+
+                        <div class="hs-search-select-wrap">
+                            <select name="date" class="hs-search-select" aria-label="Filter by date">
+                                <option value="">Any Date</option>
+                                <?php foreach ($dateOptions as $val => $label): ?>
+                                    <option value="<?= h($val) ?>" <?= $this->request->getQuery('date') === $val ? 'selected' : '' ?>><?= h($label) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        
+                        <div class="hs-search-select-wrap">
+                            <select name="caption" class="hs-search-select" aria-label="Filter by caption type">
+                                <option value="">Any Format</option>
+                                <option value="open-captions" <?= $this->request->getQuery('caption') === 'open-captions' ? 'selected' : '' ?>>Open Captions</option>
+                                <option value="subtitles" <?= $this->request->getQuery('caption') === 'subtitles' ? 'selected' : '' ?>>Subtitles</option>
+                            </select>
+                        </div>
+
+                        <button type="submit" class="button button-primary hs-search-submit">Search</button>
                     </div>
-                    <button type="submit" class="button button-primary hs-search-submit">Search</button>
                 </form>
 
                 <div class="hs-filter-chip-row" aria-label="Quick filters">
-                    <a class="hs-filter-chip <?= $this->request->getQuery('caption') === 'open-captions' ? 'active' : '' ?>" href="<?= $this->Url->build('/?caption=open-captions') ?>">Open Captions</a>
-                    <a class="hs-filter-chip <?= $this->request->getQuery('caption') === 'subtitles' ? 'active' : '' ?>" href="<?= $this->Url->build('/?caption=subtitles') ?>">Subtitles</a>
-                    <a class="hs-filter-chip <?= $this->request->getQuery('date') === 'today' ? 'active' : '' ?>" href="<?= $this->Url->build('/?date=today') ?>">Today</a>
-                    <a class="hs-filter-chip" href="#cinemas">Near me</a>
-                    <?php if ($this->request->getQuery('q') || $this->request->getQuery('caption') || $this->request->getQuery('date')): ?>
+                    <?php if ($this->request->getQuery('q') || $this->request->getQuery('caption') || $this->request->getQuery('date') || $this->request->getQuery('state') || $this->request->getQuery('cinema')): ?>
                         <a class="hs-filter-chip hs-filter-chip--clear" href="<?= $this->Url->build('/') ?>">Clear Filters</a>
                     <?php endif; ?>
                 </div>
