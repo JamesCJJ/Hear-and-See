@@ -12,6 +12,12 @@ $homeUrl = $this->Url->build(['controller' => 'Pages', 'action' => 'home']);
 $cinemaCount = count((array)$movie['cinemas']);
 $authUser = $this->request->getSession()->read('Auth.user');
 $saveRedirect = $this->request->getRequestTarget() ?: $this->Url->build('/movies/' . $movie['slug']);
+$setAlertHref = $authUser
+    ? '/dashboard#alerts'
+    : $this->Url->build(['controller' => 'Users', 'action' => 'auth', '?' => ['mode' => 'login']]);
+$setAlertTitle = $authUser
+    ? 'Open alert preferences on your dashboard'
+    : 'Log in to set up caption and session alerts';
 
 /**
  * Demo session data to make the detail page feel more like a real product page.
@@ -243,7 +249,10 @@ $sessionCards = [
                                 <a class="button button-secondary hs-session-button" href="<?= h((string)$movie['booking_url']) ?>" target="_blank" rel="noopener">
                                     Go to listing
                                 </a>
-                                <span class="hs-session-inline-link">Save alert</span>
+                                <?= $this->Html->link('Set alert', $setAlertHref, [
+                                    'class' => 'hs-session-inline-link',
+                                    'title' => $setAlertTitle,
+                                ]) ?>
                             </div>
                         </div>
                     </article>

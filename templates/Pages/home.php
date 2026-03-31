@@ -11,6 +11,12 @@ $this->assign(
 
 $liteUrl = 'https://hearandsee.com.au/';
 $authUser = $this->request->getSession()->read('Auth.user');
+$setAlertHref = $authUser
+    ? '/dashboard#alerts'
+    : $this->Url->build(['controller' => 'Users', 'action' => 'auth', '?' => ['mode' => 'login']]);
+$setAlertTitle = $authUser
+    ? 'Open alert preferences on your dashboard'
+    : 'Log in to set up caption and session alerts';
 
 $quickStats = $quickStats ?? [
     ['value' => '118', 'label' => 'sessions this week'],
@@ -467,7 +473,10 @@ $cinemaGroups = [
                                 <a class="button button-secondary hs-session-button" href="<?= $this->Url->build('/movies/' . $session['slug']) ?>">
                                     View details
                                 </a>
-                                <span class="hs-session-inline-link">Set alert</span>
+                                <?= $this->Html->link('Set alert', $setAlertHref, [
+                                    'class' => 'hs-session-inline-link',
+                                    'title' => $setAlertTitle,
+                                ]) ?>
                             </div>
                         </div>
                     </article>

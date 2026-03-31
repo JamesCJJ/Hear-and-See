@@ -1115,6 +1115,17 @@ body.nav-open .nav-scrim {
     color: var(--text-soft);
 }
 
+a.hs-session-inline-link {
+    text-decoration: none;
+    cursor: pointer;
+}
+
+a.hs-session-inline-link:hover,
+a.hs-session-inline-link:focus-visible {
+    color: var(--text-main);
+    text-decoration: underline;
+}
+
 .hs-format-section {
     background: var(--brand-cream-2);
 }
