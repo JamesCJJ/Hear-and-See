@@ -551,12 +551,19 @@ body.nav-open .nav-scrim {
 }
 
 .hs-search-select-wrap {
+    position: relative;
     flex: 1 1 160px;
-    padding: 0 14px;
+    padding: 0;
+    /* Chevron sits over the select; select must fill the pill so the whole area opens the menu */
 }
 
 .hs-search-select {
+    display: block;
     width: 100%;
+    min-height: 58px;
+    margin: 0;
+    padding: 0 40px 0 18px;
+    box-sizing: border-box;
     border: none;
     background: transparent;
     font: inherit;
@@ -570,12 +577,18 @@ body.nav-open .nav-scrim {
 
 .hs-search-select-wrap::after {
     content: "▼";
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 1;
     font-size: 0.8rem;
     color: var(--text-soft);
     pointer-events: none;
 }
 
-.hs-search-input-wrap:focus-within {
+.hs-search-input-wrap:focus-within,
+.hs-search-select-wrap:focus-within {
     transform: translateY(-1px);
     box-shadow: 0 14px 28px rgba(163, 134, 41, 0.12);
     border-color: rgba(246, 206, 40, 0.8);
