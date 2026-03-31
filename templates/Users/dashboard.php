@@ -25,7 +25,7 @@ if (!empty($authUser['created'])) {
 
     <!-- ── Sidebar ── -->
     <aside class="db-sidebar" id="db-sidebar" aria-label="Dashboard navigation">
-        <a href="<?= $this->Url->build(['controller' => 'Pages', 'action' => 'display', 'home']) ?>" class="db-brand" aria-label="Hear and See home">
+        <a href="<?= $this->Url->build(['controller' => 'Pages', 'action' => 'home']) ?>" class="db-brand" aria-label="Hear and See home">
             <?= $this->Html->image('hearandsee_logo.png', ['alt' => 'Hear and See logo', 'class' => 'db-brand-logo']) ?>
             <div class="db-brand-text">
                 <span class="db-brand-name">HEAR AND SEE</span>
@@ -77,7 +77,7 @@ if (!empty($authUser['created'])) {
                 <span></span><span></span><span></span>
             </button>
             <span class="db-topbar-title">My Account</span>
-            <?= $this->Html->link('Home', ['controller' => 'Pages', 'action' => 'display', 'home'], ['class' => 'db-topbar-back']) ?>
+            <?= $this->Html->link('Home', ['controller' => 'Pages', 'action' => 'home'], ['class' => 'db-topbar-back']) ?>
             <?= $this->Html->link('Sign out', ['action' => 'logout'], ['class' => 'db-topbar-logout']) ?>
         </header>
 
@@ -95,7 +95,7 @@ if (!empty($authUser['created'])) {
                     </p>
                 </div>
                 <div class="db-welcome-actions">
-                    <?= $this->Html->link('← Back to Home', ['controller' => 'Pages', 'action' => 'display', 'home'], ['class' => 'db-back-home']) ?>
+                    <?= $this->Html->link('← Back to Home', ['controller' => 'Pages', 'action' => 'home'], ['class' => 'db-back-home']) ?>
                     <?php if ($memberSince !== '') : ?>
                         <span class="db-member-badge">Member since <?= h($memberSince) ?></span>
                     <?php endif; ?>
@@ -188,7 +188,7 @@ if (!empty($authUser['created'])) {
 
             <?php if (empty($savedMovies)) : ?>
                 <div class="db-empty">
-                    <p>You have not saved any movies yet. <?= $this->Html->link('Browse titles', ['controller' => 'Pages', 'action' => 'display', 'home']) ?> and hit <strong>Save</strong> to add them here.</p>
+                    <p>You have not saved any movies yet. <?= $this->Html->link('Browse titles', ['controller' => 'Pages', 'action' => 'home']) ?> and hit <strong>Save</strong> to add them here.</p>
                 </div>
             <?php else : ?>
                 <div class="db-movie-grid">
@@ -274,7 +274,7 @@ if (!empty($authUser['created'])) {
             <?php endif; ?>
 
             <p class="db-browse-prompt">
-                Looking for more? <?= $this->Html->link('Browse all captioned sessions', ['controller' => 'Pages', 'action' => 'display', 'home']) ?>
+                Looking for more? <?= $this->Html->link('Browse all captioned sessions', ['controller' => 'Pages', 'action' => 'home']) ?>
             </p>
 
         </section>

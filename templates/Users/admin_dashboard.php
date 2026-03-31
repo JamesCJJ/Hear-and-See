@@ -27,7 +27,7 @@ if (!empty($authUser['created'])) {
 <div class="db-page adb-page">
 
     <aside class="db-sidebar" id="db-sidebar" aria-label="Admin dashboard navigation">
-        <a href="<?= $this->Url->build(['controller' => 'Pages', 'action' => 'display', 'home']) ?>" class="db-brand" aria-label="Hear and See home">
+        <a href="<?= $this->Url->build(['controller' => 'Pages', 'action' => 'home']) ?>" class="db-brand" aria-label="Hear and See home">
             <?= $this->Html->image('hearandsee_logo.png', ['alt' => 'Hear and See logo', 'class' => 'db-brand-logo']) ?>
             <div class="db-brand-text">
                 <span class="db-brand-name">HEAR AND SEE</span>
@@ -81,7 +81,7 @@ if (!empty($authUser['created'])) {
                 <span></span><span></span><span></span>
             </button>
             <span class="db-topbar-title">Admin Dashboard</span>
-            <?= $this->Html->link('Site Home', ['controller' => 'Pages', 'action' => 'display', 'home'], ['class' => 'db-topbar-back']) ?>
+            <?= $this->Html->link('Site Home', ['controller' => 'Pages', 'action' => 'home'], ['class' => 'db-topbar-back']) ?>
         </header>
 
         <section id="overview" class="db-section is-active" data-db-section="overview">
@@ -96,7 +96,7 @@ if (!empty($authUser['created'])) {
                 </div>
 
                 <div class="db-welcome-actions">
-                    <?= $this->Html->link('← Back to site', ['controller' => 'Pages', 'action' => 'display', 'home'], ['class' => 'db-back-home']) ?>
+                    <?= $this->Html->link('← Back to site', ['controller' => 'Pages', 'action' => 'home'], ['class' => 'db-back-home']) ?>
                     <?= $this->Html->link('User dashboard', ['action' => 'dashboard'], ['class' => 'button button-secondary']) ?>
                 </div>
             </div>

@@ -22,7 +22,7 @@ $this->append('css', $this->Html->css(['auth']));
             <div class="auth-shell">
                 <div class="auth-card">
                     <div class="auth-back">
-                        <?= $this->Html->link('← Back to Home', ['controller' => 'Pages', 'action' => 'display', 'home'], ['class' => 'auth-back-link']) ?>
+                        <?= $this->Html->link('← Back to Home', ['controller' => 'Pages', 'action' => 'home'], ['class' => 'auth-back-link']) ?>
                     </div>
 
                     <header class="auth-header">
