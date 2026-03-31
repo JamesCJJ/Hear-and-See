@@ -194,7 +194,7 @@ class PagesController extends AppController
             
             $newSessionsToday = $movieSessionsTable->find()
                 ->where([
-                    'created >=' => date('Y-m-d 00:00:00')
+                    'created >=' => date('Y-m-d 00:00:00', strtotime('-24 hours'))
                 ])
                 ->count();
                 
