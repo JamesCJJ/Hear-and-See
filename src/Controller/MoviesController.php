@@ -156,6 +156,30 @@ class MoviesController extends AppController
             if ($poster === '') {
                 $poster = 'posters/wicked.png';
             }
+            
+            $runtime = 'Unknown';
+            $language = 'English'; // Default
+            $synopsis = 'This movie was imported from the Event Cinema scraper and is now backed by database session data.';
+            
+            if (!empty($movie->raw_payload)) {
+                $payload = json_decode($movie->raw_payload, true);
+                if (is_array($payload)) {
+                    if (!empty($payload['RunningTime'])) {
+                        $runtime = $payload['RunningTime'] . ' minutes';
+                    }
+                    if (!empty($payload['Synopsis'])) {
+                        $synopsis = $payload['Synopsis'];
+                    }
+                }
+            }
+            
+            // Try to extract language from title e.g. "Dhurandhar: The Revenge (Hindi)"
+            if (preg_match('/\(([^)]+)\)$/', (string)$movie->title, $matches)) {
+                $possibleLanguage = trim($matches[1]);
+                if (!is_numeric($possibleLanguage)) {
+                    $language = $possibleLanguage;
+                }
+            }
 
             return [
                 'slug' => (string)$movie->slug,
@@ -164,10 +188,10 @@ class MoviesController extends AppController
                 'poster_alt' => 'Poster for ' . (string)$movie->title,
                 'caption_types' => $captionTypes !== [] ? $captionTypes : ['Accessible Session'],
                 'summary' => 'Imported from the Event Cinema data source.',
-                'synopsis' => 'This movie was imported from the Event Cinema scraper and is now backed by database session data.',
+                'synopsis' => $synopsis,
                 'cinemas' => $cinemas,
-                'language' => 'Unknown',
-                'runtime' => 'Unknown',
+                'language' => $language,
+                'runtime' => $runtime,
                 'booking_url' => $sessions[0]->booking_url ?? 'https://www.eventcinemas.com.au/',
             ];
         } catch (\Throwable) {
