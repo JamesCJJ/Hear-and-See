@@ -220,13 +220,16 @@ class PagesController extends AppController
             ];
             
             // Filter options for the form
-            $states = $cinemaSourcesTable->find()
+            $statesQuery = $cinemaSourcesTable->find()
                 ->select(['state_code'])
-                ->where(['state_code IS NOT NULL'])
+                ->where(['state_code IS NOT NULL', 'state_code !=' => ''])
                 ->distinct(['state_code'])
                 ->order(['state_code' => 'ASC'])
-                ->extract('state_code')
-                ->toList();
+                ->all();
+            $states = [];
+            foreach ($statesQuery as $row) {
+                $states[] = $row->state_code;
+            }
                 
             $cinemasList = $cinemaSourcesTable->find('list', [
                 'keyField' => 'id',
@@ -236,13 +239,16 @@ class PagesController extends AppController
             ->order(['cinema_name' => 'ASC'])
             ->toArray();
             
-            $datesList = $movieSessionsTable->find()
+            $datesQuery = $movieSessionsTable->find()
                 ->select(['session_date'])
                 ->where(['session_date >=' => date('Y-m-d')])
                 ->distinct(['session_date'])
                 ->order(['session_date' => 'ASC'])
-                ->extract('session_date')
-                ->toList();
+                ->all();
+            $datesList = [];
+            foreach ($datesQuery as $row) {
+                $datesList[] = clone $row->session_date;
+            }
                 
             $dateOptions = [];
             foreach ($datesList as $d) {
