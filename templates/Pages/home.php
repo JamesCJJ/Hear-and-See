@@ -12,14 +12,14 @@ $this->assign(
 $liteUrl = 'https://hearandsee.com.au/';
 $authUser = $this->request->getSession()->read('Auth.user');
 
-$quickStats = [
+$quickStats = $quickStats ?? [
     ['value' => '118', 'label' => 'sessions this week'],
     ['value' => '24', 'label' => 'titles now showing'],
     ['value' => '31', 'label' => 'cinemas tracked'],
     ['value' => '8', 'label' => 'new sessions today'],
 ];
 
-$featuredMovies = [
+$featuredMovies = $featuredMovies ?? [
     [
         'slug' => 'wicked',
         'title' => 'Wicked',
@@ -94,7 +94,7 @@ $featuredMovies = [
     ],
 ];
 
-$recentSessions = [
+$recentSessions = $recentSessions ?? [
     [
         'movie' => 'Wicked',
         'slug' => 'wicked',

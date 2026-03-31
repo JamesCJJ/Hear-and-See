@@ -9,10 +9,10 @@ return function (RouteBuilder $routes): void {
 
     $routes->scope('/', function (RouteBuilder $builder): void {
         // Full version homepage
-        $builder->connect('/', ['controller' => 'Pages', 'action' => 'display', 'home']);
+        $builder->connect('/', ['controller' => 'Pages', 'action' => 'home']);
 
         // Allow /movies to show the same full version page as home.php
-        $builder->connect('/movies', ['controller' => 'Pages', 'action' => 'display', 'home']);
+        $builder->connect('/movies', ['controller' => 'Pages', 'action' => 'home']);
 
         // Single movie details page
         $builder->connect('/movies/{slug}', ['controller' => 'Movies', 'action' => 'view'])

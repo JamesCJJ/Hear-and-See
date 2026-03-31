@@ -31,6 +31,161 @@ use Cake\View\Exception\MissingTemplateException;
  */
 class PagesController extends AppController
 {
+    public function home(): ?Response
+    {
+        try {
+            $moviesTable = \Cake\Datasource\FactoryLocator::get('Table')->get('Movies');
+            $movieSessionsTable = \Cake\Datasource\FactoryLocator::get('Table')->get('MovieSessions');
+            
+            // Get all movies that have upcoming sessions
+            $movies = $moviesTable->find()
+                ->where([
+                    'id IN' => $movieSessionsTable->find()
+                        ->select(['movie_id'])
+                        ->where(['session_start >=' => date('Y-m-d H:i:s')])
+                ])
+                ->all()
+                ->toList();
+                
+            $featuredMovies = [];
+            foreach ($movies as $movie) {
+                // Get sessions for this movie
+                $sessions = $movieSessionsTable->find()
+                    ->contain(['CinemaSources'])
+                    ->where([
+                        'movie_id' => $movie->id,
+                        'session_start >=' => date('Y-m-d H:i:s'),
+                    ])
+                    ->orderByAsc('session_start')
+                    ->all()
+                    ->toList();
+                    
+                $captionTypes = [];
+                $cinemas = [];
+                $nextSession = null;
+                
+                foreach ($sessions as $session) {
+                    $captionTypes[] = (string)$session->caption_type;
+                    if ($session->cinema_source) {
+                        $cinemas[] = (string)$session->cinema_source->cinema_name;
+                    }
+                    if ($nextSession === null) {
+                        $nextSession = $session;
+                    }
+                }
+                
+                $captionTypes = array_values(array_unique(array_filter($captionTypes)));
+                $cinemas = array_values(array_unique(array_filter($cinemas)));
+                
+                $poster = (string)($movie->poster_url ?? '');
+                if ($poster === '') {
+                    $poster = 'posters/wicked.png';
+                }
+                
+                $nextSessionStr = 'TBA';
+                if ($nextSession) {
+                    $date = new \DateTime($nextSession->session_start->format('Y-m-d H:i:s'));
+                    $nextSessionStr = $date->format('D · g:i A');
+                }
+                
+                $featuredMovies[] = [
+                    'slug' => (string)$movie->slug,
+                    'title' => (string)$movie->title,
+                    'poster' => $poster,
+                    'poster_alt' => 'Poster for ' . (string)$movie->title,
+                    'caption_types' => $captionTypes !== [] ? $captionTypes : ['Accessible Session'],
+                    'summary' => 'Imported from the Event Cinema data source.',
+                    'cinema' => $cinemas[0] ?? 'Various Cinemas',
+                    'suburb' => 'Various Locations',
+                    'next_session' => $nextSessionStr,
+                    'status' => 'Now Showing',
+                ];
+            }
+            
+            // Get recent sessions
+            $recentSessionsData = $movieSessionsTable->find()
+                ->contain(['Movies', 'CinemaSources'])
+                ->where(['session_start >=' => date('Y-m-d H:i:s')])
+                ->orderByAsc('session_start')
+                ->limit(6)
+                ->all()
+                ->toList();
+                
+            $recentSessions = [];
+            foreach ($recentSessionsData as $session) {
+                $date = new \DateTime($session->session_start->format('Y-m-d H:i:s'));
+                $isToday = $date->format('Y-m-d') === date('Y-m-d');
+                $isTomorrow = $date->format('Y-m-d') === date('Y-m-d', strtotime('+1 day'));
+                
+                if ($isToday) {
+                    $dateStr = 'Today';
+                } elseif ($isTomorrow) {
+                    $dateStr = 'Tomorrow';
+                } else {
+                    $dateStr = $date->format('l');
+                }
+                
+                $poster = (string)($session->movie->poster_url ?? '');
+                if ($poster === '') {
+                    $poster = 'posters/wicked.png';
+                }
+                
+                $recentSessions[] = [
+                    'movie' => (string)$session->movie->title,
+                    'slug' => (string)$session->movie->slug,
+                    'poster' => $poster,
+                    'poster_alt' => 'Poster for ' . (string)$session->movie->title,
+                    'date' => $dateStr,
+                    'time' => $date->format('g:i A'),
+                    'cinema' => $session->cinema_source ? (string)$session->cinema_source->cinema_name : 'Unknown Cinema',
+                    'suburb' => 'Various Locations',
+                    'caption' => (string)$session->caption_type,
+                ];
+            }
+            
+            // Calculate quick stats
+            $sessionsThisWeek = $movieSessionsTable->find()
+                ->where([
+                    'session_start >=' => date('Y-m-d H:i:s'),
+                    'session_start <=' => date('Y-m-d H:i:s', strtotime('+7 days'))
+                ])
+                ->count();
+                
+            $titlesNowShowing = $moviesTable->find()
+                ->where([
+                    'id IN' => $movieSessionsTable->find()
+                        ->select(['movie_id'])
+                        ->where(['session_start >=' => date('Y-m-d H:i:s')])
+                ])
+                ->count();
+                
+            $cinemasTracked = \Cake\Datasource\FactoryLocator::get('Table')->get('CinemaSources')->find()->count();
+            
+            $newSessionsToday = $movieSessionsTable->find()
+                ->where([
+                    'created >=' => date('Y-m-d 00:00:00')
+                ])
+                ->count();
+                
+            $quickStats = [
+                ['value' => (string)$sessionsThisWeek, 'label' => 'sessions this week'],
+                ['value' => (string)$titlesNowShowing, 'label' => 'titles now showing'],
+                ['value' => (string)$cinemasTracked, 'label' => 'cinemas tracked'],
+                ['value' => (string)$newSessionsToday, 'label' => 'new sessions today'],
+            ];
+            
+            $this->set(compact('featuredMovies', 'recentSessions', 'quickStats'));
+        } catch (\Throwable $e) {
+            \Cake\Log\Log::error($e->getMessage());
+            // Fallback if database fails
+            $this->set('featuredMovies', null);
+            $this->set('recentSessions', null);
+            $this->set('quickStats', null);
+        }
+        
+        return $this->render('home');
+    }
+
     /**
      * Displays a view
      *
