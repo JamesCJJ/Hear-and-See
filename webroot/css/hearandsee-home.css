@@ -910,6 +910,60 @@ body.nav-open .nav-scrim {
     flex-shrink: 0;
 }
 
+.hs-save-movie-form {
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.hs-save-chip--button {
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 800;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.hs-save-chip--link {
+    text-decoration: none;
+    color: inherit;
+}
+
+.hs-save-chip--link:hover,
+.hs-save-chip--link:focus-visible {
+    color: var(--text-main);
+}
+
+.movie-title a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.movie-title a:hover,
+.movie-title a:focus-visible {
+    text-decoration: underline;
+}
+
+.movie-card-link--poster {
+    display: block;
+}
+
+.movie-card-link--details {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+}
+
+.movie-card-link--details:hover .movie-details-link,
+.movie-card-link--details:focus-visible .movie-details-link {
+    text-decoration: underline;
+}
+
+.hs-detail-save-form {
+    margin: 0;
+    display: inline-flex;
+}
+
 .movie-badges {
     display: flex;
     flex-wrap: wrap;

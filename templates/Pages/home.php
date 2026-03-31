@@ -349,12 +349,16 @@ $cinemaGroups = [
             </div>
 
             <div class="hs-movie-grid" aria-label="Now showing titles">
-                <?php foreach ($featuredMovies as $movie): ?>
-                    <article class="movie-grid-card movie-card reveal" data-tilt-card>
+                <?php
+                $saveRedirect = $this->request->getRequestTarget() ?: '/';
+                foreach ($featuredMovies as $movie) :
+                    $movieUrl = $this->Url->build('/movies/' . $movie['slug']);
+                    ?>
+                    <article class="movie-grid-card movie-card reveal" data-tilt-card">
                         <a
-                            class="movie-card-link"
-                            href="<?= $this->Url->build('/movies/' . $movie['slug']) ?>"
-                            aria-label="View details for <?= h($movie['title']) ?>"
+                            class="movie-card-link movie-card-link--poster"
+                            href="<?= h($movieUrl) ?>"
+                            aria-label="View poster and details for <?= h($movie['title']) ?>"
                         >
                             <div class="movie-poster-wrap">
                                 <?= $this->Html->image($movie['poster'], [
@@ -367,15 +371,37 @@ $cinemaGroups = [
                                     <?= h($movie['status']) ?>
                                 </div>
                             </div>
+                        </a>
 
-                            <div class="movie-card-content">
-                                <div class="hs-movie-head">
-                                    <h3 class="movie-title"><?= h($movie['title']) ?></h3>
-                                    <span class="hs-save-chip">Save</span>
-                                </div>
+                        <div class="movie-card-content">
+                            <div class="hs-movie-head">
+                                <h3 class="movie-title">
+                                    <a href="<?= h($movieUrl) ?>"><?= h($movie['title']) ?></a>
+                                </h3>
+                                <?php if ($authUser) : ?>
+                                    <?= $this->Form->create(null, [
+                                        'url' => '/dashboard/save-movie',
+                                        'class' => 'hs-save-movie-form',
+                                    ]) ?>
+                                    <?= $this->Form->hidden('slug', ['value' => $movie['slug']]) ?>
+                                    <?= $this->Form->hidden('redirect', ['value' => $saveRedirect]) ?>
+                                    <?= $this->Form->button('Save', [
+                                        'class' => 'hs-save-chip hs-save-chip--button',
+                                        'type' => 'submit',
+                                        'escapeTitle' => false,
+                                    ]) ?>
+                                    <?= $this->Form->end() ?>
+                                <?php else : ?>
+                                    <a
+                                        class="hs-save-chip hs-save-chip--link"
+                                        href="<?= $this->Url->build(['controller' => 'Users', 'action' => 'auth', '?' => ['mode' => 'login']]) ?>"
+                                    >Save</a>
+                                <?php endif; ?>
+                            </div>
 
+                            <a class="movie-card-link movie-card-link--details" href="<?= h($movieUrl) ?>">
                                 <div class="movie-badges" aria-label="Caption types">
-                                    <?php foreach ($movie['caption_types'] as $type): ?>
+                                    <?php foreach ($movie['caption_types'] as $type) : ?>
                                         <span class="caption-badge"><?= h($type) ?></span>
                                     <?php endforeach; ?>
                                 </div>
@@ -389,8 +415,8 @@ $cinemaGroups = [
                                 </div>
 
                                 <span class="movie-details-link">View sessions</span>
-                            </div>
-                        </a>
+                            </a>
+                        </div>
                     </article>
                 <?php endforeach; ?>
             </div>

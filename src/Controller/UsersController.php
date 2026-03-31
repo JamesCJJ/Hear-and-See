@@ -3,8 +3,9 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use Cake\Routing\Router;
+use Cake\Datasource\FactoryLocator;
 use Cake\I18n\FrozenTime;
+use Cake\Routing\Router;
 
 class UsersController extends AppController
 {
@@ -294,6 +295,46 @@ class UsersController extends AppController
         return $this->redirect('/dashboard#alerts');
     }
 
+    public function saveMovie()
+    {
+        if (!$this->request->is('post')) {
+            return $this->redirect(['controller' => 'Pages', 'action' => 'home']);
+        }
+
+        $session = $this->request->getSession();
+        $authUser = $session->read('Auth.user');
+        if (!$authUser) {
+            $this->Flash->error('Please log in to save movies to your list.');
+
+            return $this->redirect(['action' => 'auth', '?' => ['mode' => 'login']]);
+        }
+
+        $slug = trim((string)$this->request->getData('slug'));
+        if (!$this->isAllowedSavedSlug($slug)) {
+            $this->Flash->error('That title could not be saved.');
+
+            return $this->redirect($this->safeRedirectTarget());
+        }
+
+        $userId = (int)$authUser['id'];
+        $slugs = $this->readSavedSlugs($session, $userId);
+        if (in_array($slug, $slugs, true)) {
+            $this->Flash->success(
+                '"' . $this->savedMovieDisplayTitle($slug) . '" is already in your saved movies.'
+            );
+
+            return $this->redirect($this->safeRedirectTarget());
+        }
+
+        $slugs[] = $slug;
+        $this->writeSavedSlugs($session, $userId, $slugs);
+        $this->Flash->success(
+            'Saved "' . $this->savedMovieDisplayTitle($slug) . '" — open your dashboard to see it in Saved movies.'
+        );
+
+        return $this->redirect($this->safeRedirectTarget());
+    }
+
     public function removeSavedMovie()
     {
         $session = $this->request->getSession();
@@ -304,8 +345,7 @@ class UsersController extends AppController
 
         $userId = (int)$authUser['id'];
         $slug = (string)$this->request->getData('slug');
-        $catalog = $this->savedMovieCatalog();
-        if ($slug === '' || !isset($catalog[$slug])) {
+        if ($slug === '' || !$this->isAllowedSavedSlug($slug)) {
             $this->Flash->error('That title could not be removed.');
 
             return $this->redirect('/dashboard#saved');
@@ -321,7 +361,7 @@ class UsersController extends AppController
         $slugs = array_values(array_filter($slugs, fn ($s) => $s !== $slug));
         $this->writeSavedSlugs($session, $userId, $slugs);
 
-        $displayTitle = (string)$catalog[$slug]['title'];
+        $displayTitle = $this->savedMovieDisplayTitle($slug);
         $this->Flash->success('You have successfully removed "' . $displayTitle . '" from your saved movies.');
 
         return $this->redirect('/dashboard#saved');
@@ -545,7 +585,10 @@ class UsersController extends AppController
             return $catalogKeys;
         }
 
-        return array_values(array_filter($saved, fn ($s) => is_string($s) && in_array($s, $catalogKeys, true)));
+        return array_values(array_filter(
+            $saved,
+            fn ($s) => is_string($s) && $this->isAllowedSavedSlug($s)
+        ));
     }
 
     /**
@@ -554,10 +597,9 @@ class UsersController extends AppController
      */
     private function writeSavedSlugs($session, int $userId, array $slugs): void
     {
-        $catalogKeys = array_keys($this->savedMovieCatalog());
         $clean = array_values(array_unique(array_filter(
             $slugs,
-            fn ($s) => is_string($s) && in_array($s, $catalogKeys, true)
+            fn ($s) => is_string($s) && $this->isAllowedSavedSlug($s)
         )));
         $this->mergeUserDashboardBucket($session, $userId, ['savedSlugs' => $clean]);
     }
@@ -571,12 +613,97 @@ class UsersController extends AppController
         $catalog = $this->savedMovieCatalog();
         $out = [];
         foreach ($slugs as $slug) {
+            if (!is_string($slug) || $slug === '') {
+                continue;
+            }
             if (isset($catalog[$slug])) {
                 $out[] = $catalog[$slug];
+
+                continue;
+            }
+            $fromDb = $this->savedMovieRowFromDatabase($slug);
+            if ($fromDb !== null) {
+                $out[] = $fromDb;
             }
         }
 
         return $out;
+    }
+
+    private function isAllowedSavedSlug(string $slug): bool
+    {
+        if ($slug === '') {
+            return false;
+        }
+        if (isset($this->savedMovieCatalog()[$slug])) {
+            return true;
+        }
+        try {
+            $movies = FactoryLocator::get('Table')->get('Movies');
+
+            return $movies->exists(['slug' => $slug]);
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    private function savedMovieDisplayTitle(string $slug): string
+    {
+        $catalog = $this->savedMovieCatalog();
+        if (isset($catalog[$slug]['title'])) {
+            return (string)$catalog[$slug]['title'];
+        }
+        try {
+            $movies = FactoryLocator::get('Table')->get('Movies');
+            $row = $movies->find()->select(['title'])->where(['slug' => $slug])->first();
+            if ($row) {
+                return (string)$row->title;
+            }
+        } catch (\Throwable) {
+        }
+
+        return $slug;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function savedMovieRowFromDatabase(string $slug): ?array
+    {
+        try {
+            $movies = FactoryLocator::get('Table')->get('Movies');
+            $movie = $movies->find()->where(['slug' => $slug])->first();
+            if (!$movie) {
+                return null;
+            }
+            $poster = (string)($movie->poster_url ?? '');
+            if ($poster === '') {
+                $poster = 'posters/wicked.png';
+            }
+
+            return [
+                'slug' => (string)$movie->slug,
+                'title' => (string)$movie->title,
+                'poster' => $poster,
+                'caption_types' => ['Accessible session'],
+                'next_session' => 'See listings',
+            ];
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * @return array|string
+     */
+    private function safeRedirectTarget(): array|string
+    {
+        $target = (string)$this->request->getData('redirect');
+        if ($target !== '' && str_starts_with($target, '/') && !str_starts_with($target, '//')) {
+            return $target;
+        }
+
+        return ['controller' => 'Pages', 'action' => 'home'];
     }
 
     /**

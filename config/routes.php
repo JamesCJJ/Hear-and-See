@@ -28,6 +28,7 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/admin/dashboard', ['controller' => 'Users', 'action' => 'adminDashboard']);
         $builder->connect('/dashboard/save-alerts', ['controller' => 'Users', 'action' => 'saveAlerts']);
         $builder->connect('/dashboard/remove-saved', ['controller' => 'Users', 'action' => 'removeSavedMovie']);
+        $builder->connect('/dashboard/save-movie', ['controller' => 'Users', 'action' => 'saveMovie']);
         $builder->connect('/reset-password/*', ['controller' => 'Users', 'action' => 'resetPassword']);
 
         // Contact

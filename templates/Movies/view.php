@@ -8,8 +8,10 @@ $this->assign('title', 'Hear and See | ' . $movie['title']);
 $this->assign('metaDescription', (string)$movie['summary']);
 
 $liteUrl = 'https://hearandsee.com.au/';
-$homeUrl = $this->Url->build(['controller' => 'Pages', 'action' => 'display', 'home']);
+$homeUrl = $this->Url->build(['controller' => 'Pages', 'action' => 'home']);
 $cinemaCount = count((array)$movie['cinemas']);
+$authUser = $this->request->getSession()->read('Auth.user');
+$saveRedirect = $this->request->getRequestTarget() ?: $this->Url->build('/movies/' . $movie['slug']);
 
 /**
  * Demo session data to make the detail page feel more like a real product page.
@@ -184,6 +186,25 @@ $sessionCards = [
                         <a class="button button-secondary" href="<?= h((string)$movie['booking_url']) ?>" target="_blank" rel="noopener">
                             Check current listings
                         </a>
+                        <?php if ($authUser) : ?>
+                            <?= $this->Form->create(null, [
+                                'url' => '/dashboard/save-movie',
+                                'class' => 'hs-detail-save-form',
+                            ]) ?>
+                            <?= $this->Form->hidden('slug', ['value' => (string)$movie['slug']]) ?>
+                            <?= $this->Form->hidden('redirect', ['value' => $saveRedirect]) ?>
+                            <?= $this->Form->button('Save', [
+                                'class' => 'button button-secondary',
+                                'type' => 'submit',
+                                'escapeTitle' => false,
+                            ]) ?>
+                            <?= $this->Form->end() ?>
+                        <?php else : ?>
+                            <a
+                                class="button button-secondary"
+                                href="<?= $this->Url->build(['controller' => 'Users', 'action' => 'auth', '?' => ['mode' => 'login']]) ?>"
+                            >Save</a>
+                        <?php endif; ?>
                     </div>
                 </article>
             </div>
