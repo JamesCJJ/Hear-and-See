@@ -85,6 +85,21 @@ select {
     padding: 72px 0;
 }
 
+/* Homepage: tighter rhythm between hero, now showing, sessions, format, etc. */
+.hs-home-page > .section {
+    padding-top: 32px;
+    padding-bottom: 32px;
+}
+
+.hs-home-page > .hs-hero.section {
+    padding-top: 40px;
+    padding-bottom: 24px;
+}
+
+.hs-home-page .section-heading {
+    margin-bottom: 16px;
+}
+
 .eyebrow {
     margin: 0 0 10px;
     font-size: 0.82rem;
@@ -1862,6 +1877,16 @@ a.hs-session-inline-link:focus-visible {
 @media (max-width: 768px) {
     .section {
         padding: 56px 0;
+    }
+
+    .hs-home-page > .section {
+        padding-top: 28px;
+        padding-bottom: 28px;
+    }
+
+    .hs-home-page > .hs-hero.section {
+        padding-top: 28px;
+        padding-bottom: 22px;
     }
 
     .container {
