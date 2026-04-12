@@ -182,9 +182,46 @@ $sessionCards = [
                         </div>
                     </div>
 
-                    <div class="movie-detail-note">
-                        <span class="movie-detail-note-dot" aria-hidden="true"></span>
-                        Caption format is shown upfront so users can check accessibility before moving to booking.
+                    <div class="movie-detail-sections">
+                        <section class="movie-detail-section-card">
+                            <div class="movie-detail-section-header">
+                                <span class="movie-info-eyebrow">Story</span>
+                                <h2>Synopsis</h2>
+                            </div>
+                            <p class="movie-detail-section-text">
+                                <?= h((string)$movie['synopsis']) ?>
+                            </p>
+                        </section>
+
+                        <div class="movie-detail-rich-grid">
+                            <section class="movie-detail-section-card">
+                                <div class="movie-detail-section-header">
+                                    <span class="movie-info-eyebrow">Where to watch</span>
+                                    <h2>Available at</h2>
+                                </div>
+
+                                <ul class="movie-cinema-chip-list">
+                                    <?php foreach ((array)$movie['cinemas'] as $cinema): ?>
+                                        <li class="movie-cinema-chip"><?= h((string)$cinema) ?></li>
+                                    <?php endforeach; ?>
+                                </ul>
+                            </section>
+
+                            <section class="movie-detail-section-card movie-detail-section-card--note">
+                                <div class="movie-detail-section-header">
+                                    <span class="movie-info-eyebrow">Accessibility</span>
+                                    <h2>Accessibility note</h2>
+                                </div>
+
+                                <div class="movie-detail-note movie-detail-note--block">
+                                    <span class="movie-detail-note-dot" aria-hidden="true"></span>
+                                    <span>
+                                        Caption formats are displayed as real text rather than icons alone, helping users
+                                        confirm the format before booking or checking session times.
+                                    </span>
+                                </div>
+                            </section>
+                        </div>
                     </div>
 
                     <div class="hs-detail-actions hs-detail-actions--enhanced">
@@ -192,6 +229,7 @@ $sessionCards = [
                         <a class="button button-secondary" href="<?= h((string)$movie['booking_url']) ?>" target="_blank" rel="noopener">
                             Check current listings
                         </a>
+
                         <?php if ($authUser) : ?>
                             <?= $this->Form->create(null, [
                                 'url' => '/dashboard/save-movie',
@@ -257,37 +295,6 @@ $sessionCards = [
                         </div>
                     </article>
                 <?php endforeach; ?>
-            </div>
-        </div>
-    </section>
-
-    <section class="section hs-content-section hs-content-section--detail-panels">
-        <div class="container">
-            <div class="movie-detail-info-grid movie-detail-info-grid--enhanced">
-                <section class="movie-info-card movie-info-card--enhanced">
-                    <span class="movie-info-eyebrow">Story</span>
-                    <h2>Synopsis</h2>
-                    <p><?= h((string)$movie['synopsis']) ?></p>
-                </section>
-
-                <section class="movie-info-card movie-info-card--enhanced">
-                    <span class="movie-info-eyebrow">Where to watch</span>
-                    <h2>Available at</h2>
-                    <ul class="movie-cinema-list">
-                        <?php foreach ((array)$movie['cinemas'] as $cinema): ?>
-                            <li><?= h((string)$cinema) ?></li>
-                        <?php endforeach; ?>
-                    </ul>
-                </section>
-
-                <section class="movie-info-card movie-info-card--enhanced">
-                    <span class="movie-info-eyebrow">Accessibility</span>
-                    <h2>Accessibility note</h2>
-                    <p>
-                        Caption formats are displayed as real text rather than icons alone, helping users confirm the format
-                        before booking or checking session times.
-                    </p>
-                </section>
             </div>
         </div>
     </section>
