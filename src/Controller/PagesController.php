@@ -45,7 +45,10 @@ class PagesController extends AppController
             $stateFilter = trim((string)$this->request->getQuery('state'));
             $cinemaFilter = trim((string)$this->request->getQuery('cinema'));
 
-            $sessionConditions = ['session_start >=' => date('Y-m-d H:i:s')];
+            $now = date('Y-m-d H:i:s');
+            $today = date('Y-m-d');
+
+            $sessionConditions = ['session_start >=' => $now];
 
             if ($caption === 'open-captions') {
                 $sessionConditions['caption_type LIKE'] = '%Open Captions%';
@@ -54,14 +57,12 @@ class PagesController extends AppController
             }
 
             if ($dateFilter === 'today') {
-                $sessionConditions['session_date'] = date('Y-m-d');
+                $sessionConditions['session_date'] = $today;
             } elseif (preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFilter)) {
                 $sessionConditions['session_date'] = $dateFilter;
 
-                // If filtering by a specific date, include past sessions for that day
-                // except when the date is today.
-                if ($dateFilter === date('Y-m-d')) {
-                    $sessionConditions['session_start >='] = date('Y-m-d H:i:s');
+                if ($dateFilter === $today) {
+                    $sessionConditions['session_start >='] = $now;
                 } else {
                     unset($sessionConditions['session_start >=']);
                 }
@@ -88,7 +89,6 @@ class PagesController extends AppController
                 $movieConditions['title LIKE'] = '%' . $q . '%';
             }
 
-            // Get all movies that have upcoming sessions matching the filters
             $movies = $moviesTable->find()
                 ->where($movieConditions)
                 ->where([
@@ -154,22 +154,38 @@ class PagesController extends AppController
                 ];
             }
 
-            // Get recent sessions
             $recentSessionsData = $movieSessionsTable->find()
                 ->contain(['Movies', 'CinemaSources'])
-                ->where(['session_start >=' => date('Y-m-d H:i:s')])
+                ->where(['session_start >=' => $now])
                 ->orderByAsc('session_start')
                 ->limit(6)
                 ->all()
                 ->toList();
 
+            $recentSessionsMode = 'upcoming';
+
+            if ($recentSessionsData === []) {
+                $recentSessionsData = $movieSessionsTable->find()
+                    ->contain(['Movies', 'CinemaSources'])
+                    ->orderByDesc('created')
+                    ->orderByDesc('session_start')
+                    ->limit(6)
+                    ->all()
+                    ->toList();
+
+                $recentSessionsMode = 'latest_imported';
+            }
+
             $recentSessions = [];
             foreach ($recentSessionsData as $session) {
                 $date = new \DateTime($session->session_start->format('Y-m-d H:i:s'));
-                $isToday = $date->format('Y-m-d') === date('Y-m-d');
+                $isToday = $date->format('Y-m-d') === $today;
                 $isTomorrow = $date->format('Y-m-d') === date('Y-m-d', strtotime('+1 day'));
+                $isPast = $date->format('Y-m-d H:i:s') < $now;
 
-                if ($isToday) {
+                if ($recentSessionsMode === 'latest_imported' && $isPast) {
+                    $dateStr = 'Past session';
+                } elseif ($isToday) {
                     $dateStr = 'Today';
                 } elseif ($isTomorrow) {
                     $dateStr = 'Tomorrow';
@@ -195,10 +211,9 @@ class PagesController extends AppController
                 ];
             }
 
-            // Calculate quick stats
             $sessionsThisWeek = $movieSessionsTable->find()
                 ->where([
-                    'session_start >=' => date('Y-m-d H:i:s'),
+                    'session_start >=' => $now,
                     'session_start <=' => date('Y-m-d H:i:s', strtotime('+7 days')),
                 ])
                 ->count();
@@ -207,7 +222,7 @@ class PagesController extends AppController
                 ->where([
                     'id IN' => $movieSessionsTable->find()
                         ->select(['movie_id'])
-                        ->where(['session_start >=' => date('Y-m-d H:i:s')]),
+                        ->where(['session_start >=' => $now]),
                 ])
                 ->count();
 
@@ -219,6 +234,17 @@ class PagesController extends AppController
                 ])
                 ->count();
 
+            $lastImportedSessionEntity = $movieSessionsTable->find()
+                ->select(['created'])
+                ->where(['created IS NOT' => null])
+                ->orderByDesc('created')
+                ->first();
+
+            $lastImportedAt = null;
+            if ($lastImportedSessionEntity && $lastImportedSessionEntity->created) {
+                $lastImportedAt = $lastImportedSessionEntity->created->format('j M Y, g:i A');
+            }
+
             $quickStats = [
                 ['value' => (string)$sessionsThisWeek, 'label' => 'sessions this week'],
                 ['value' => (string)$titlesNowShowing, 'label' => 'titles now showing'],
@@ -226,7 +252,6 @@ class PagesController extends AppController
                 ['value' => (string)$newSessionsToday, 'label' => 'new sessions today'],
             ];
 
-            // Filter options for the form
             $statesQuery = $cinemaSourcesTable->find()
                 ->select(['state_code'])
                 ->where([
@@ -253,7 +278,7 @@ class PagesController extends AppController
 
             $datesQuery = $movieSessionsTable->find()
                 ->select(['session_date'])
-                ->where(['session_date >=' => date('Y-m-d')])
+                ->where(['session_date >=' => $today])
                 ->distinct(['session_date'])
                 ->orderBy(['session_date' => 'ASC'])
                 ->all();
@@ -267,7 +292,7 @@ class PagesController extends AppController
             foreach ($datesList as $d) {
                 $dateObj = new \DateTime($d->format('Y-m-d'));
 
-                if ($d->format('Y-m-d') === date('Y-m-d')) {
+                if ($d->format('Y-m-d') === $today) {
                     $dateOptions[$d->format('Y-m-d')] = 'Today (' . $dateObj->format('D, j M') . ')';
                 } elseif ($d->format('Y-m-d') === date('Y-m-d', strtotime('+1 day'))) {
                     $dateOptions[$d->format('Y-m-d')] = 'Tomorrow (' . $dateObj->format('D, j M') . ')';
@@ -276,24 +301,49 @@ class PagesController extends AppController
                 }
             }
 
+            $hasFeaturedMovies = $featuredMovies !== [];
+            $hasRecentSessions = $recentSessions !== [];
+            $hasUpcomingSessions = $sessionsThisWeek > 0;
+
+            $emptyStateMessage = null;
+            if (!$hasUpcomingSessions) {
+                $emptyStateMessage = 'There are currently no future captioned sessions in the database. Please run the scraper again to refresh the next 14 days of listings.';
+            }
+
             $this->set(compact(
                 'featuredMovies',
                 'recentSessions',
                 'quickStats',
                 'states',
                 'cinemasList',
-                'dateOptions'
+                'dateOptions',
+                'hasFeaturedMovies',
+                'hasRecentSessions',
+                'hasUpcomingSessions',
+                'recentSessionsMode',
+                'lastImportedAt',
+                'emptyStateMessage'
             ));
         } catch (\Throwable $e) {
             \Cake\Log\Log::error($e->getMessage());
 
-            // Fallback if database fails
             $this->set('featuredMovies', null);
             $this->set('recentSessions', null);
-            $this->set('quickStats', null);
+            $this->set('quickStats', [
+                ['value' => '0', 'label' => 'sessions this week'],
+                ['value' => '0', 'label' => 'titles now showing'],
+                ['value' => '0', 'label' => 'cinemas tracked'],
+                ['value' => '0', 'label' => 'new sessions today'],
+            ]);
             $this->set('states', []);
             $this->set('cinemasList', []);
             $this->set('dateOptions', []);
+            $this->set('hasFeaturedMovies', false);
+            $this->set('hasRecentSessions', false);
+            $this->set('hasUpcomingSessions', false);
+            $this->set('recentSessionsMode', 'upcoming');
+            $this->set('lastImportedAt', null);
+            $this->set('emptyStateMessage', 'The homepage could not load live session data right now. Please check the database connection and try again.');
         }
 
         return $this->render('home');

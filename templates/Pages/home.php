@@ -19,155 +19,20 @@ $setAlertTitle = $authUser
     : 'Log in to set up caption and session alerts';
 
 $quickStats = $quickStats ?? [
-    ['value' => '118', 'label' => 'sessions this week'],
-    ['value' => '24', 'label' => 'titles now showing'],
-    ['value' => '31', 'label' => 'cinemas tracked'],
-    ['value' => '8', 'label' => 'new sessions today'],
+    ['value' => '0', 'label' => 'sessions this week'],
+    ['value' => '0', 'label' => 'titles now showing'],
+    ['value' => '0', 'label' => 'cinemas tracked'],
+    ['value' => '0', 'label' => 'new sessions today'],
 ];
 
-$featuredMovies = $featuredMovies ?? [
-    [
-        'slug' => 'wicked',
-        'title' => 'Wicked',
-        'poster' => 'posters/wicked.png',
-        'poster_alt' => 'Poster for Wicked showing the two lead characters against a dramatic fantasy backdrop.',
-        'caption_types' => ['Open Captions'],
-        'summary' => 'A visually rich musical fantasy with strong evening availability this week.',
-        'cinema' => 'HOYTS Melbourne Central',
-        'suburb' => 'Melbourne CBD',
-        'next_session' => 'Tonight · 7:20 PM',
-        'status' => 'Popular tonight',
-    ],
-    [
-        'slug' => 'inside-out-2',
-        'title' => 'Inside Out 2',
-        'poster' => 'posters/inside-out-2.jpg',
-        'poster_alt' => 'Poster for Inside Out 2 featuring colourful animated emotion characters.',
-        'caption_types' => ['Open Captions'],
-        'summary' => 'A family-friendly pick with daytime captioned sessions across multiple cinemas.',
-        'cinema' => 'Village Southland',
-        'suburb' => 'Cheltenham',
-        'next_session' => 'Tomorrow · 1:40 PM',
-        'status' => 'Family favourite',
-    ],
-    [
-        'slug' => 'parasite',
-        'title' => 'Parasite',
-        'poster' => 'posters/parasite.png',
-        'poster_alt' => 'Poster for Parasite showing the ensemble cast in a tense outdoor setting.',
-        'caption_types' => ['Subtitles'],
-        'summary' => 'A subtitled thriller with limited but high-demand boutique cinema sessions.',
-        'cinema' => 'Lido Cinemas',
-        'suburb' => 'Hawthorn',
-        'next_session' => 'Fri · 8:45 PM',
-        'status' => 'Limited release',
-    ],
-    [
-        'slug' => 'spirited-away',
-        'title' => 'Spirited Away',
-        'poster' => 'posters/spirited-away.png',
-        'poster_alt' => 'Poster for Spirited Away showing Chihiro in front of the illuminated bathhouse.',
-        'caption_types' => ['Subtitles'],
-        'summary' => 'A returning animated classic with strong after-work and weekend demand.',
-        'cinema' => 'ACMI',
-        'suburb' => 'Fed Square',
-        'next_session' => 'Sat · 5:10 PM',
-        'status' => 'Back on screen',
-    ],
-    [
-        'slug' => 'dune-part-two',
-        'title' => 'Dune: Part Two',
-        'poster' => 'posters/dune-part-two.jpg',
-        'poster_alt' => 'Poster for Dune Part Two showing the main characters in desert tones.',
-        'caption_types' => ['Open Captions', 'Subtitles'],
-        'summary' => 'Large-format blockbuster sessions with both caption formats in selected locations.',
-        'cinema' => 'HOYTS Highpoint',
-        'suburb' => 'Maribyrnong',
-        'next_session' => 'Tonight · 8:10 PM',
-        'status' => 'Most sessions',
-    ],
-    [
-        'slug' => 'your-name',
-        'title' => 'Your Name',
-        'poster' => 'posters/your-name.png',
-        'poster_alt' => 'Poster for Your Name featuring the two protagonists under a bright sky.',
-        'caption_types' => ['Subtitles'],
-        'summary' => 'A frequently requested subtitled romance with strong evening traffic.',
-        'cinema' => 'Cinema Nova',
-        'suburb' => 'Carlton',
-        'next_session' => 'Sun · 6:30 PM',
-        'status' => 'Trending',
-    ],
-];
-
-$recentSessions = $recentSessions ?? [
-    [
-        'movie' => 'Wicked',
-        'slug' => 'wicked',
-        'poster' => 'posters/wicked.png',
-        'poster_alt' => 'Poster for Wicked showing the two lead characters against a dramatic fantasy backdrop.',
-        'date' => 'Today',
-        'time' => '7:20 PM',
-        'cinema' => 'HOYTS Melbourne Central',
-        'suburb' => 'Melbourne CBD',
-        'caption' => 'Open Captions',
-    ],
-    [
-        'movie' => 'Dune: Part Two',
-        'slug' => 'dune-part-two',
-        'poster' => 'posters/dune-part-two.jpg',
-        'poster_alt' => 'Poster for Dune Part Two showing the main characters in desert tones.',
-        'date' => 'Today',
-        'time' => '8:10 PM',
-        'cinema' => 'HOYTS Highpoint',
-        'suburb' => 'Maribyrnong',
-        'caption' => 'Open Captions',
-    ],
-    [
-        'movie' => 'Parasite',
-        'slug' => 'parasite',
-        'poster' => 'posters/parasite.png',
-        'poster_alt' => 'Poster for Parasite showing the ensemble cast in a tense outdoor setting.',
-        'date' => 'Friday',
-        'time' => '8:45 PM',
-        'cinema' => 'Lido Cinemas',
-        'suburb' => 'Hawthorn',
-        'caption' => 'Subtitles',
-    ],
-    [
-        'movie' => 'Inside Out 2',
-        'slug' => 'inside-out-2',
-        'poster' => 'posters/inside-out-2.jpg',
-        'poster_alt' => 'Poster for Inside Out 2 featuring colourful animated emotion characters.',
-        'date' => 'Tomorrow',
-        'time' => '1:40 PM',
-        'cinema' => 'Village Southland',
-        'suburb' => 'Cheltenham',
-        'caption' => 'Open Captions',
-    ],
-    [
-        'movie' => 'Spirited Away',
-        'slug' => 'spirited-away',
-        'poster' => 'posters/spirited-away.png',
-        'poster_alt' => 'Poster for Spirited Away showing Chihiro in front of the illuminated bathhouse.',
-        'date' => 'Saturday',
-        'time' => '5:10 PM',
-        'cinema' => 'ACMI',
-        'suburb' => 'Fed Square',
-        'caption' => 'Subtitles',
-    ],
-    [
-        'movie' => 'Your Name',
-        'slug' => 'your-name',
-        'poster' => 'posters/your-name.png',
-        'poster_alt' => 'Poster for Your Name featuring the two protagonists under a bright sky.',
-        'date' => 'Sunday',
-        'time' => '6:30 PM',
-        'cinema' => 'Cinema Nova',
-        'suburb' => 'Carlton',
-        'caption' => 'Subtitles',
-    ],
-];
+$featuredMovies = $featuredMovies ?? [];
+$recentSessions = $recentSessions ?? [];
+$hasFeaturedMovies = $hasFeaturedMovies ?? !empty($featuredMovies);
+$hasRecentSessions = $hasRecentSessions ?? !empty($recentSessions);
+$hasUpcomingSessions = $hasUpcomingSessions ?? false;
+$recentSessionsMode = $recentSessionsMode ?? 'upcoming';
+$lastImportedAt = $lastImportedAt ?? null;
+$emptyStateMessage = $emptyStateMessage ?? null;
 
 $cinemaGroups = [
     [
@@ -303,7 +168,7 @@ $cinemaGroups = [
                                 value="<?= h($this->request->getQuery('q', '')) ?>"
                             >
                         </div>
-                        
+
                         <div class="hs-search-select-wrap">
                             <select name="state" class="hs-search-select" aria-label="Filter by state">
                                 <option value="">Any State</option>
@@ -330,7 +195,7 @@ $cinemaGroups = [
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        
+
                         <div class="hs-search-select-wrap">
                             <select name="caption" class="hs-search-select" aria-label="Filter by caption type">
                                 <option value="">Any Format</option>
@@ -363,6 +228,16 @@ $cinemaGroups = [
                         accessible coverage this week.
                     </p>
 
+                    <?php if ($emptyStateMessage) : ?>
+                        <div class="hs-live-warning" role="status" aria-live="polite">
+                            <strong>Live data notice:</strong>
+                            <span><?= h($emptyStateMessage) ?></span>
+                            <?php if ($lastImportedAt) : ?>
+                                <span class="hs-live-warning-meta">Last import: <?= h($lastImportedAt) ?></span>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+
                     <div class="hs-highlight-actions">
                         <a class="button button-primary" href="#sessions">View latest sessions</a>
                         <a class="button button-secondary" href="#now-showing">Explore movies</a>
@@ -393,12 +268,13 @@ $cinemaGroups = [
             </div>
 
             <div class="hs-movie-grid" aria-label="Now showing titles">
-                <?php
-                $saveRedirect = $this->request->getRequestTarget() ?: '/';
-                foreach ($featuredMovies as $movie) :
-                    $movieUrl = $this->Url->build('/movies/' . $movie['slug']);
-                    ?>
-                    <article class="movie-grid-card movie-card reveal" data-tilt-card">
+                <?php if ($hasFeaturedMovies) : ?>
+                    <?php
+                    $saveRedirect = $this->request->getRequestTarget() ?: '/';
+                    foreach ($featuredMovies as $movie) :
+                        $movieUrl = $this->Url->build('/movies/' . $movie['slug']);
+                        ?>
+                        <article class="movie-grid-card movie-card reveal" data-tilt-card">
                         <a
                             class="movie-card-link movie-card-link--poster"
                             href="<?= h($movieUrl) ?>"
@@ -461,8 +337,25 @@ $cinemaGroups = [
                                 <span class="movie-details-link">View sessions</span>
                             </a>
                         </div>
+                        </article>
+                    <?php endforeach; ?>
+                <?php else : ?>
+                    <article class="hs-empty-state reveal">
+                        <div class="hs-empty-state-icon" aria-hidden="true">🎬</div>
+                        <h3>No upcoming movies are available right now</h3>
+                        <p>
+                            The homepage only shows movies that still have future captioned sessions. Once the scraper runs again,
+                            newly imported sessions will appear here automatically.
+                        </p>
+                        <?php if ($lastImportedAt) : ?>
+                            <p class="hs-empty-state-meta">Last successful import: <?= h($lastImportedAt) ?></p>
+                        <?php endif; ?>
+                        <div class="hs-empty-state-actions">
+                            <a class="button button-primary" href="#sessions">Check latest imported sessions</a>
+                            <a class="button button-secondary" href="<?= $this->Url->build('/') ?>">Refresh page</a>
+                        </div>
                     </article>
-                <?php endforeach; ?>
+                <?php endif; ?>
             </div>
         </div>
     </section>
@@ -473,48 +366,65 @@ $cinemaGroups = [
                 <p class="eyebrow">Recently added</p>
                 <h2 id="sessions-heading">Latest captioned sessions</h2>
                 <p class="section-text">
-                    A live-looking feed of recently surfaced sessions helps the homepage feel active, current and worth
-                    revisiting throughout the week.
+                    <?php if ($recentSessionsMode === 'latest_imported') : ?>
+                        No future sessions are available right now, so this section is showing the most recently imported records instead.
+                    <?php else : ?>
+                        A live-looking feed of recently surfaced sessions helps the homepage feel active, current and worth
+                        revisiting throughout the week.
+                    <?php endif; ?>
                 </p>
             </div>
 
             <div class="hs-session-grid" aria-label="Recently added sessions">
-                <?php foreach ($recentSessions as $session): ?>
-                    <article class="hs-session-card reveal" data-tilt-card>
-                        <div class="hs-session-poster-wrap">
-                            <?= $this->Html->image($session['poster'], [
-                                'alt' => $session['poster_alt'],
-                                'class' => 'hs-session-poster-image',
-                                'loading' => 'lazy',
-                            ]) ?>
-                        </div>
-
-                        <div class="hs-session-card-body">
-                            <div class="hs-session-top">
-                                <span class="hs-session-date"><?= h($session['date']) ?></span>
-                                <span class="caption-badge"><?= h($session['caption']) ?></span>
-                            </div>
-
-                            <h3><?= h($session['movie']) ?></h3>
-
-                            <div class="hs-session-meta">
-                                <span><?= h($session['time']) ?></span>
-                                <span><?= h($session['cinema']) ?></span>
-                                <span><?= h($session['suburb']) ?></span>
-                            </div>
-
-                            <div class="hs-session-actions">
-                                <a class="button button-secondary hs-session-button" href="<?= $this->Url->build('/movies/' . $session['slug']) ?>">
-                                    View details
-                                </a>
-                                <?= $this->Html->link('Set alert', $setAlertHref, [
-                                    'class' => 'hs-session-inline-link',
-                                    'title' => $setAlertTitle,
+                <?php if ($hasRecentSessions) : ?>
+                    <?php foreach ($recentSessions as $session): ?>
+                        <article class="hs-session-card reveal" data-tilt-card>
+                            <div class="hs-session-poster-wrap">
+                                <?= $this->Html->image($session['poster'], [
+                                    'alt' => $session['poster_alt'],
+                                    'class' => 'hs-session-poster-image',
+                                    'loading' => 'lazy',
                                 ]) ?>
                             </div>
+
+                            <div class="hs-session-card-body">
+                                <div class="hs-session-top">
+                                    <span class="hs-session-date"><?= h($session['date']) ?></span>
+                                    <span class="caption-badge"><?= h($session['caption']) ?></span>
+                                </div>
+
+                                <h3><?= h($session['movie']) ?></h3>
+
+                                <div class="hs-session-meta">
+                                    <span><?= h($session['time']) ?></span>
+                                    <span><?= h($session['cinema']) ?></span>
+                                    <span><?= h($session['suburb']) ?></span>
+                                </div>
+
+                                <div class="hs-session-actions">
+                                    <a class="button button-secondary hs-session-button" href="<?= $this->Url->build('/movies/' . $session['slug']) ?>">
+                                        View details
+                                    </a>
+                                    <?= $this->Html->link('Set alert', $setAlertHref, [
+                                        'class' => 'hs-session-inline-link',
+                                        'title' => $setAlertTitle,
+                                    ]) ?>
+                                </div>
+                            </div>
+                        </article>
+                    <?php endforeach; ?>
+                <?php else : ?>
+                    <article class="hs-empty-state hs-empty-state--session reveal">
+                        <div class="hs-empty-state-icon" aria-hidden="true">🗓️</div>
+                        <h3>No session records are available yet</h3>
+                        <p>
+                            Run the scraper command to import the next 14 days of captioned sessions, then refresh the homepage.
+                        </p>
+                        <div class="hs-empty-state-actions">
+                            <a class="button button-primary" href="#top">Back to search</a>
                         </div>
                     </article>
-                <?php endforeach; ?>
+                <?php endif; ?>
             </div>
         </div>
     </section>
