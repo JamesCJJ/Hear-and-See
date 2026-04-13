@@ -252,6 +252,17 @@ class PagesController extends AppController
                 ['value' => (string)$newSessionsToday, 'label' => 'new sessions today'],
             ];
 
+            $cmsBlocks = [];
+            try {
+                $contentBlocksTable = \Cake\Datasource\FactoryLocator::get('Table')->get('ContentBlocks');
+                $rows = $contentBlocksTable->find()->where(['is_active' => true])->all();
+                foreach ($rows as $row) {
+                    $cmsBlocks[(string)$row->block_key] = (string)($row->content ?? '');
+                }
+            } catch (\Throwable) {
+                $cmsBlocks = [];
+            }
+
             $statesQuery = $cinemaSourcesTable->find()
                 ->select(['state_code'])
                 ->where([
@@ -322,7 +333,8 @@ class PagesController extends AppController
                 'hasUpcomingSessions',
                 'recentSessionsMode',
                 'lastImportedAt',
-                'emptyStateMessage'
+                'emptyStateMessage',
+                'cmsBlocks'
             ));
         } catch (\Throwable $e) {
             \Cake\Log\Log::error($e->getMessage());
@@ -344,6 +356,7 @@ class PagesController extends AppController
             $this->set('recentSessionsMode', 'upcoming');
             $this->set('lastImportedAt', null);
             $this->set('emptyStateMessage', 'The homepage could not load live session data right now. Please check the database connection and try again.');
+            $this->set('cmsBlocks', []);
         }
 
         return $this->render('home');
