@@ -44,19 +44,19 @@ class UsersController extends AppController
 
                     return;
                 }
-                
+
                 $email = trim((string)$this->request->getData('email', ''));
                 $existingUser = $this->Users->find()
                     ->where(['email' => $email])
                     ->first();
-                    
+
                 if ($existingUser) {
                     $this->Flash->error('An account with this email address already exists. Please log in or use a different email.');
                     $this->set(compact('user', 'mode'));
 
                     return;
                 }
-                
+
                 $user = $this->Users->patchEntity($user, $this->request->getData(), [
                     'fields' => ['name', 'email', 'password'],
                 ]);
@@ -237,13 +237,11 @@ class UsersController extends AppController
 
         if (!$authUser) {
             $this->Flash->error('Please log in to access that page.');
-
             return $this->redirect(['action' => 'auth', '?' => ['mode' => 'login', 'scope' => 'admin']]);
         }
 
         if (($authUser['role'] ?? 'user') !== 'admin') {
             $this->Flash->error('Admin access only.');
-
             return $this->redirect(['action' => 'dashboard']);
         }
 
@@ -263,19 +261,48 @@ class UsersController extends AppController
             ->all()
             ->toList();
 
+        $recentMovies = [];
+        $recentSessions = [];
+        $cinemaPartners = [];
+        $activityFeed = [];
         $adminStats = $this->buildAdminStats();
-        $contentQueue = $this->adminContentQueue();
-        $cinemaPartners = $this->adminCinemaPartners();
-        $alertCampaigns = $this->adminAlertCampaigns();
+
+        try {
+            $moviesTable = FactoryLocator::get('Table')->get('Movies');
+            $movieSessionsTable = FactoryLocator::get('Table')->get('MovieSessions');
+            $cinemaSourcesTable = FactoryLocator::get('Table')->get('CinemaSources');
+
+            $recentMovies = $moviesTable->find()
+                ->orderByDesc('modified')
+                ->limit(8)
+                ->all()
+                ->toList();
+
+            $recentSessions = $movieSessionsTable->find()
+                ->contain(['Movies', 'CinemaSources'])
+                ->orderByDesc('session_start')
+                ->limit(10)
+                ->all()
+                ->toList();
+
+            $cinemaPartners = $cinemaSourcesTable->find()
+                ->orderByAsc('cinema_name')
+                ->limit(20)
+                ->all()
+                ->toList();
+        } catch (\Throwable $e) {
+            // Keep graceful fallback so dashboard still loads even if one query fails
+        }
+
         $activityFeed = $this->adminActivityFeed();
 
         $this->set(compact(
             'authUser',
             'adminStats',
-            'contentQueue',
-            'cinemaPartners',
-            'alertCampaigns',
             'recentMembers',
+            'recentMovies',
+            'recentSessions',
+            'cinemaPartners',
             'activityFeed',
         ));
     }
@@ -769,7 +796,7 @@ class UsersController extends AppController
                     $date = new \DateTime($session->session_start->format('Y-m-d H:i:s'));
                     $isToday = $date->format('Y-m-d') === date('Y-m-d');
                     $isTomorrow = $date->format('Y-m-d') === date('Y-m-d', strtotime('+1 day'));
-                    
+
                     if ($isToday) {
                         $dateStr = 'Today';
                     } elseif ($isTomorrow) {
@@ -777,7 +804,7 @@ class UsersController extends AppController
                     } else {
                         $dateStr = $date->format('l');
                     }
-                    
+
                     $poster = (string)($movie->poster_url ?? '');
                     if ($poster === '') {
                         $poster = 'posters/wicked.png';
@@ -795,14 +822,14 @@ class UsersController extends AppController
                     ];
                 }
             }
-            
+
             // Sort combined list by date/time
             usort($filtered, function($a, $b) {
                 $timeA = strtotime(str_replace(['Today', 'Tomorrow'], [date('Y-m-d'), date('Y-m-d', strtotime('+1 day'))], $a['date']) . ' ' . $a['time']);
                 $timeB = strtotime(str_replace(['Today', 'Tomorrow'], [date('Y-m-d'), date('Y-m-d', strtotime('+1 day'))], $b['date']) . ' ' . $b['time']);
                 return $timeA <=> $timeB;
             });
-            
+
         } catch (\Throwable $e) {
             // Ignore DB errors and just return the static filtered list
         }
@@ -816,14 +843,62 @@ class UsersController extends AppController
      */
     private function buildAdminStats(): array
     {
-        $memberCount = $this->Users->find()->count();
+        try {
+            $moviesTable = FactoryLocator::get('Table')->get('Movies');
+            $movieSessionsTable = FactoryLocator::get('Table')->get('MovieSessions');
+            $cinemaSourcesTable = FactoryLocator::get('Table')->get('CinemaSources');
 
-        return [
-            'members' => $memberCount,
-            'contentQueue' => count($this->adminContentQueue()),
-            'partners' => count($this->adminCinemaPartners()),
-            'unread' => 7,
-        ];
+            $totalUsers = $this->Users->find()->count();
+            $totalAdmins = $this->Users->find()->where(['role' => 'admin'])->count();
+
+            $totalMovies = $moviesTable->find()->count();
+            $moviesWithPosters = $moviesTable->find()
+                ->where(function ($exp) {
+                    return $exp->isNotNull('poster_url')->notEq('poster_url', '');
+                })
+                ->count();
+
+            $totalSessions = $movieSessionsTable->find()->count();
+            $upcomingSessions = $movieSessionsTable->find()
+                ->where(['session_start >=' => date('Y-m-d H:i:s')])
+                ->count();
+
+            $openCaptionSessions = $movieSessionsTable->find()
+                ->where(['caption_type LIKE' => '%Open Captions%'])
+                ->count();
+
+            $subtitleSessions = $movieSessionsTable->find()
+                ->where(['caption_type LIKE' => '%Subtitles%'])
+                ->count();
+
+            $activeCinemaSources = $cinemaSourcesTable->find()
+                ->where(['is_active' => true])
+                ->count();
+
+            return [
+                'totalUsers' => $totalUsers,
+                'totalAdmins' => $totalAdmins,
+                'totalMovies' => $totalMovies,
+                'moviesWithPosters' => $moviesWithPosters,
+                'totalSessions' => $totalSessions,
+                'upcomingSessions' => $upcomingSessions,
+                'openCaptionSessions' => $openCaptionSessions,
+                'subtitleSessions' => $subtitleSessions,
+                'activeCinemaSources' => $activeCinemaSources,
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'totalUsers' => 0,
+                'totalAdmins' => 0,
+                'totalMovies' => 0,
+                'moviesWithPosters' => 0,
+                'totalSessions' => 0,
+                'upcomingSessions' => 0,
+                'openCaptionSessions' => 0,
+                'subtitleSessions' => 0,
+                'activeCinemaSources' => 0,
+            ];
+        }
     }
 
     /**
@@ -831,64 +906,53 @@ class UsersController extends AppController
      */
     private function adminContentQueue(): array
     {
-        return [
-            [
-                'type' => 'New release',
-                'title' => 'Mickey 17',
-                'priority' => 'High priority',
-                'priority_class' => 'high',
-                'summary' => 'The title page is live, but it still needs final poster art, trailer embed and caption format confirmation.',
-                'tasks' => [
-                    'Upload theatrical poster',
-                    'Confirm Open Captions sessions',
-                    'Add trailer and synopsis polish',
-                ],
-                'owner' => 'Content team',
-                'updated' => 'Updated 20 min ago',
-            ],
-            [
-                'type' => 'Accessibility review',
-                'title' => 'The Boy and the Heron',
-                'priority' => 'Medium priority',
-                'priority_class' => 'medium',
-                'summary' => 'Japanese-language listing is already visible, but subtitle notes and accessibility labels need a final QA pass.',
-                'tasks' => [
-                    'Review subtitle wording',
-                    'Check language tag consistency',
-                    'Approve live listing copy',
-                ],
-                'owner' => 'Accessibility editor',
-                'updated' => 'Updated 1 hr ago',
-            ],
-            [
-                'type' => 'Partner sync',
-                'title' => 'HOYTS weekly feed refresh',
-                'priority' => 'Low priority',
-                'priority_class' => 'low',
-                'summary' => 'Most sessions synced correctly, but two suburban locations need a manual metadata refresh before Monday digest.',
-                'tasks' => [
-                    'Re-run partner feed import',
-                    'Validate suburb labels',
-                    'Check duplicate session suppression',
-                ],
-                'owner' => 'Ops admin',
-                'updated' => 'Updated 3 hrs ago',
-            ],
-            [
-                'type' => 'Homepage feature',
-                'title' => 'Autumn accessible picks carousel',
-                'priority' => 'High priority',
-                'priority_class' => 'high',
-                'summary' => 'Seasonal curation block needs three featured titles, short descriptions and poster crops for desktop and mobile.',
-                'tasks' => [
-                    'Select three featured titles',
-                    'Write short editorial blurbs',
-                    'Upload mobile-safe crops',
-                ],
-                'owner' => 'Marketing',
-                'updated' => 'Updated today',
-            ],
-        ];
+        try {
+            $movies = FactoryLocator::get('Table')->get('Movies');
+            $movieSessions = FactoryLocator::get('Table')->get('MovieSessions');
+            $rows = $movies->find()
+                ->orderByDesc('modified')
+                ->limit(8)
+                ->all()
+                ->toList();
+
+            $out = [];
+            foreach ($rows as $movie) {
+                $hasPoster = !empty($movie->poster_url);
+                $upcomingCount = $movieSessions->find()->where([
+                    'movie_id' => $movie->id,
+                    'session_start >=' => date('Y-m-d H:i:s'),
+                ])->count();
+
+                $tasks = [];
+                if (!$hasPoster) {
+                    $tasks[] = 'Add poster image';
+                }
+                if ($upcomingCount === 0) {
+                    $tasks[] = 'Add future sessions';
+                }
+                if ($tasks === []) {
+                    $tasks[] = 'Review listing copy';
+                }
+
+                $priority = !$hasPoster || $upcomingCount === 0 ? 'High priority' : 'Medium priority';
+                $priorityClass = !$hasPoster || $upcomingCount === 0 ? 'high' : 'medium';
+
+                $out[] = [
+                    'type' => 'Movie listing',
+                    'title' => (string)$movie->title,
+                    'priority' => $priority,
+                    'priority_class' => $priorityClass,
+                    'summary' => 'Poster: ' . ($hasPoster ? 'ready' : 'missing') . '. Upcoming sessions: ' . $upcomingCount . '.',
+                    'tasks' => $tasks,
+                    'owner' => 'Admin',
+                    'updated' => $movie->modified ? 'Updated ' . $movie->modified->format('j M Y, g:i A') : 'Updated recently',
+                ];
+            }
+
+            return $out;
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     /**
@@ -896,44 +960,43 @@ class UsersController extends AppController
      */
     private function adminCinemaPartners(): array
     {
-        return [
-            [
-                'name' => 'HOYTS',
-                'note' => 'National chain listings',
-                'status' => 'Healthy',
-                'status_class' => 'ok',
-                'locations' => '24',
-                'feed' => 'Automatic sync',
-                'sync' => '12 min ago',
-            ],
-            [
-                'name' => 'Village Cinemas',
-                'note' => 'Metro and suburban sites',
-                'status' => 'Reviewing',
-                'status_class' => 'warning',
-                'locations' => '15',
-                'feed' => 'Automatic sync',
-                'sync' => '48 min ago',
-            ],
-            [
-                'name' => 'Palace & Boutique',
-                'note' => 'Specialty and festival venues',
-                'status' => 'Healthy',
-                'status_class' => 'ok',
-                'locations' => '8',
-                'feed' => 'Manual + import',
-                'sync' => '1 hr ago',
-            ],
-            [
-                'name' => 'ACMI',
-                'note' => 'Accessibility-led curated screenings',
-                'status' => 'Pending',
-                'status_class' => 'pending',
-                'locations' => '1',
-                'feed' => 'Manual entry',
-                'sync' => 'Yesterday',
-            ],
-        ];
+        try {
+            $cinemas = FactoryLocator::get('Table')->get('CinemaSources');
+            $movieSessions = FactoryLocator::get('Table')->get('MovieSessions');
+            $rows = $cinemas->find()->orderByAsc('cinema_name')->all()->toList();
+            $out = [];
+            foreach ($rows as $cinema) {
+                $lastSession = $movieSessions->find()
+                    ->select(['session_start'])
+                    ->where(['cinema_source_id' => $cinema->id])
+                    ->orderByDesc('session_start')
+                    ->first();
+                $futureCount = $movieSessions->find()->where([
+                    'cinema_source_id' => $cinema->id,
+                    'session_start >=' => date('Y-m-d H:i:s'),
+                ])->count();
+
+                $status = $cinema->is_active ? 'Healthy' : 'Pending';
+                $statusClass = $cinema->is_active ? 'ok' : 'pending';
+                if ($cinema->is_active && $futureCount === 0) {
+                    $status = 'Reviewing';
+                    $statusClass = 'warning';
+                }
+
+                $out[] = [
+                    'name' => (string)$cinema->cinema_name,
+                    'note' => (string)($cinema->address ?: 'No address saved'),
+                    'status' => $status,
+                    'status_class' => $statusClass,
+                    'locations' => '1',
+                    'feed' => (string)($cinema->source_mode ?: 'Manual'),
+                    'sync' => $lastSession && $lastSession->session_start ? $lastSession->session_start->format('j M Y, g:i A') : 'No sessions yet',
+                ];
+            }
+            return $out;
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     /**
@@ -941,44 +1004,44 @@ class UsersController extends AppController
      */
     private function adminAlertCampaigns(): array
     {
-        return [
-            [
-                'name' => 'Weekly digest',
-                'audience' => 'Members',
-                'status' => 'Sending well',
-                'summary' => 'Monday roundup featuring newly added captioned sessions and top saved-title matches.',
-                'open' => '58%',
-                'click' => '21%',
-                'subscribers' => '1,284',
-            ],
-            [
-                'name' => 'New release alerts',
-                'audience' => 'Caption followers',
-                'status' => 'Sending well',
-                'summary' => 'Triggered when a new title with Open Captions or English subtitles is published.',
-                'open' => '64%',
-                'click' => '24%',
-                'subscribers' => '816',
-            ],
-            [
-                'name' => 'Partner spotlight',
-                'audience' => 'Cinema community',
-                'status' => 'Sending well',
-                'summary' => 'Feature campaign highlighting partner venues and their latest accessible screenings.',
-                'open' => '49%',
-                'click' => '17%',
-                'subscribers' => '432',
-            ],
-            [
-                'name' => 'Saved-title reminders',
-                'audience' => 'Returning users',
-                'status' => 'Sending well',
-                'summary' => 'Reminders for users who saved a movie and now have an upcoming session match.',
-                'open' => '61%',
-                'click' => '28%',
-                'subscribers' => '590',
-            ],
-        ];
+        try {
+            $movieSessions = FactoryLocator::get('Table')->get('MovieSessions');
+            $openCaptions = $movieSessions->find()->where(['caption_type LIKE' => '%Open Captions%'])->count();
+            $subtitles = $movieSessions->find()->where(['caption_type LIKE' => '%Subtitles%'])->count();
+            $future = $movieSessions->find()->where(['session_start >=' => date('Y-m-d H:i:s')])->count();
+
+            return [
+                [
+                    'name' => 'Open Captions coverage',
+                    'audience' => 'Site data',
+                    'status' => 'Live data',
+                    'summary' => 'Current number of sessions tagged as Open Captions in the database.',
+                    'open' => (string)$openCaptions,
+                    'click' => '—',
+                    'subscribers' => '—',
+                ],
+                [
+                    'name' => 'Subtitles coverage',
+                    'audience' => 'Site data',
+                    'status' => 'Live data',
+                    'summary' => 'Current number of sessions tagged as Subtitles in the database.',
+                    'open' => (string)$subtitles,
+                    'click' => '—',
+                    'subscribers' => '—',
+                ],
+                [
+                    'name' => 'Upcoming sessions',
+                    'audience' => 'Site data',
+                    'status' => 'Live data',
+                    'summary' => 'Total number of future sessions currently available to users.',
+                    'open' => (string)$future,
+                    'click' => '—',
+                    'subscribers' => '—',
+                ],
+            ];
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     /**
@@ -986,28 +1049,38 @@ class UsersController extends AppController
      */
     private function adminActivityFeed(): array
     {
-        return [
-            [
-                'time' => '9:12 AM',
-                'title' => 'Village feed partially refreshed',
-                'description' => 'Two locations were updated successfully and one needs manual session verification.',
-            ],
-            [
-                'time' => '8:35 AM',
-                'title' => 'New member registrations increased',
-                'description' => 'Morning sign-ups are pacing ahead of the same time last week.',
-            ],
-            [
-                'time' => 'Yesterday',
-                'title' => 'Autumn homepage feature drafted',
-                'description' => 'Editorial team prepared the seasonal accessible picks layout for approval.',
-            ],
-            [
-                'time' => 'Yesterday',
-                'title' => 'Digest campaign completed',
-                'description' => 'The weekly digest finished with strong open rates and no delivery warnings.',
-            ],
-        ];
+        $feed = [];
+        try {
+            $movieSessions = FactoryLocator::get('Table')->get('MovieSessions');
+            $latestSessions = $movieSessions->find()
+                ->contain(['Movies', 'CinemaSources'])
+                ->orderByDesc('modified')
+                ->limit(4)
+                ->all()
+                ->toList();
+            foreach ($latestSessions as $row) {
+                $feed[] = [
+                    'time' => $row->modified ? $row->modified->format('j M H:i') : 'Recent',
+                    'title' => 'Session updated: ' . (string)($row->movie->title ?? 'Unknown movie'),
+                    'description' => 'Cinema: ' . (string)($row->cinema_source->cinema_name ?? 'Unknown') . ' · ' . (string)$row->caption_type,
+                ];
+            }
+        } catch (\Throwable) {
+        }
+
+        try {
+            $recentUsers = $this->Users->find()->orderByDesc('created')->limit(2)->all()->toList();
+            foreach ($recentUsers as $user) {
+                $feed[] = [
+                    'time' => $user->created ? $user->created->format('j M H:i') : 'Recent',
+                    'title' => 'New member registered',
+                    'description' => (string)$user->email,
+                ];
+            }
+        } catch (\Throwable) {
+        }
+
+        return array_slice($feed, 0, 6);
     }
 
 }
