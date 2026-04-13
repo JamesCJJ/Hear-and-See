@@ -221,7 +221,7 @@ $cinemaGroups = [
             <div class="hs-hero-media hero-panel reveal" aria-label="Featured activity">
                 <div class="hs-highlight-card">
                     <div class="hs-highlight-top">
-                        <span class="hs-highlight-pill">Tonight in Melbourne</span>
+                        <span class="hs-highlight-pill">Tonight With Event</span>
                         <span class="hs-highlight-status">Live</span>
                     </div>
 
