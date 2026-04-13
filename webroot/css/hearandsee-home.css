@@ -2910,3 +2910,32 @@ a.hs-session-inline-link:focus-visible {
         transition: none !important;
     }
 }
+/* Force movie-card badges to stay left-aligned on listing cards */
+.hs-movie-grid .movie-grid-card .movie-card-content .movie-badges {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    justify-content: flex-start !important;
+    align-items: flex-start !important;
+    align-content: flex-start !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 0 12px 0 !important;
+    text-align: left !important;
+    gap: 8px !important;
+}
+
+.hs-movie-grid .movie-grid-card .movie-card-content .caption-badge {
+    display: inline-flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    width: fit-content !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    flex: 0 0 auto !important;
+    justify-self: start !important;
+    align-self: flex-start !important;
+}
+
+.hs-movie-grid .movie-grid-card .movie-card-content {
+    text-align: left !important;
+}
