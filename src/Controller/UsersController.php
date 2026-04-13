@@ -41,7 +41,6 @@ class UsersController extends AppController
                 if (!$this->verifyRecaptchaResponse($recaptchaToken)) {
                     $this->Flash->error('Please complete the reCAPTCHA.');
                     $this->set(compact('user', 'mode'));
-
                     return;
                 }
 
@@ -53,7 +52,6 @@ class UsersController extends AppController
                 if ($existingUser) {
                     $this->Flash->error('An account with this email address already exists. Please log in or use a different email.');
                     $this->set(compact('user', 'mode'));
-
                     return;
                 }
 
@@ -73,7 +71,6 @@ class UsersController extends AppController
                     ]);
 
                     $this->Flash->success('Registration successful. You are now logged in.');
-
                     return $this->redirect(['action' => 'dashboard']);
                 }
 
@@ -83,7 +80,6 @@ class UsersController extends AppController
                 if (!$this->verifyRecaptchaResponse($recaptchaToken)) {
                     $this->Flash->error('Please complete the reCAPTCHA.');
                     $this->set(compact('user', 'mode'));
-
                     return;
                 }
 
@@ -101,7 +97,6 @@ class UsersController extends AppController
                     if ($loginScope === 'admin' && $role !== 'admin') {
                         $this->Flash->error('This account does not have admin access.');
                         $this->set(compact('user', 'mode'));
-
                         return;
                     }
 
@@ -187,7 +182,6 @@ class UsersController extends AppController
         $session->delete('Dashboard');
 
         $this->Flash->success('You have been logged out.');
-
         return $this->redirect('/');
     }
 
@@ -198,11 +192,9 @@ class UsersController extends AppController
 
         if (!$authUser) {
             $this->Flash->error('Please log in to access that page.');
-
             return $this->redirect(['action' => 'auth', '?' => ['mode' => 'login']]);
         }
 
-        // Refresh name/created from DB in case it was registered without them in session
         if (empty($authUser['name']) || empty($authUser['created'])) {
             $dbUser = $this->Users->find()->where(['id' => $authUser['id']])->first();
             if ($dbUser) {
@@ -217,9 +209,9 @@ class UsersController extends AppController
         $alertPreferences = $this->readAlertPreferences($session, $userId);
         $activeAlertCount = $this->countActiveAlertCategories($alertPreferences);
         $savedSlugs = $this->readSavedSlugs($session, $userId);
+
         $savedMovies = $this->buildSavedMoviesList($savedSlugs);
-        $allUpcoming = $this->defaultUpcomingSessions();
-        $upcomingSessions = $this->filterUpcomingForSaved($allUpcoming, $savedSlugs);
+        $upcomingSessions = $this->getRealUpcomingSessions($savedSlugs, 12);
 
         $this->set(compact(
             'authUser',
@@ -291,7 +283,6 @@ class UsersController extends AppController
                 ->all()
                 ->toList();
         } catch (\Throwable $e) {
-            // Keep graceful fallback so dashboard still loads even if one query fails
         }
 
         $activityFeed = $this->adminActivityFeed();
@@ -345,14 +336,12 @@ class UsersController extends AppController
         $authUser = $session->read('Auth.user');
         if (!$authUser) {
             $this->Flash->error('Please log in to save movies to your list.');
-
             return $this->redirect(['action' => 'auth', '?' => ['mode' => 'login']]);
         }
 
         $slug = trim((string)$this->request->getData('slug'));
         if (!$this->isAllowedSavedSlug($slug)) {
             $this->Flash->error('That title could not be saved.');
-
             return $this->redirect($this->safeRedirectTarget());
         }
 
@@ -362,7 +351,6 @@ class UsersController extends AppController
             $this->Flash->success(
                 '"' . $this->savedMovieDisplayTitle($slug) . '" is already in your saved movies.'
             );
-
             return $this->redirect($this->safeRedirectTarget());
         }
 
@@ -387,14 +375,12 @@ class UsersController extends AppController
         $slug = (string)$this->request->getData('slug');
         if ($slug === '' || !$this->isAllowedSavedSlug($slug)) {
             $this->Flash->error('That title could not be removed.');
-
             return $this->redirect('/dashboard#saved');
         }
 
         $slugs = $this->readSavedSlugs($session, $userId);
         if (!in_array($slug, $slugs, true)) {
             $this->Flash->error('That title is not in your saved list.');
-
             return $this->redirect('/dashboard#saved');
         }
 
@@ -418,7 +404,6 @@ class UsersController extends AppController
 
         if (!$user) {
             $this->Flash->error('The password reset link is invalid or has expired.');
-
             return $this->redirect(['action' => 'auth', '?' => ['mode' => 'login']]);
         }
 
@@ -435,7 +420,6 @@ class UsersController extends AppController
 
                 if ($this->Users->save($user)) {
                     $this->Flash->success('Your password has been reset. You can now log in.');
-
                     return $this->redirect(['action' => 'auth', '?' => ['mode' => 'login']]);
                 }
 
@@ -449,76 +433,8 @@ class UsersController extends AppController
     }
 
     /**
-     * @return array<string, array<string, mixed>>
-     */
-    private function savedMovieCatalog(): array
-    {
-        return [
-            'wicked' => [
-                'slug' => 'wicked',
-                'title' => 'Wicked',
-                'poster' => 'posters/wicked.png',
-                'caption_types' => ['Open Captions'],
-                'next_session' => 'Tonight · 7:20 PM',
-            ],
-            'your-name' => [
-                'slug' => 'your-name',
-                'title' => 'Your Name',
-                'poster' => 'posters/your-name.png',
-                'caption_types' => ['Subtitles'],
-                'next_session' => 'Sun · 6:30 PM',
-            ],
-            'dune-part-two' => [
-                'slug' => 'dune-part-two',
-                'title' => 'Dune: Part Two',
-                'poster' => 'posters/dune-part-two.jpg',
-                'caption_types' => ['Open Captions', 'Subtitles'],
-                'next_session' => 'Tonight · 8:10 PM',
-            ],
-        ];
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    private function defaultUpcomingSessions(): array
-    {
-        return [
-            [
-                'movie' => 'Wicked',
-                'slug' => 'wicked',
-                'poster' => 'posters/wicked.png',
-                'date' => 'Today',
-                'time' => '7:20 PM',
-                'cinema' => 'HOYTS Melbourne Central',
-                'suburb' => 'Melbourne CBD',
-                'caption' => 'Open Captions',
-            ],
-            [
-                'movie' => 'Inside Out 2',
-                'slug' => 'inside-out-2',
-                'poster' => 'posters/inside-out-2.jpg',
-                'date' => 'Tomorrow',
-                'time' => '1:40 PM',
-                'cinema' => 'Village Southland',
-                'suburb' => 'Cheltenham',
-                'caption' => 'Open Captions',
-            ],
-            [
-                'movie' => 'Spirited Away',
-                'slug' => 'spirited-away',
-                'poster' => 'posters/spirited-away.png',
-                'date' => 'Saturday',
-                'time' => '5:10 PM',
-                'cinema' => 'ACMI',
-                'suburb' => 'Fed Square',
-                'caption' => 'Subtitles',
-            ],
-        ];
-    }
-
-    /**
-     * @param \Cake\Http\Session $session
+     * Default alert switches for the dashboard UI only.
+     *
      * @return array<string, bool>
      */
     private function defaultAlertPreferences(): array
@@ -608,21 +524,19 @@ class UsersController extends AppController
     }
 
     /**
-     * Slugs the user has saved. Before any edit, all catalog titles are saved.
-     *
      * @param \Cake\Http\Session $session
      * @return list<string>
      */
     private function readSavedSlugs($session, int $userId): array
     {
-        $catalogKeys = array_keys($this->savedMovieCatalog());
         $bucket = $this->readUserDashboardBucket($session, $userId);
         if ($bucket === null || !array_key_exists('savedSlugs', $bucket)) {
-            return $catalogKeys;
+            return [];
         }
+
         $saved = $bucket['savedSlugs'];
         if (!is_array($saved)) {
-            return $catalogKeys;
+            return [];
         }
 
         return array_values(array_filter(
@@ -650,17 +564,12 @@ class UsersController extends AppController
      */
     private function buildSavedMoviesList(array $slugs): array
     {
-        $catalog = $this->savedMovieCatalog();
         $out = [];
         foreach ($slugs as $slug) {
             if (!is_string($slug) || $slug === '') {
                 continue;
             }
-            if (isset($catalog[$slug])) {
-                $out[] = $catalog[$slug];
 
-                continue;
-            }
             $fromDb = $this->savedMovieRowFromDatabase($slug);
             if ($fromDb !== null) {
                 $out[] = $fromDb;
@@ -675,12 +584,9 @@ class UsersController extends AppController
         if ($slug === '') {
             return false;
         }
-        if (isset($this->savedMovieCatalog()[$slug])) {
-            return true;
-        }
+
         try {
             $movies = FactoryLocator::get('Table')->get('Movies');
-
             return $movies->exists(['slug' => $slug]);
         } catch (\Throwable) {
             return false;
@@ -689,13 +595,13 @@ class UsersController extends AppController
 
     private function savedMovieDisplayTitle(string $slug): string
     {
-        $catalog = $this->savedMovieCatalog();
-        if (isset($catalog[$slug]['title'])) {
-            return (string)$catalog[$slug]['title'];
-        }
         try {
             $movies = FactoryLocator::get('Table')->get('Movies');
-            $row = $movies->find()->select(['title'])->where(['slug' => $slug])->first();
+            $row = $movies->find()
+                ->select(['title'])
+                ->where(['slug' => $slug])
+                ->first();
+
             if ($row) {
                 return (string)$row->title;
             }
@@ -712,24 +618,149 @@ class UsersController extends AppController
     {
         try {
             $movies = FactoryLocator::get('Table')->get('Movies');
-            $movie = $movies->find()->where(['slug' => $slug])->first();
+            $movieSessions = FactoryLocator::get('Table')->get('MovieSessions');
+
+            $movie = $movies->find()
+                ->where(['slug' => $slug])
+                ->first();
+
             if (!$movie) {
                 return null;
             }
-            $poster = (string)($movie->poster_url ?? '');
+
+            $poster = trim((string)($movie->poster_url ?? ''));
             if ($poster === '') {
                 $poster = 'posters/wicked.png';
+            }
+
+            $nextSession = $movieSessions->find()
+                ->where([
+                    'movie_id' => $movie->id,
+                    'session_start >=' => date('Y-m-d H:i:s'),
+                ])
+                ->orderByAsc('session_start')
+                ->first();
+
+            $nextSessionText = 'See listings';
+            if ($nextSession && !empty($nextSession->session_start)) {
+                $dt = $nextSession->session_start instanceof FrozenTime
+                    ? $nextSession->session_start
+                    : new FrozenTime((string)$nextSession->session_start);
+                $nextSessionText = $dt->format('D') . ' · ' . $dt->format('g:i A');
+            }
+
+            $captionTypes = $movieSessions->find()
+                ->select(['caption_type'])
+                ->where([
+                    'movie_id' => $movie->id,
+                    'session_start >=' => date('Y-m-d H:i:s'),
+                ])
+                ->distinct(['caption_type'])
+                ->all()
+                ->extract('caption_type')
+                ->filter()
+                ->toList();
+
+            if ($captionTypes === []) {
+                $captionTypes = ['Accessible session'];
             }
 
             return [
                 'slug' => (string)$movie->slug,
                 'title' => (string)$movie->title,
                 'poster' => $poster,
-                'caption_types' => ['Accessible session'],
-                'next_session' => 'See listings',
+                'caption_types' => $captionTypes,
+                'next_session' => $nextSessionText,
             ];
         } catch (\Throwable) {
             return null;
+        }
+    }
+
+    /**
+     * @param list<string> $savedSlugs
+     * @return list<array<string, mixed>>
+     */
+    private function getRealUpcomingSessions(array $savedSlugs = [], int $limit = 12): array
+    {
+        try {
+            $movieSessionsTable = FactoryLocator::get('Table')->get('MovieSessions');
+            $moviesTable = FactoryLocator::get('Table')->get('Movies');
+
+            $query = $movieSessionsTable->find()
+                ->contain(['Movies', 'CinemaSources'])
+                ->where([
+                    'MovieSessions.session_start >=' => date('Y-m-d H:i:s'),
+                ])
+                ->orderByAsc('MovieSessions.session_start')
+                ->limit($limit);
+
+            if (!empty($savedSlugs)) {
+                $movieIds = $moviesTable->find()
+                    ->select(['id'])
+                    ->where(['slug IN' => $savedSlugs])
+                    ->all()
+                    ->extract('id')
+                    ->toList();
+
+                if (!empty($movieIds)) {
+                    $query->where(['MovieSessions.movie_id IN' => $movieIds]);
+                } else {
+                    return [];
+                }
+            }
+
+            $rows = $query->all()->toList();
+            $out = [];
+
+            foreach ($rows as $row) {
+                if (empty($row->movie)) {
+                    continue;
+                }
+
+                $sessionStart = $row->session_start instanceof FrozenTime
+                    ? $row->session_start
+                    : new FrozenTime((string)$row->session_start);
+
+                $today = date('Y-m-d');
+                $tomorrow = date('Y-m-d', strtotime('+1 day'));
+                $sessionDay = $sessionStart->format('Y-m-d');
+
+                if ($sessionDay === $today) {
+                    $dateLabel = 'Today';
+                } elseif ($sessionDay === $tomorrow) {
+                    $dateLabel = 'Tomorrow';
+                } else {
+                    $dateLabel = $sessionStart->format('l');
+                }
+
+                $poster = trim((string)($row->movie->poster_url ?? ''));
+                if ($poster === '') {
+                    $poster = 'posters/wicked.png';
+                }
+
+                $cinemaName = (string)($row->cinema_source->cinema_name ?? 'Unknown cinema');
+                $suburbOrState = trim((string)($row->cinema_source->state_code ?? ''));
+                if ($suburbOrState === '') {
+                    $suburbOrState = 'Available location';
+                }
+
+                $out[] = [
+                    'movie' => (string)$row->movie->title,
+                    'slug' => (string)$row->movie->slug,
+                    'poster' => $poster,
+                    'date' => $dateLabel,
+                    'time' => $sessionStart->format('g:i A'),
+                    'cinema' => $cinemaName,
+                    'suburb' => $suburbOrState,
+                    'caption' => (string)($row->caption_type ?? ''),
+                    'booking_url' => (string)($row->booking_url ?? ''),
+                ];
+            }
+
+            return $out;
+        } catch (\Throwable) {
+            return [];
         }
     }
 
@@ -745,98 +776,6 @@ class UsersController extends AppController
 
         return ['controller' => 'Pages', 'action' => 'home'];
     }
-
-    /**
-     * @param list<array<string, mixed>> $sessions
-     * @param list<string> $savedSlugs
-     * @return list<array<string, mixed>>
-     */
-    private function filterUpcomingForSaved(array $sessions, array $savedSlugs): array
-    {
-        if ($savedSlugs === []) {
-            return [];
-        }
-        $set = array_flip($savedSlugs);
-
-        $filtered = array_values(array_filter(
-            $sessions,
-            fn ($row) => isset($set[(string)($row['slug'] ?? '')])
-        ));
-
-        // Also fetch from database for saved slugs
-        try {
-            $movieSessionsTable = FactoryLocator::get('Table')->get('MovieSessions');
-            $moviesTable = FactoryLocator::get('Table')->get('Movies');
-
-            $dbMovies = $moviesTable->find()
-                ->where(['slug IN' => $savedSlugs])
-                ->all()
-                ->toList();
-
-            $movieIds = array_map(fn($m) => $m->id, $dbMovies);
-            $movieMap = [];
-            foreach ($dbMovies as $m) {
-                $movieMap[$m->id] = $m;
-            }
-
-            if (!empty($movieIds)) {
-                $dbSessions = $movieSessionsTable->find()
-                    ->contain(['CinemaSources'])
-                    ->where([
-                        'movie_id IN' => $movieIds,
-                        'session_start >=' => date('Y-m-d H:i:s')
-                    ])
-                    ->orderByAsc('session_start')
-                    ->limit(20)
-                    ->all()
-                    ->toList();
-
-                foreach ($dbSessions as $session) {
-                    $movie = $movieMap[$session->movie_id];
-                    $date = new \DateTime($session->session_start->format('Y-m-d H:i:s'));
-                    $isToday = $date->format('Y-m-d') === date('Y-m-d');
-                    $isTomorrow = $date->format('Y-m-d') === date('Y-m-d', strtotime('+1 day'));
-
-                    if ($isToday) {
-                        $dateStr = 'Today';
-                    } elseif ($isTomorrow) {
-                        $dateStr = 'Tomorrow';
-                    } else {
-                        $dateStr = $date->format('l');
-                    }
-
-                    $poster = (string)($movie->poster_url ?? '');
-                    if ($poster === '') {
-                        $poster = 'posters/wicked.png';
-                    }
-
-                    $filtered[] = [
-                        'movie' => (string)$movie->title,
-                        'slug' => (string)$movie->slug,
-                        'poster' => $poster,
-                        'date' => $dateStr,
-                        'time' => $date->format('g:i A'),
-                        'cinema' => $session->cinema_source ? (string)$session->cinema_source->cinema_name : 'Unknown Cinema',
-                        'suburb' => 'Various Locations',
-                        'caption' => (string)$session->caption_type,
-                    ];
-                }
-            }
-
-            // Sort combined list by date/time
-            usort($filtered, function($a, $b) {
-                $timeA = strtotime(str_replace(['Today', 'Tomorrow'], [date('Y-m-d'), date('Y-m-d', strtotime('+1 day'))], $a['date']) . ' ' . $a['time']);
-                $timeB = strtotime(str_replace(['Today', 'Tomorrow'], [date('Y-m-d'), date('Y-m-d', strtotime('+1 day'))], $b['date']) . ' ' . $b['time']);
-                return $timeA <=> $timeB;
-            });
-
-        } catch (\Throwable $e) {
-            // Ignore DB errors and just return the static filtered list
-        }
-
-        return $filtered;
-    }
-
 
     /**
      * @return array<string, int>
@@ -886,7 +825,7 @@ class UsersController extends AppController
                 'subtitleSessions' => $subtitleSessions,
                 'activeCinemaSources' => $activeCinemaSources,
             ];
-        } catch (\Throwable $e) {
+        } catch (\Throwable) {
             return [
                 'totalUsers' => 0,
                 'totalAdmins' => 0,
@@ -902,154 +841,12 @@ class UsersController extends AppController
     }
 
     /**
-     * @return list<array<string, mixed>>
-     */
-    private function adminContentQueue(): array
-    {
-        try {
-            $movies = FactoryLocator::get('Table')->get('Movies');
-            $movieSessions = FactoryLocator::get('Table')->get('MovieSessions');
-            $rows = $movies->find()
-                ->orderByDesc('modified')
-                ->limit(8)
-                ->all()
-                ->toList();
-
-            $out = [];
-            foreach ($rows as $movie) {
-                $hasPoster = !empty($movie->poster_url);
-                $upcomingCount = $movieSessions->find()->where([
-                    'movie_id' => $movie->id,
-                    'session_start >=' => date('Y-m-d H:i:s'),
-                ])->count();
-
-                $tasks = [];
-                if (!$hasPoster) {
-                    $tasks[] = 'Add poster image';
-                }
-                if ($upcomingCount === 0) {
-                    $tasks[] = 'Add future sessions';
-                }
-                if ($tasks === []) {
-                    $tasks[] = 'Review listing copy';
-                }
-
-                $priority = !$hasPoster || $upcomingCount === 0 ? 'High priority' : 'Medium priority';
-                $priorityClass = !$hasPoster || $upcomingCount === 0 ? 'high' : 'medium';
-
-                $out[] = [
-                    'type' => 'Movie listing',
-                    'title' => (string)$movie->title,
-                    'priority' => $priority,
-                    'priority_class' => $priorityClass,
-                    'summary' => 'Poster: ' . ($hasPoster ? 'ready' : 'missing') . '. Upcoming sessions: ' . $upcomingCount . '.',
-                    'tasks' => $tasks,
-                    'owner' => 'Admin',
-                    'updated' => $movie->modified ? 'Updated ' . $movie->modified->format('j M Y, g:i A') : 'Updated recently',
-                ];
-            }
-
-            return $out;
-        } catch (\Throwable) {
-            return [];
-        }
-    }
-
-    /**
-     * @return list<array<string, string>>
-     */
-    private function adminCinemaPartners(): array
-    {
-        try {
-            $cinemas = FactoryLocator::get('Table')->get('CinemaSources');
-            $movieSessions = FactoryLocator::get('Table')->get('MovieSessions');
-            $rows = $cinemas->find()->orderByAsc('cinema_name')->all()->toList();
-            $out = [];
-            foreach ($rows as $cinema) {
-                $lastSession = $movieSessions->find()
-                    ->select(['session_start'])
-                    ->where(['cinema_source_id' => $cinema->id])
-                    ->orderByDesc('session_start')
-                    ->first();
-                $futureCount = $movieSessions->find()->where([
-                    'cinema_source_id' => $cinema->id,
-                    'session_start >=' => date('Y-m-d H:i:s'),
-                ])->count();
-
-                $status = $cinema->is_active ? 'Healthy' : 'Pending';
-                $statusClass = $cinema->is_active ? 'ok' : 'pending';
-                if ($cinema->is_active && $futureCount === 0) {
-                    $status = 'Reviewing';
-                    $statusClass = 'warning';
-                }
-
-                $out[] = [
-                    'name' => (string)$cinema->cinema_name,
-                    'note' => (string)($cinema->address ?: 'No address saved'),
-                    'status' => $status,
-                    'status_class' => $statusClass,
-                    'locations' => '1',
-                    'feed' => (string)($cinema->source_mode ?: 'Manual'),
-                    'sync' => $lastSession && $lastSession->session_start ? $lastSession->session_start->format('j M Y, g:i A') : 'No sessions yet',
-                ];
-            }
-            return $out;
-        } catch (\Throwable) {
-            return [];
-        }
-    }
-
-    /**
-     * @return list<array<string, string>>
-     */
-    private function adminAlertCampaigns(): array
-    {
-        try {
-            $movieSessions = FactoryLocator::get('Table')->get('MovieSessions');
-            $openCaptions = $movieSessions->find()->where(['caption_type LIKE' => '%Open Captions%'])->count();
-            $subtitles = $movieSessions->find()->where(['caption_type LIKE' => '%Subtitles%'])->count();
-            $future = $movieSessions->find()->where(['session_start >=' => date('Y-m-d H:i:s')])->count();
-
-            return [
-                [
-                    'name' => 'Open Captions coverage',
-                    'audience' => 'Site data',
-                    'status' => 'Live data',
-                    'summary' => 'Current number of sessions tagged as Open Captions in the database.',
-                    'open' => (string)$openCaptions,
-                    'click' => '—',
-                    'subscribers' => '—',
-                ],
-                [
-                    'name' => 'Subtitles coverage',
-                    'audience' => 'Site data',
-                    'status' => 'Live data',
-                    'summary' => 'Current number of sessions tagged as Subtitles in the database.',
-                    'open' => (string)$subtitles,
-                    'click' => '—',
-                    'subscribers' => '—',
-                ],
-                [
-                    'name' => 'Upcoming sessions',
-                    'audience' => 'Site data',
-                    'status' => 'Live data',
-                    'summary' => 'Total number of future sessions currently available to users.',
-                    'open' => (string)$future,
-                    'click' => '—',
-                    'subscribers' => '—',
-                ],
-            ];
-        } catch (\Throwable) {
-            return [];
-        }
-    }
-
-    /**
      * @return list<array<string, string>>
      */
     private function adminActivityFeed(): array
     {
         $feed = [];
+
         try {
             $movieSessions = FactoryLocator::get('Table')->get('MovieSessions');
             $latestSessions = $movieSessions->find()
@@ -1058,6 +855,7 @@ class UsersController extends AppController
                 ->limit(4)
                 ->all()
                 ->toList();
+
             foreach ($latestSessions as $row) {
                 $feed[] = [
                     'time' => $row->modified ? $row->modified->format('j M H:i') : 'Recent',
@@ -1069,7 +867,12 @@ class UsersController extends AppController
         }
 
         try {
-            $recentUsers = $this->Users->find()->orderByDesc('created')->limit(2)->all()->toList();
+            $recentUsers = $this->Users->find()
+                ->orderByDesc('created')
+                ->limit(2)
+                ->all()
+                ->toList();
+
             foreach ($recentUsers as $user) {
                 $feed[] = [
                     'time' => $user->created ? $user->created->format('j M H:i') : 'Recent',
@@ -1082,5 +885,4 @@ class UsersController extends AppController
 
         return array_slice($feed, 0, 6);
     }
-
 }

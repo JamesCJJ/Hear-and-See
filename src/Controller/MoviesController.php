@@ -5,115 +5,13 @@ namespace App\Controller;
 
 use Cake\Datasource\FactoryLocator;
 use Cake\Http\Exception\NotFoundException;
+use Cake\I18n\FrozenTime;
 
 class MoviesController extends AppController
 {
     /**
-     * @return array<int, array<string, mixed>>
-     */
-    private function getFallbackMovies(): array
-    {
-        return [
-            [
-                'slug' => 'wicked',
-                'title' => 'Wicked',
-                'poster' => 'posters/wicked.png',
-                'poster_alt' => 'Poster for Wicked showing the two lead characters against a dramatic fantasy backdrop.',
-                'caption_types' => ['Open Captions'],
-                'summary' => 'A visually rich musical fantasy with selected captioned screenings for subtitle-dependent viewers.',
-                'synopsis' => 'Elphaba and Glinda form an unlikely friendship before their paths diverge in Oz. This title is presented in the full version with clear, easy-to-scan caption information and a dedicated details page.',
-                'cinemas' => [
-                    'HOYTS Melbourne Central',
-                    'Village Jam Factory',
-                ],
-                'language' => 'English',
-                'runtime' => '160 minutes',
-                'booking_url' => 'https://hearandsee.com.au/',
-            ],
-            [
-                'slug' => 'inside-out-2',
-                'title' => 'Inside Out 2',
-                'poster' => 'posters/inside-out-2.jpg',
-                'poster_alt' => 'Poster for Inside Out 2 featuring colourful animated emotion characters.',
-                'caption_types' => ['Open Captions'],
-                'summary' => 'A family-friendly animated feature with accessible sessions that are easy to spot in the full view.',
-                'synopsis' => 'Riley enters her teenage years as new emotions reshape the control room in her mind. The full version makes it easier for families to browse accessible screenings visually.',
-                'cinemas' => [
-                    'HOYTS Chadstone',
-                    'Village Southland',
-                ],
-                'language' => 'English',
-                'runtime' => '96 minutes',
-                'booking_url' => 'https://hearandsee.com.au/',
-            ],
-            [
-                'slug' => 'parasite',
-                'title' => 'Parasite',
-                'poster' => 'posters/parasite.png',
-                'poster_alt' => 'Poster for Parasite showing the ensemble cast in a tense outdoor setting.',
-                'caption_types' => ['Subtitles'],
-                'summary' => 'An acclaimed Korean film presented with subtitles for audiences who rely on readable dialogue.',
-                'synopsis' => 'A poor family gradually infiltrates a wealthy household, creating a tense and unpredictable social thriller. The details page gives users a clearer sense of caption format before they proceed.',
-                'cinemas' => [
-                    'Palace Cinema Como',
-                    'Lido Cinemas',
-                ],
-                'language' => 'Korean',
-                'runtime' => '132 minutes',
-                'booking_url' => 'https://hearandsee.com.au/',
-            ],
-            [
-                'slug' => 'spirited-away',
-                'title' => 'Spirited Away',
-                'poster' => 'posters/spirited-away.png',
-                'poster_alt' => 'Poster for Spirited Away showing Chihiro in front of the illuminated bathhouse.',
-                'caption_types' => ['Subtitles'],
-                'summary' => 'A beloved Japanese animated classic with subtitled screenings in an accessible entertainment-hub layout.',
-                'synopsis' => 'A young girl becomes trapped in a spirit world and must find courage to save her parents. This page helps subtitle-dependent viewers confirm format and browse with less friction.',
-                'cinemas' => [
-                    'ACMI',
-                    'Lido Cinemas',
-                ],
-                'language' => 'Japanese',
-                'runtime' => '125 minutes',
-                'booking_url' => 'https://hearandsee.com.au/',
-            ],
-            [
-                'slug' => 'dune-part-two',
-                'title' => 'Dune: Part Two',
-                'poster' => 'posters/dune-part-two.jpg',
-                'poster_alt' => 'Poster for Dune Part Two showing the main characters in desert tones.',
-                'caption_types' => ['Open Captions', 'Subtitles'],
-                'summary' => 'An epic large-format release where clear caption information helps viewers compare session types quickly.',
-                'synopsis' => 'Paul Atreides unites with the Fremen while confronting destiny, power and war. The full version emphasises caption clarity and a richer browsing experience than text-only listings.',
-                'cinemas' => [
-                    'HOYTS Highpoint',
-                    'Village Century City',
-                ],
-                'language' => 'English',
-                'runtime' => '166 minutes',
-                'booking_url' => 'https://hearandsee.com.au/',
-            ],
-            [
-                'slug' => 'your-name',
-                'title' => 'Your Name',
-                'poster' => 'posters/your-name.png',
-                'poster_alt' => 'Poster for Your Name featuring the two protagonists under a bright sky.',
-                'caption_types' => ['Subtitles'],
-                'summary' => 'A popular Japanese animated romance surfaced in a poster-based browsing experience rather than a text-only list.',
-                'synopsis' => 'Two teenagers mysteriously begin switching bodies and gradually uncover a deeper connection across time. A visual card layout helps users discover films like this more naturally.',
-                'cinemas' => [
-                    'ACMI',
-                    'Cinema Nova',
-                ],
-                'language' => 'Japanese',
-                'runtime' => '106 minutes',
-                'booking_url' => 'https://hearandsee.com.au/',
-            ],
-        ];
-    }
-
-    /**
+     * Build a real movie detail record from database only.
+     *
      * @return array<string, mixed>|null
      */
     private function getMovieFromDatabase(string $slug): ?array
@@ -126,7 +24,10 @@ class MoviesController extends AppController
         }
 
         try {
-            $movie = $movies->find()->where(['slug' => $slug])->first();
+            $movie = $movies->find()
+                ->where(['slug' => $slug])
+                ->first();
+
             if (!$movie) {
                 return null;
             }
@@ -143,59 +44,144 @@ class MoviesController extends AppController
 
             $captionTypes = [];
             $cinemas = [];
+
             foreach ($sessions as $session) {
-                $captionTypes[] = (string)$session->caption_type;
-                if ($session->cinema_source) {
+                if (!empty($session->caption_type)) {
+                    $captionTypes[] = (string)$session->caption_type;
+                }
+
+                if (!empty($session->cinema_source) && !empty($session->cinema_source->cinema_name)) {
                     $cinemas[] = (string)$session->cinema_source->cinema_name;
                 }
             }
 
             $captionTypes = array_values(array_unique(array_filter($captionTypes)));
             $cinemas = array_values(array_unique(array_filter($cinemas)));
-            $poster = (string)($movie->poster_url ?? '');
+
+            $poster = trim((string)($movie->poster_url ?? ''));
             if ($poster === '') {
                 $poster = 'posters/wicked.png';
             }
-            
+
             $runtime = 'Unknown';
-            $language = 'English'; // Default
-            $synopsis = 'This movie was imported from the Event Cinema scraper and is now backed by database session data.';
-            
+            $language = 'English';
+            $synopsis = 'This movie is backed by live database session data.';
+            $summary = 'Imported from the current cinema data source.';
+
             if (!empty($movie->raw_payload)) {
-                $payload = json_decode($movie->raw_payload, true);
+                $payload = json_decode((string)$movie->raw_payload, true);
+
                 if (is_array($payload)) {
                     if (!empty($payload['RunningTime'])) {
-                        $runtime = $payload['RunningTime'] . ' minutes';
+                        $runtime = (string)$payload['RunningTime'] . ' minutes';
                     }
+
                     if (!empty($payload['Synopsis'])) {
-                        $synopsis = $payload['Synopsis'];
+                        $synopsis = (string)$payload['Synopsis'];
+                    }
+
+                    if (!empty($payload['ShortSynopsis'])) {
+                        $summary = (string)$payload['ShortSynopsis'];
+                    } elseif (!empty($payload['Synopsis'])) {
+                        $summary = mb_strimwidth(strip_tags((string)$payload['Synopsis']), 0, 180, '...');
                     }
                 }
             }
-            
-            // Try to extract language from title e.g. "Dhurandhar: The Revenge (Hindi)"
+
             if (preg_match('/\(([^)]+)\)$/', (string)$movie->title, $matches)) {
-                $possibleLanguage = trim($matches[1]);
-                if (!is_numeric($possibleLanguage)) {
+                $possibleLanguage = trim((string)$matches[1]);
+                if ($possibleLanguage !== '' && !is_numeric($possibleLanguage)) {
                     $language = $possibleLanguage;
                 }
             }
 
+            $bookingUrl = 'https://www.eventcinemas.com.au/';
+            if (!empty($sessions) && !empty($sessions[0]->booking_url)) {
+                $bookingUrl = (string)$sessions[0]->booking_url;
+            }
+
             return [
+                'id' => (int)$movie->id,
                 'slug' => (string)$movie->slug,
                 'title' => (string)$movie->title,
                 'poster' => $poster,
                 'poster_alt' => 'Poster for ' . (string)$movie->title,
                 'caption_types' => $captionTypes !== [] ? $captionTypes : ['Accessible Session'],
-                'summary' => 'Imported from the Event Cinema data source.',
+                'summary' => $summary,
                 'synopsis' => $synopsis,
                 'cinemas' => $cinemas,
                 'language' => $language,
                 'runtime' => $runtime,
-                'booking_url' => $sessions[0]->booking_url ?? 'https://www.eventcinemas.com.au/',
+                'booking_url' => $bookingUrl,
             ];
         } catch (\Throwable) {
             return null;
+        }
+    }
+
+    /**
+     * Get real upcoming sessions for one movie only.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function getUpcomingSessionsForMovie(int $movieId, int $limit = 12): array
+    {
+        try {
+            $movieSessions = FactoryLocator::get('Table')->get('MovieSessions');
+
+            $rows = $movieSessions->find()
+                ->contain(['CinemaSources'])
+                ->where([
+                    'movie_id' => $movieId,
+                    'session_start >=' => date('Y-m-d H:i:s'),
+                ])
+                ->orderByAsc('session_start')
+                ->limit($limit)
+                ->all()
+                ->toList();
+
+            $out = [];
+
+            foreach ($rows as $row) {
+                $sessionStart = $row->session_start instanceof FrozenTime
+                    ? $row->session_start
+                    : new FrozenTime((string)$row->session_start);
+
+                $today = date('Y-m-d');
+                $tomorrow = date('Y-m-d', strtotime('+1 day'));
+                $sessionDay = $sessionStart->format('Y-m-d');
+
+                if ($sessionDay === $today) {
+                    $dateLabel = 'Today';
+                } elseif ($sessionDay === $tomorrow) {
+                    $dateLabel = 'Tomorrow';
+                } else {
+                    $dateLabel = $sessionStart->format('l');
+                }
+
+                $cinemaName = (string)($row->cinema_source->cinema_name ?? 'Unknown cinema');
+                $suburbOrState = trim((string)($row->cinema_source->state_code ?? ''));
+                if ($suburbOrState === '') {
+                    $suburbOrState = 'Available location';
+                }
+
+                $out[] = [
+                    'id' => (int)$row->id,
+                    'date' => $dateLabel,
+                    'time' => $sessionStart->format('g:i A'),
+                    'caption' => (string)($row->caption_type ?? ''),
+                    'cinema' => $cinemaName,
+                    'suburb' => $suburbOrState,
+                    'booking_url' => (string)($row->booking_url ?? ''),
+                    'is_accessible' => !empty($row->is_accessible),
+                    'session_date' => (string)($row->session_date ?? ''),
+                    'session_time_display' => (string)($row->session_time_display ?? ''),
+                ];
+            }
+
+            return $out;
+        } catch (\Throwable) {
+            return [];
         }
     }
 
@@ -204,18 +190,11 @@ class MoviesController extends AppController
         $movie = $this->getMovieFromDatabase($slug);
 
         if ($movie === null) {
-            foreach ($this->getFallbackMovies() as $item) {
-                if ($item['slug'] === $slug) {
-                    $movie = $item;
-                    break;
-                }
-            }
-        }
-
-        if ($movie === null) {
             throw new NotFoundException('Movie not found.');
         }
 
-        $this->set(compact('movie'));
+        $upcomingSessions = $this->getUpcomingSessionsForMovie((int)$movie['id'], 12);
+
+        $this->set(compact('movie', 'upcomingSessions'));
     }
 }

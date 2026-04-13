@@ -2,6 +2,7 @@
 /**
  * @var \App\View\AppView $this
  * @var array<string, mixed> $movie
+ * @var array<int, array<string, mixed>> $upcomingSessions
  */
 
 $this->assign('title', 'Hear and See | ' . $movie['title']);
@@ -18,34 +19,6 @@ $setAlertHref = $authUser
 $setAlertTitle = $authUser
     ? 'Open alert preferences on your dashboard'
     : 'Log in to set up caption and session alerts';
-
-/**
- * Demo session data to make the detail page feel more like a real product page.
- * In a real app, this would come from the database or an external feed.
- */
-$sessionCards = [
-    [
-        'date' => 'Today',
-        'time' => '8:10 PM',
-        'cinema' => 'HOYTS Highpoint',
-        'suburb' => 'Maribyrnong',
-        'caption' => 'Open Captions',
-    ],
-    [
-        'date' => 'Tomorrow',
-        'time' => '6:35 PM',
-        'cinema' => 'Village Century City',
-        'suburb' => 'Glen Waverley',
-        'caption' => 'Subtitles',
-    ],
-    [
-        'date' => 'Saturday',
-        'time' => '7:45 PM',
-        'cinema' => 'HOYTS Highpoint',
-        'suburb' => 'Maribyrnong',
-        'caption' => 'Open Captions',
-    ],
-];
 ?>
 
 <main id="main-content" class="movie-detail-page movie-detail-page--enhanced">
@@ -200,11 +173,15 @@ $sessionCards = [
                                     <h2>Available at</h2>
                                 </div>
 
-                                <ul class="movie-cinema-chip-list">
-                                    <?php foreach ((array)$movie['cinemas'] as $cinema): ?>
-                                        <li class="movie-cinema-chip"><?= h((string)$cinema) ?></li>
-                                    <?php endforeach; ?>
-                                </ul>
+                                <?php if (!empty($movie['cinemas'])) : ?>
+                                    <ul class="movie-cinema-chip-list">
+                                        <?php foreach ((array)$movie['cinemas'] as $cinema): ?>
+                                            <li class="movie-cinema-chip"><?= h((string)$cinema) ?></li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                <?php else : ?>
+                                    <p class="movie-detail-section-text">No active cinema locations available yet.</p>
+                                <?php endif; ?>
                             </section>
 
                             <section class="movie-detail-section-card movie-detail-section-card--note">
@@ -265,37 +242,66 @@ $sessionCards = [
                 </p>
             </div>
 
-            <div class="hs-session-grid hs-session-grid--enhanced" aria-label="Available sessions">
-                <?php foreach ($sessionCards as $session): ?>
-                    <article class="hs-session-card hs-session-card--enhanced">
-                        <div class="hs-session-card-inner">
-                            <div class="hs-session-top">
-                                <span class="hs-session-date"><?= h($session['date']) ?></span>
-                                <span class="caption-badge"><?= h($session['caption']) ?></span>
+            <?php if (!empty($upcomingSessions)) : ?>
+                <div class="hs-session-grid hs-session-grid--enhanced" aria-label="Available sessions">
+                    <?php foreach ($upcomingSessions as $session): ?>
+                        <?php
+                        $sessionBookingUrl = trim((string)($session['booking_url'] ?? ''));
+                        if ($sessionBookingUrl === '') {
+                            $sessionBookingUrl = (string)$movie['booking_url'];
+                        }
+                        ?>
+                        <article class="hs-session-card hs-session-card--enhanced">
+                            <div class="hs-session-card-inner">
+                                <div class="hs-session-top">
+                                    <span class="hs-session-date"><?= h((string)($session['date'] ?? '')) ?></span>
+                                    <span class="caption-badge"><?= h((string)($session['caption'] ?? '')) ?></span>
+                                </div>
+
+                                <div class="hs-session-time"><?= h((string)($session['time'] ?? '')) ?></div>
+
+                                <h3><?= h((string)$movie['title']) ?></h3>
+
+                                <div class="hs-session-meta hs-session-meta--enhanced">
+                                    <span class="hs-session-cinema"><?= h((string)($session['cinema'] ?? 'Unknown cinema')) ?></span>
+                                    <span class="hs-session-location"><?= h((string)($session['suburb'] ?? 'Available location')) ?></span>
+                                </div>
+
+                                <div class="hs-session-actions hs-session-actions--enhanced">
+                                    <a class="button button-secondary hs-session-button" href="<?= h($sessionBookingUrl) ?>" target="_blank" rel="noopener">
+                                        Go to listing
+                                    </a>
+                                    <?= $this->Html->link('Set alert', $setAlertHref, [
+                                        'class' => 'hs-session-inline-link',
+                                        'title' => $setAlertTitle,
+                                    ]) ?>
+                                </div>
                             </div>
+                        </article>
+                    <?php endforeach; ?>
+                </div>
+            <?php else : ?>
+                <div class="movie-detail-section-card">
+                    <div class="movie-detail-section-header">
+                        <span class="movie-info-eyebrow">No live sessions</span>
+                        <h2>No upcoming screenings found</h2>
+                    </div>
+                    <p class="movie-detail-section-text">
+                        There are currently no future sessions for this title in the live database.
+                        Please check again later or open the current cinema listing.
+                    </p>
 
-                            <div class="hs-session-time"><?= h($session['time']) ?></div>
-
-                            <h3><?= h((string)$movie['title']) ?></h3>
-
-                            <div class="hs-session-meta hs-session-meta--enhanced">
-                                <span class="hs-session-cinema"><?= h($session['cinema']) ?></span>
-                                <span class="hs-session-location"><?= h($session['suburb']) ?></span>
-                            </div>
-
-                            <div class="hs-session-actions hs-session-actions--enhanced">
-                                <a class="button button-secondary hs-session-button" href="<?= h((string)$movie['booking_url']) ?>" target="_blank" rel="noopener">
-                                    Go to listing
-                                </a>
-                                <?= $this->Html->link('Set alert', $setAlertHref, [
-                                    'class' => 'hs-session-inline-link',
-                                    'title' => $setAlertTitle,
-                                ]) ?>
-                            </div>
-                        </div>
-                    </article>
-                <?php endforeach; ?>
-            </div>
+                    <div class="hs-detail-actions hs-detail-actions--enhanced">
+                        <a class="button button-secondary" href="<?= h((string)$movie['booking_url']) ?>" target="_blank" rel="noopener">
+                            Check current listings
+                        </a>
+                        <?= $this->Html->link('Set alert', $setAlertHref, [
+                            'class' => 'button button-secondary',
+                            'title' => $setAlertTitle,
+                        ]) ?>
+                    </div>
+                </div>
+            <?php endif; ?>
         </div>
     </section>
 </main>
