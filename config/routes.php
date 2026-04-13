@@ -26,6 +26,14 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/register', ['controller' => 'Users', 'action' => 'register']);
         $builder->connect('/dashboard', ['controller' => 'Users', 'action' => 'dashboard']);
         $builder->connect('/admin/dashboard', ['controller' => 'Users', 'action' => 'adminDashboard']);
+        $builder->connect('/admin/content', ['controller' => 'Admin', 'action' => 'content']);
+        $builder->connect('/admin/content/add', ['controller' => 'Admin', 'action' => 'addContent']);
+        $builder->connect('/admin/content/edit/{id}', ['controller' => 'Admin', 'action' => 'editContent'])->setPass(['id']);
+        $builder->connect('/admin/content/delete/{id}', ['controller' => 'Admin', 'action' => 'deleteContent'])->setPass(['id']);
+        $builder->connect('/admin/sessions', ['controller' => 'Admin', 'action' => 'sessions']);
+        $builder->connect('/admin/sessions/add', ['controller' => 'Admin', 'action' => 'addSession']);
+        $builder->connect('/admin/sessions/edit/{id}', ['controller' => 'Admin', 'action' => 'editSession'])->setPass(['id']);
+        $builder->connect('/admin/sessions/delete/{id}', ['controller' => 'Admin', 'action' => 'deleteSession'])->setPass(['id']);
         $builder->connect('/dashboard/save-alerts', ['controller' => 'Users', 'action' => 'saveAlerts']);
         $builder->connect('/dashboard/remove-saved', ['controller' => 'Users', 'action' => 'removeSavedMovie']);
         $builder->connect('/dashboard/save-movie', ['controller' => 'Users', 'action' => 'saveMovie']);
