@@ -33,6 +33,10 @@ $hasUpcomingSessions = $hasUpcomingSessions ?? false;
 $recentSessionsMode = $recentSessionsMode ?? 'upcoming';
 $lastImportedAt = $lastImportedAt ?? null;
 $emptyStateMessage = $emptyStateMessage ?? null;
+$cmsBlocks = $cmsBlocks ?? [];
+$heroEyebrow = $cmsBlocks['home.hero.eyebrow'] ?? 'Live platform';
+$heroTitle = $cmsBlocks['home.hero.title'] ?? 'Find captioned movie sessions faster';
+$heroSubtext = $cmsBlocks['home.hero.subtext'] ?? 'Search movies, cinemas and upcoming captioned sessions in a more visual, user-first experience built for subtitle-dependent audiences.';
 
 $cinemaGroups = [
     [
@@ -148,11 +152,10 @@ $cinemaGroups = [
 
         <div class="container hs-hero-layout">
             <div class="hs-hero-copy reveal">
-                <p class="eyebrow">Live platform</p>
-                <h1>Find captioned movie sessions faster</h1>
+                <p class="eyebrow"><?= h($heroEyebrow) ?></p>
+                <h1><?= h($heroTitle) ?></h1>
                 <p class="section-text hs-hero-subtext">
-                    Search movies, cinemas and upcoming captioned sessions in a more visual, user-first experience built for
-                    subtitle-dependent audiences.
+                    <?= h($heroSubtext) ?>
                 </p>
 
                 <form class="hs-search-form" action="<?= $this->Url->build('/') ?>" method="get" role="search">
