@@ -2939,3 +2939,165 @@ a.hs-session-inline-link:focus-visible {
 .hs-movie-grid .movie-grid-card .movie-card-content {
     text-align: left !important;
 }
+/* =========================================
+   Homepage empty state / no upcoming movies
+   ========================================= */
+
+.hs-empty-state,
+.hs-empty-state--homepage {
+    max-width: 860px;
+    padding: 30px 30px 28px;
+    border-radius: 28px;
+    background:
+        radial-gradient(circle at top right, rgba(250, 208, 44, 0.14), transparent 24%),
+        rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(120, 98, 44, 0.10);
+    box-shadow: 0 18px 40px rgba(163, 134, 41, 0.08);
+}
+
+.hs-empty-state-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 54px;
+    height: 54px;
+    margin-bottom: 16px;
+    border-radius: 18px;
+    background: rgba(255, 244, 191, 0.9);
+    border: 1px solid rgba(120, 98, 44, 0.10);
+    font-size: 1.45rem;
+    line-height: 1;
+    box-shadow: 0 10px 22px rgba(163, 134, 41, 0.10);
+}
+
+.hs-empty-state h3,
+.hs-empty-state--homepage h3 {
+    margin: 0 0 14px;
+    font-size: clamp(1.45rem, 2vw, 1.95rem);
+    line-height: 1.18;
+    letter-spacing: -0.02em;
+    color: var(--text-main);
+}
+
+.hs-empty-state p,
+.hs-empty-state--homepage p {
+    margin: 0 0 14px;
+    max-width: 68ch;
+    color: var(--text-soft);
+    font-size: 1rem;
+    line-height: 1.72;
+}
+
+.hs-empty-state-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 38px;
+    margin-top: 4px;
+    margin-bottom: 20px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: rgba(255, 249, 223, 0.95);
+    border: 1px solid rgba(120, 98, 44, 0.10);
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.hs-empty-state-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 6px;
+}
+
+.hs-empty-state-actions .button {
+    min-height: 46px;
+    padding: 0 20px;
+}
+
+.hs-empty-state-actions .button-secondary {
+    background: rgba(255, 255, 255, 0.92);
+}
+
+/* section spacing when empty */
+.hs-content-section .hs-empty-state,
+.hs-content-section .hs-empty-state--homepage {
+    margin-top: 10px;
+}
+
+/* Tablet */
+@media (max-width: 900px) {
+    .hs-empty-state,
+    .hs-empty-state--homepage {
+        padding: 24px 22px 22px;
+        border-radius: 22px;
+    }
+
+    .hs-empty-state-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 16px;
+        font-size: 1.28rem;
+        margin-bottom: 14px;
+    }
+
+    .hs-empty-state h3,
+    .hs-empty-state--homepage h3 {
+        font-size: 1.55rem;
+    }
+
+    .hs-empty-state p,
+    .hs-empty-state--homepage p {
+        font-size: 0.96rem;
+        line-height: 1.66;
+    }
+}
+
+/* Mobile */
+@media (max-width: 768px) {
+    .hs-empty-state,
+    .hs-empty-state--homepage {
+        padding: 20px 18px 18px;
+        border-radius: 18px;
+    }
+
+    .hs-empty-state-meta {
+        display: flex;
+        width: 100%;
+        justify-content: flex-start;
+        min-height: 40px;
+        margin-bottom: 16px;
+        font-size: 0.88rem;
+        line-height: 1.4;
+        padding: 10px 12px;
+        border-radius: 14px;
+    }
+
+    .hs-empty-state-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .hs-empty-state-actions .button {
+        width: 100%;
+    }
+}
+
+/* Small mobile */
+@media (max-width: 480px) {
+    .hs-empty-state,
+    .hs-empty-state--homepage {
+        padding: 18px 14px 16px;
+    }
+
+    .hs-empty-state h3,
+    .hs-empty-state--homepage h3 {
+        font-size: 1.34rem;
+    }
+
+    .hs-empty-state p,
+    .hs-empty-state--homepage p {
+        font-size: 0.92rem;
+    }
+}
