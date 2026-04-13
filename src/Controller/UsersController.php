@@ -44,6 +44,19 @@ class UsersController extends AppController
 
                     return;
                 }
+                
+                $email = trim((string)$this->request->getData('email', ''));
+                $existingUser = $this->Users->find()
+                    ->where(['email' => $email])
+                    ->first();
+                    
+                if ($existingUser) {
+                    $this->Flash->error('An account with this email address already exists. Please log in or use a different email.');
+                    $this->set(compact('user', 'mode'));
+
+                    return;
+                }
+                
                 $user = $this->Users->patchEntity($user, $this->request->getData(), [
                     'fields' => ['name', 'email', 'password'],
                 ]);
