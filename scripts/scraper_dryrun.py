@@ -482,10 +482,155 @@ class VillageAdapter(Adapter):
         return result
 
 
+class PalaceAdapter(Adapter):
+    chain = "Palace"
+    MOVIE_DETAIL_URL = "https://prod-api.palace-cinemas.workers.dev/movies/"
+    NEXT_START = 'id="__NEXT_DATA__" type="application/json">'
+    NEXT_END = "</script>"
+
+    def default_source(self) -> CinemaSource:
+        return CinemaSource(
+            chain="Palace",
+            cinema_name="Palace Westgarth Cinema",
+            cinema_sessions_url="https://www.palacecinemas.com.au/cinemas/palace-westgarth",
+            cinema_url="https://www.palacecinemas.com.au/cinemas/palace-westgarth",
+        )
+
+    def fetch_cinema_sessions(self, url: str) -> list[dict[str, Any]]:
+        req = urllib.request.Request(url, headers={
+            "Accept": "text/html",
+            "User-Agent": "HearAndSee/1.0 ScraperDryRun",
+        })
+        with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
+            html = resp.read().decode("utf-8", errors="replace")
+        s = html.find(self.NEXT_START)
+        if s < 0:
+            raise RuntimeError("__NEXT_DATA__ not found")
+        s += len(self.NEXT_START)
+        e = html.find(self.NEXT_END, s)
+        data = json.loads(html[s:e])
+        sessions = data.get("props", {}).get("pageProps", {}).get("sessions") or []
+        return sessions if isinstance(sessions, list) else []
+
+    @staticmethod
+    def caption_types(session: dict[str, Any], movie_has_eng_subs: bool) -> list[str]:
+        types: dict[str, bool] = {}
+        if session.get("closeCaption") is True:
+            types["Closed Captions"] = True
+        attr = (session.get("displayAttributeText") or "").strip().upper()
+        if attr == "OPEN CAPTIONS":
+            types["Open Captions"] = True
+        if movie_has_eng_subs:
+            types["English Subtitles"] = True
+        return list(types.keys())
+
+    def run(self, source: CinemaSource, days: int, delay: float) -> DryRunResult:
+        result = DryRunResult(chain=self.chain, source=source)
+        today = date.today()
+        cutoff = today + timedelta(days=days)
+
+        requests_attempted = 1
+        movies_upserted = 0
+        sessions_saved = 0
+        errors = 0
+
+        if delay > 0:
+            time.sleep(delay)
+        try:
+            cinema_movies = self.fetch_cinema_sessions(source.cinema_sessions_url)
+        except Exception as e:
+            errors += 1
+            print(f"  ! {source.cinema_sessions_url} → {e}", file=sys.stderr)
+            cinema_movies = []
+
+        movie_slugs = sorted({(m.get("slug") or "").strip() for m in cinema_movies if (m.get("slug") or "").strip()})
+        has_eng_subs: dict[str, bool] = {}
+        print(f"  fetching language for {len(movie_slugs)} movies...", file=sys.stderr)
+        for slug in movie_slugs:
+            requests_attempted += 1
+            if delay > 0:
+                time.sleep(delay)
+            try:
+                details = http_get_json(self.MOVIE_DETAIL_URL + slug)
+                lang = (details.get("language") or "")
+                has_eng_subs[slug] = "english subtitles" in lang.lower()
+            except Exception as e:
+                errors += 1
+                has_eng_subs[slug] = False
+
+        for movie_data in cinema_movies:
+            if not isinstance(movie_data, dict):
+                continue
+            title = (movie_data.get("title") or "").strip()
+            if not title:
+                continue
+            slug = (movie_data.get("slug") or "").strip()
+            movie_eng_subs = has_eng_subs.get(slug, False)
+
+            released_at = (movie_data.get("releaseDateUtc") or "").strip()
+            release_date = release_year = None
+            if released_at:
+                try:
+                    rel = parse_iso(released_at)
+                    release_date = rel.strftime("%Y-%m-%d")
+                    release_year = rel.year
+                except Exception:
+                    pass
+
+            poster_url = (movie_data.get("heroImage") or "").strip()
+            movie_row = self.project_movie(
+                title=title,
+                release_date=release_date,
+                release_year=release_year,
+                poster_url=poster_url,
+            )
+
+            for sess in movie_data.get("sessions") or []:
+                start_raw = (sess.get("date") or "").strip()
+                if not start_raw:
+                    continue
+                try:
+                    start_dt = parse_iso(start_raw)
+                except Exception:
+                    continue
+                # Palace dates are UTC; convert to naive local for the date check
+                sess_date = start_dt.date()
+                if sess_date < today or sess_date >= cutoff:
+                    continue
+
+                cts = self.caption_types(sess, movie_eng_subs)
+                if not cts:
+                    continue
+
+                booking_url = f"https://www.palacecinemas.com.au/movies/{slug}" if slug else source.cinema_url
+
+                for ct in cts:
+                    result.movies.append(movie_row)
+                    movies_upserted += 1
+                    result.sessions.append(self.project_session(
+                        movie_title=title,
+                        cinema_name=source.cinema_name,
+                        caption_type=ct,
+                        start_dt=start_dt,
+                        booking_url=booking_url,
+                    ))
+                    sessions_saved += 1
+
+        result.counts = {
+            "sources_processed": 1,
+            "requests_attempted": requests_attempted,
+            "movies_upserted": movies_upserted,
+            "sessions_saved": sessions_saved,
+            "errors": errors,
+        }
+        return result
+
+
 ADAPTERS: dict[str, Adapter] = {
     "event": EventAdapter(),
     "hoyts": HoytsAdapter(),
     "village": VillageAdapter(),
+    "palace": PalaceAdapter(),
 }
 
 
