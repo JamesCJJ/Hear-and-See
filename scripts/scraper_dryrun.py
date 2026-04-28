@@ -61,6 +61,14 @@ def http_get_json(url: str) -> Any:
         return json.loads(resp.read().decode("utf-8"))
 
 
+def http_post_json(url: str, body: bytes, headers: dict[str, str]) -> Any:
+    req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+    with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
+        if resp.status != 200:
+            raise RuntimeError(f"HTTP {resp.status} for {url}")
+        return json.loads(resp.read().decode("utf-8"))
+
+
 def slugify(title: str) -> str:
     """Mirror Cake\\Utility\\Text::slug closely enough for comparison."""
     decomposed = unicodedata.normalize("NFKD", title)
@@ -334,9 +342,150 @@ class HoytsAdapter(Adapter):
         return result
 
 
+class VillageAdapter(Adapter):
+    chain = "Village"
+    ALGOLIA_BASE = "https://31xt513at5-dsn.algolia.net/1/indexes/sessions_prod/query"
+    ALGOLIA_APP_ID = "31XT513AT5"
+    ALGOLIA_API_KEY = "c32765bfd13f88a749a4f07d014a7e23"
+    ALGOLIA_AGENT = "Algolia for JavaScript (5.46.2); Search (5.46.2); Browser"
+
+    def default_source(self) -> CinemaSource:
+        return CinemaSource(
+            chain="Village",
+            cinema_name="Village Doncaster",
+            cinema_sessions_url=f"{self.ALGOLIA_BASE}?cinemaId=301",
+            cinema_url="https://villagecinemas.com.au/cinemas/doncaster",
+        )
+
+    @staticmethod
+    def caption_types(attrs: list[dict[str, Any]]) -> list[str]:
+        found: dict[str, bool] = {}
+        for a in attrs or []:
+            code = (a.get("vistaAttributeCode") or "").strip()
+            typ = (a.get("type") or "").strip()
+            if code == "CC" and typ == "Accessibility":
+                found["Closed Captions"] = True
+            elif code == "English" and typ == "Language":
+                found["English Subtitles"] = True
+        return list(found.keys())
+
+    def run(self, source: CinemaSource, days: int, delay: float) -> DryRunResult:
+        result = DryRunResult(chain=self.chain, source=source)
+
+        # Extract cinemaId from the URL
+        from urllib.parse import urlparse, parse_qs
+        qs = parse_qs(urlparse(source.cinema_sessions_url).query)
+        cinema_id = (qs.get("cinemaId") or [""])[0]
+        if not cinema_id:
+            raise RuntimeError(f"Could not extract cinemaId from {source.cinema_sessions_url}")
+
+        start_ts = int(time.time())
+        end_ts = start_ts + days * 86400
+
+        algolia_params = (
+            f'facetFilters=[["cinema.cinemaId:{cinema_id} "]]'
+            f'&numericFilters=[["timestamp.sessionStart >= {start_ts}",'
+            f'"timestamp.sessionStart <= {end_ts} "]]'
+            f'&hitsPerPage=1000'
+        )
+        body = json.dumps({"params": algolia_params}).encode("utf-8")
+
+        from urllib.parse import urlencode
+        url = f"{self.ALGOLIA_BASE}?" + urlencode({
+            "x-algolia-agent": self.ALGOLIA_AGENT,
+            "x-algolia-api-key": self.ALGOLIA_API_KEY,
+            "x-algolia-application-id": self.ALGOLIA_APP_ID,
+        })
+
+        requests_attempted = 1
+        movies_upserted = 0
+        sessions_saved = 0
+        errors = 0
+
+        if delay > 0:
+            time.sleep(delay)
+        try:
+            payload = http_post_json(url, body, {
+                "Accept": "application/json",
+                "Content-Type": "text/plain",
+                "Origin": "https://villagecinemas.com.au",
+                "User-Agent": "HearAndSee/1.0 ScraperDryRun",
+            })
+        except Exception as e:
+            errors += 1
+            print(f"  ! Algolia → {e}", file=sys.stderr)
+            payload = {}
+
+        for hit in payload.get("hits") or []:
+            if not isinstance(hit, dict):
+                continue
+            movie_data = hit.get("movie") or {}
+            title = (movie_data.get("title") or "").strip()
+            if not title:
+                continue
+            start_raw = (hit.get("showtime") or "").strip()
+            if not start_raw:
+                continue
+
+            cts = self.caption_types(hit.get("secondaryAttributes") or [])
+            if not cts:
+                continue
+
+            try:
+                start_dt = parse_iso(start_raw)
+            except Exception:
+                continue
+
+            released_at = (movie_data.get("releaseDate") or "").strip()
+            release_date = release_year = None
+            if released_at:
+                try:
+                    rel = parse_iso(released_at)
+                    release_date = rel.strftime("%Y-%m-%d")
+                    release_year = rel.year
+                except Exception:
+                    pass
+
+            poster_url = ""
+            poster = movie_data.get("poster")
+            if isinstance(poster, dict):
+                image = poster.get("image")
+                if isinstance(image, dict):
+                    poster_url = (image.get("url") or "").strip()
+
+            movie_row = self.project_movie(
+                title=title,
+                release_date=release_date,
+                release_year=release_year,
+                poster_url=poster_url,
+            )
+
+            for ct in cts:
+                result.movies.append(movie_row)
+                movies_upserted += 1
+                result.sessions.append(self.project_session(
+                    movie_title=title,
+                    cinema_name=source.cinema_name,
+                    caption_type=ct,
+                    start_dt=start_dt,
+                    booking_url=source.cinema_url,
+                ))
+                sessions_saved += 1
+
+        result.counts = {
+            "sources_processed": 1,
+            "requests_attempted": requests_attempted,
+            "movies_upserted": movies_upserted,
+            "sessions_saved": sessions_saved,
+            "errors": errors,
+        }
+        return result
+
+
 ADAPTERS: dict[str, Adapter] = {
     "event": EventAdapter(),
     "hoyts": HoytsAdapter(),
+    "village": VillageAdapter(),
 }
 
 
