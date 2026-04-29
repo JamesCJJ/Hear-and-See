@@ -127,30 +127,32 @@ class EventCinemaScraperService
                                     continue;
                                 }
 
-                                $captionType = $this->extractCaptionType((array)($sessionPayload['Attributes'] ?? []));
-                                if ($captionType === null) {
+                                $captionTypes = $this->extractCaptionTypes((array)($sessionPayload['Attributes'] ?? []));
+                                if ($captionTypes === []) {
                                     continue;
                                 }
 
-                                $saved = $this->upsertSession(
-                                    movieId: (int)$movieEntity->id,
-                                    cinemaSourceId: (int)$source->id,
-                                    sourceChain: 'Event',
-                                    captionType: $captionType,
-                                    startTime: (string)($sessionPayload['StartTime'] ?? ''),
-                                    bookingUrl: (string)($sessionPayload['BookingUrl'] ?? $source->cinema_url ?? ''),
-                                    rawPayload: [
-                                        'movie' => $moviePayload,
-                                        'session' => $sessionPayload,
-                                        'source_cinema' => $source->cinema_name ?? null,
-                                        'call_url' => $callUrl,
-                                    ]
-                                );
+                                foreach ($captionTypes as $captionType) {
+                                    $saved = $this->upsertSession(
+                                        movieId: (int)$movieEntity->id,
+                                        cinemaSourceId: (int)$source->id,
+                                        sourceChain: 'Event',
+                                        captionType: $captionType,
+                                        startTime: (string)($sessionPayload['StartTime'] ?? ''),
+                                        bookingUrl: (string)($sessionPayload['BookingUrl'] ?? $source->cinema_url ?? ''),
+                                        rawPayload: [
+                                            'movie' => $moviePayload,
+                                            'session' => $sessionPayload,
+                                            'source_cinema' => $source->cinema_name ?? null,
+                                            'call_url' => $callUrl,
+                                        ]
+                                    );
 
-                                if ($saved) {
-                                    $sessionsSaved++;
-                                } else {
-                                    $sessionsSkipped++;
+                                    if ($saved) {
+                                        $sessionsSaved++;
+                                    } else {
+                                        $sessionsSkipped++;
+                                    }
                                 }
                             }
                         }
@@ -211,8 +213,13 @@ class EventCinemaScraperService
         return $json;
     }
 
-    protected function extractCaptionType(array $attributes): ?string
+    /**
+     * @param array<int, mixed> $attributes
+     * @return list<string>
+     */
+    protected function extractCaptionTypes(array $attributes): array
     {
+        $types = [];
         foreach ($attributes as $attribute) {
             if (!is_array($attribute)) {
                 continue;
@@ -220,16 +227,16 @@ class EventCinemaScraperService
 
             $code = trim((string)($attribute['Code'] ?? ''));
 
-            if ($code === 'ENG SUBS') {
-                return 'English Subtitles';
-            }
-
-            if ($code === 'Open Captions') {
-                return 'Open Captions';
+            if ($code === 'CC') {
+                $types['Closed Captions'] = true;
+            } elseif ($code === 'ENG SUBS') {
+                $types['English Subtitles'] = true;
+            } elseif ($code === 'Open Captions') {
+                $types['Open Captions'] = true;
             }
         }
 
-        return null;
+        return array_keys($types);
     }
 
     /**
