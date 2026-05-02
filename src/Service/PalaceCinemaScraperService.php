@@ -83,8 +83,8 @@ class PalaceCinemaScraperService
             );
         }
 
-        $today = Date::today();
-        $cutoff = $today->addDays($days);
+        $today = Date::today()->format('Y-m-d');
+        $cutoff = Date::today()->addDays($days)->format('Y-m-d');
 
         $sourcesProcessed = 0;
         $requestsAttempted = 0;
@@ -181,8 +181,8 @@ class PalaceCinemaScraperService
                         continue;
                     }
 
-                    $sessionDate = Date::parseDate($startDateTime->format('Y-m-d'));
-                    if ($sessionDate < $today || $sessionDate >= $cutoff) {
+                    $sessionDateStr = $startDateTime->format('Y-m-d');
+                    if ($sessionDateStr < $today || $sessionDateStr >= $cutoff) {
                         continue;
                     }
 

@@ -79,8 +79,11 @@ class HoytsCinemaScraperService
         $movieIndex = $this->fetchMovieIndex();
         $io?->out(sprintf('  Indexed %d movies by vistaId.', count($movieIndex)));
 
-        $today = Date::today();
-        $cutoff = $today->addDays($days);
+        // Use ISO-date strings for the window check; lexical compare is
+        // unambiguous and avoids any Cake/Chronos Date comparison-operator
+        // quirks across PHP/Cake versions.
+        $today = Date::today()->format('Y-m-d');
+        $cutoff = Date::today()->addDays($days)->format('Y-m-d');
 
         $sourcesProcessed = 0;
         $requestsAttempted = 0;
@@ -128,8 +131,8 @@ class HoytsCinemaScraperService
                         continue;
                     }
 
-                    $sessionDate = Date::parseDate($startDateTime->format('Y-m-d'));
-                    if ($sessionDate < $today || $sessionDate >= $cutoff) {
+                    $sessionDateStr = $startDateTime->format('Y-m-d');
+                    if ($sessionDateStr < $today || $sessionDateStr >= $cutoff) {
                         continue;
                     }
 
@@ -196,16 +199,24 @@ class HoytsCinemaScraperService
     {
         $payload = $this->fetchJsonArray(self::MOVIES_URL);
 
+        // Hoyts sometimes lists multiple Vista codes per movie joined with commas
+        // (e.g. "HO00008129,HO00011223" for re-releases). Sessions reference one
+        // of those codes individually, so we register each piece as its own key.
         $index = [];
         foreach ($payload as $movie) {
             if (!is_array($movie)) {
                 continue;
             }
-            $vistaId = (string)($movie['vistaId'] ?? '');
-            if ($vistaId === '') {
+            $vistaIdRaw = (string)($movie['vistaId'] ?? '');
+            if ($vistaIdRaw === '') {
                 continue;
             }
-            $index[$vistaId] = $movie;
+            foreach (explode(',', $vistaIdRaw) as $piece) {
+                $piece = trim($piece);
+                if ($piece !== '') {
+                    $index[$piece] = $movie;
+                }
+            }
         }
 
         return $index;
