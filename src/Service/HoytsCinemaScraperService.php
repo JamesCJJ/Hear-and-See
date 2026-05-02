@@ -16,7 +16,7 @@ use Throwable;
 class HoytsCinemaScraperService
 {
     protected const MOVIES_URL = 'https://apim.hoyts.com.au/au/cinemaapi/api/movies';
-    protected const POSTER_BASE_URL = 'https://images.hoyts.com.au/';
+    protected const POSTER_BASE_URL = 'https://imgix.hoyts.com.au/';
 
     protected Table $cinemaSources;
     protected Table $movies;
