@@ -70,9 +70,123 @@ class TmdbPosterService
     }
 
     /**
-     * Search TMDB for the given title (and year, if known) and return the
-     * full poster URL of the best match. Returns null if no match found,
-     * the response is empty, or no result has a poster_path.
+     * Live-broadcast / non-feature signals. Titles containing any of these
+     * are not movies (they're filmed theatre, opera, ballet, festival
+     * placeholders) and TMDB does not index them - we'd only get a wrong
+     * fuzzy match. Skip cleanly.
+     */
+    protected const NON_FEATURE_SIGNALS = [
+        'NT Live',
+        'Met Opera',
+        'La Scala',
+        'Paris Opera Ballet',
+        'Opera di Roma',
+        'EXHIBITION ON SCREEN',
+        'FILM FESTIVAL',
+    ];
+
+    public function isLiveBroadcastEvent(string $title): bool
+    {
+        // Collapse internal whitespace so "NT  Live" with double space still
+        // matches "NT Live".
+        $normalized = preg_replace('/\s+/', ' ', trim($title)) ?? $title;
+        foreach (self::NON_FEATURE_SIGNALS as $signal) {
+            if (stripos($normalized, $signal) !== false) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Build a sequence of progressively-broader (title, year) search variants
+     * to try in order. The first variant that matches wins. Each variant
+     * fixes a specific reason exact-search failed:
+     *
+     *   1. Original title + release year                   (exact)
+     *   2. "(YYYY)" parsed from title -> use as the year   (re-releases of old films)
+     *   3. Strip festival prefix (e.g. "GER26 ")           (German Film Festival entries)
+     *   4. Strip parenthetical suffix                       (e.g. "(Encore)", "(1976)")
+     *   5. Strip "Nth Anniversary" suffix without year      (anniversary screenings)
+     *   6. Strip "Director's Cut / Re-release / Encore"     (alt cuts)
+     *
+     * Variants are deduped (same lowercased title+year never tried twice).
+     *
+     * @return list<array{title: string, year: ?int}>
+     */
+    public function buildSearchVariants(string $title, ?int $year): array
+    {
+        $variants = [];
+        $seen = [];
+        $add = function (string $t, ?int $y) use (&$variants, &$seen): void {
+            $t = trim($t);
+            if ($t === '') {
+                return;
+            }
+            $key = mb_strtolower($t) . '|' . ($y ?? '');
+            if (isset($seen[$key])) {
+                return;
+            }
+            $seen[$key] = true;
+            $variants[] = ['title' => $t, 'year' => $y];
+        };
+
+        // 1. Original
+        $add($title, $year);
+
+        // 2. "(YYYY)" suffix - use that year, strip from title
+        if (preg_match('/\s*\((\d{4})\)\s*$/', $title, $m)) {
+            $stripped = trim((string)preg_replace('/\s*\(\d{4}\)\s*$/', '', $title));
+            $add($stripped, (int)$m[1]);
+        }
+
+        // 3. Festival prefix like "GER26 ", "BFF26 ", "FFF24 " - 2-4 caps + 2 digits + space.
+        $noFest = preg_replace('/^[A-Z]{2,4}\d{2}\s+/', '', $title);
+        if ($noFest !== null && $noFest !== $title) {
+            $add($noFest, $year);
+            $add($noFest, null);
+        }
+
+        // 4. Strip generic parenthetical suffixes like "(Encore)", "(Director's Cut)"
+        $noParens = preg_replace('/\s*\([^)]*\)\s*$/', '', $title);
+        if ($noParens !== null && $noParens !== $title) {
+            $add($noParens, $year);
+            $add($noParens, null);
+        }
+
+        // 5. Strip "Nth Anniversary" suffix (with or without leading "-" or ":").
+        // Anniversaries are old films now showing, so the release_year on the
+        // row is the screening year, not the film's year - search without year.
+        $noAnniv = preg_replace('/\s*[-:]?\s+\d+(st|nd|rd|th)\s+Anniversary.*$/i', '', $title);
+        if ($noAnniv !== null && $noAnniv !== $title) {
+            $add($noAnniv, null);
+        }
+
+        // 6. Strip alt-cut markers - same reasoning as anniversaries
+        $noMarkers = preg_replace(
+            '/\s*[-:]?\s*(Director\'?s Cut|Re-?[Rr]elease|Encore).*$/i',
+            '',
+            $title
+        );
+        if ($noMarkers !== null && $noMarkers !== $title) {
+            $add($noMarkers, null);
+        }
+
+        // 7. Final fallback: original title with no year filter. Catches
+        // classic films being re-screened where release_year is the
+        // current screening year, not the film's actual year. The Jaccard
+        // title-compatibility check rejects fuzzy popular hits.
+        if ($year !== null) {
+            $add($title, null);
+        }
+
+        return $variants;
+    }
+
+    /**
+     * Search TMDB for the given title and year, returning the full poster URL
+     * of the best match. Tries multiple normalised variants of the title and
+     * skips known live-broadcast events (NT Live / Met Opera / etc.) up front.
      */
     public function findPosterUrl(string $title, ?int $year = null): ?string
     {
@@ -81,6 +195,22 @@ class TmdbPosterService
             return null;
         }
 
+        if ($this->isLiveBroadcastEvent($title)) {
+            return null;
+        }
+
+        foreach ($this->buildSearchVariants($title, $year) as $variant) {
+            $url = $this->searchTmdbOnce($variant['title'], $variant['year']);
+            if ($url !== null) {
+                return $url;
+            }
+        }
+
+        return null;
+    }
+
+    protected function searchTmdbOnce(string $title, ?int $year): ?string
+    {
         $query = ['query' => $title, 'include_adult' => 'false'];
         if ($year !== null && $year > 1800) {
             $query['year'] = (string)$year;
@@ -113,18 +243,74 @@ class TmdbPosterService
             return null;
         }
 
-        // Results are ordered by popularity. Take the first one with a poster_path.
+        // Pick the first result that (a) has a poster, and (b) whose title
+        // is similar enough to the search title to not be a wildly wrong
+        // fuzzy hit. TMDB returns popular results first, which can pick
+        // up unrelated films when the search term is a fragment of a
+        // longer popular title (e.g. "Prosecution" -> "Witness for the
+        // Prosecution"). We require Jaccard token overlap of >= 0.5.
         foreach ($results as $candidate) {
             if (!is_array($candidate)) {
                 continue;
             }
             $posterPath = trim((string)($candidate['poster_path'] ?? ''));
-            if ($posterPath !== '') {
-                return rtrim($this->imageBase, '/') . '/' . ltrim($posterPath, '/');
+            if ($posterPath === '') {
+                continue;
             }
+            $tmdbTitle = (string)($candidate['title'] ?? '');
+            if (!$this->titlesAreCompatible($title, $tmdbTitle)) {
+                continue;
+            }
+            return rtrim($this->imageBase, '/') . '/' . ltrim($posterPath, '/');
         }
 
         return null;
+    }
+
+    /**
+     * Returns true if the two titles look like they refer to the same film,
+     * using normalised-token Jaccard similarity. Used to reject false-positive
+     * TMDB matches where the search term is a fragment of a more popular
+     * unrelated title.
+     *
+     * Threshold of 0.5 was chosen so that:
+     *   - "Berlin Hero" vs "Race"           -> 0.0 reject
+     *   - "Prosecution" vs "Witness for the Prosecution" -> 0.25 reject
+     *   - "Top Gun Maverick" vs "Top Gun Maverick" -> 1.0 accept
+     *   - "Top Gun" vs "Top Gun Maverick"   -> 0.67 accept (legit prefix)
+     */
+    protected function titlesAreCompatible(string $a, string $b): bool
+    {
+        $tokensA = $this->tokenizeForCompare($a);
+        $tokensB = $this->tokenizeForCompare($b);
+        if ($tokensA === [] || $tokensB === []) {
+            return false;
+        }
+
+        $intersect = array_intersect($tokensA, $tokensB);
+        $union = array_unique(array_merge($tokensA, $tokensB));
+        if ($union === []) {
+            return false;
+        }
+        $jaccard = count($intersect) / count($union);
+        return $jaccard >= 0.5;
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function tokenizeForCompare(string $title): array
+    {
+        // Strip diacritics so "Sirāt" tokenizes the same as "Sirat" and
+        // "Málaga" the same as "Malaga". iconv with TRANSLIT//IGNORE
+        // gracefully drops anything it can't represent in ASCII.
+        $ascii = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $title);
+        if ($ascii === false) {
+            $ascii = $title;
+        }
+        $normalized = strtolower($ascii);
+        $normalized = preg_replace('/[^a-z0-9]+/', ' ', $normalized) ?? '';
+        return array_values(array_filter(explode(' ', $normalized), fn(string $t) => $t !== ''));
     }
 
     /**

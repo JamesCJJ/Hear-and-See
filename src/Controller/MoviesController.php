@@ -200,13 +200,22 @@ class MoviesController extends AppController
     }
 
     /**
-     * Resolve a poster URL for a movie. Returns the existing poster_url if
-     * it's already a usable http(s) URL; otherwise queries TMDB by title
-     * + release year, persists the result, and returns it.
+     * Read-only poster lookup for a movie. Returns the stored poster_url
+     * exactly as the latest scrape / TMDB-backfill saved it.
+     *
+     * This endpoint never contacts TMDB itself - that work happens at scrape
+     * time via TmdbPosterService::resolveAndPersist() and via the
+     * `bin/cake backfill_tmdb_posters` command. Doing it on every page
+     * visit would expose the app to TMDB rate limits under load.
      *
      * Response shape:
-     *   { "movie_id": 42, "title": "...", "poster_url": "https://...",
-     *     "source": "stored" | "tmdb" | "none" }
+     *   { "movie_id": 42,
+     *     "title": "...",
+     *     "poster_url": "https://..." | null,
+     *     "has_poster": true | false }
+     *
+     * If has_poster is false, the UI should render a placeholder. Run
+     * `bin/cake backfill_tmdb_posters` to fill in the gap.
      */
     public function poster(int $id): void
     {
@@ -221,27 +230,14 @@ class MoviesController extends AppController
 
         $service = new TmdbPosterService();
         $existing = (string)($movie->poster_url ?? '');
+        $hasPoster = $service->posterLooksUsable($existing);
 
-        if ($service->posterLooksUsable($existing)) {
-            $payload = [
-                'movie_id' => (int)$movie->id,
-                'title' => (string)$movie->title,
-                'poster_url' => $existing,
-                'source' => 'stored',
-            ];
-        } else {
-            $resolved = null;
-            if ($service->isConfigured()) {
-                $resolved = $service->resolveAndPersist($movie);
-            }
-
-            $payload = [
-                'movie_id' => (int)$movie->id,
-                'title' => (string)$movie->title,
-                'poster_url' => $resolved,
-                'source' => $resolved === null ? 'none' : 'tmdb',
-            ];
-        }
+        $payload = [
+            'movie_id' => (int)$movie->id,
+            'title' => (string)$movie->title,
+            'poster_url' => $hasPoster ? $existing : null,
+            'has_poster' => $hasPoster,
+        ];
 
         $this->viewBuilder()->setClassName('Json');
         $this->set('payload', $payload);
