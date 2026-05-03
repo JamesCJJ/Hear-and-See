@@ -18,6 +18,11 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/movies/{slug}', ['controller' => 'Movies', 'action' => 'view'])
             ->setPass(['slug']);
 
+        // Poster lookup endpoint - serves stored URL or queries TMDB on miss
+        $builder->connect('/movies/{id}/poster', ['controller' => 'Movies', 'action' => 'poster', '_ext' => 'json'])
+            ->setPass(['id'])
+            ->setPatterns(['id' => '\d+']);
+
         // Account and auth
         $builder->connect('/account', ['controller' => 'Users', 'action' => 'auth']);
         $builder->connect('/auth', ['controller' => 'Users', 'action' => 'auth']);

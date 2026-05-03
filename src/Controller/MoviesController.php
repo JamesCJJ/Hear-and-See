@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Service\TmdbPosterService;
 use Cake\Datasource\FactoryLocator;
 use Cake\Http\Exception\NotFoundException;
 use Cake\I18n\FrozenTime;
@@ -196,5 +197,54 @@ class MoviesController extends AppController
         $upcomingSessions = $this->getUpcomingSessionsForMovie((int)$movie['id'], 12);
 
         $this->set(compact('movie', 'upcomingSessions'));
+    }
+
+    /**
+     * Resolve a poster URL for a movie. Returns the existing poster_url if
+     * it's already a usable http(s) URL; otherwise queries TMDB by title
+     * + release year, persists the result, and returns it.
+     *
+     * Response shape:
+     *   { "movie_id": 42, "title": "...", "poster_url": "https://...",
+     *     "source": "stored" | "tmdb" | "none" }
+     */
+    public function poster(int $id): void
+    {
+        $this->request->allowMethod(['get']);
+
+        $movies = FactoryLocator::get('Table')->get('Movies');
+        $movie = $movies->find()->where(['id' => $id])->first();
+
+        if ($movie === null) {
+            throw new NotFoundException('Movie not found.');
+        }
+
+        $service = new TmdbPosterService();
+        $existing = (string)($movie->poster_url ?? '');
+
+        if ($service->posterLooksUsable($existing)) {
+            $payload = [
+                'movie_id' => (int)$movie->id,
+                'title' => (string)$movie->title,
+                'poster_url' => $existing,
+                'source' => 'stored',
+            ];
+        } else {
+            $resolved = null;
+            if ($service->isConfigured()) {
+                $resolved = $service->resolveAndPersist($movie);
+            }
+
+            $payload = [
+                'movie_id' => (int)$movie->id,
+                'title' => (string)$movie->title,
+                'poster_url' => $resolved,
+                'source' => $resolved === null ? 'none' : 'tmdb',
+            ];
+        }
+
+        $this->viewBuilder()->setClassName('Json');
+        $this->set('payload', $payload);
+        $this->viewBuilder()->setOption('serialize', 'payload');
     }
 }
