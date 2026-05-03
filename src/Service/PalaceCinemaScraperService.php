@@ -23,6 +23,7 @@ use Throwable;
 class PalaceCinemaScraperService
 {
     protected const MOVIE_DETAIL_URL = 'https://prod-api.palace-cinemas.workers.dev/movies/';
+    protected const POSTER_BASE_URL = 'https://www.palacecinemas.com.au/gcs/production-cms-storage-bucket/';
     protected const NEXT_START_TAG = 'id="__NEXT_DATA__" type="application/json">';
     protected const NEXT_END_TAG = '</script>';
 
@@ -344,7 +345,7 @@ class PalaceCinemaScraperService
             ->first();
 
         $heroImage = trim((string)($moviePayload['heroImage'] ?? ''));
-        $posterUrl = $heroImage;
+        $posterUrl = $heroImage === '' ? '' : self::POSTER_BASE_URL . ltrim($heroImage, '/');
 
         $data = [
             'source_chain' => 'Palace',
