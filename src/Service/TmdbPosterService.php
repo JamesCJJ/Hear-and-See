@@ -99,6 +99,41 @@ class TmdbPosterService
     }
 
     /**
+     * Returns true if the title looks like a festival-circuit entry
+     * (e.g. "GER26 22 Laps", "BFF24 Some Film"). Festival entries are
+     * the cluster of titles that consistently fail TMDB lookup because
+     * those films don't have wide releases. The UI can branch on this
+     * to show a festival-themed placeholder rather than a generic
+     * missing-poster image.
+     */
+    public function isFestivalEntry(string $title): bool
+    {
+        return (bool)preg_match('/^[A-Z]{2,4}\d{2}\s+/', trim($title));
+    }
+
+    /**
+     * Categorise what kind of placeholder a UI should show when a movie
+     * has no usable poster. Returns one of:
+     *   "poster"          - movie has a usable poster_url, no placeholder needed
+     *   "live_broadcast"  - filmed theatre/opera/ballet, never has a poster
+     *   "festival"        - festival-circuit entry, often won't have a poster
+     *   "missing"         - everything else - poster just hasn't been resolved yet
+     */
+    public function placeholderKindFor(string $title, ?string $posterUrl): string
+    {
+        if ($this->posterLooksUsable($posterUrl)) {
+            return 'poster';
+        }
+        if ($this->isLiveBroadcastEvent($title)) {
+            return 'live_broadcast';
+        }
+        if ($this->isFestivalEntry($title)) {
+            return 'festival';
+        }
+        return 'missing';
+    }
+
+    /**
      * Build a sequence of progressively-broader (title, year) search variants
      * to try in order. The first variant that matches wins. Each variant
      * fixes a specific reason exact-search failed:
@@ -308,6 +343,24 @@ class TmdbPosterService
         if ($ascii === false) {
             $ascii = $title;
         }
+
+        // Also strip the same release-context markers we strip when
+        // building search variants, so a title like "Das Boot - Director's
+        // Cut" tokenises identically to "Das Boot" - otherwise the
+        // extra "director / s / cut" tokens drag Jaccard below threshold
+        // and we reject what is actually the right film.
+        $ascii = (string)preg_replace('/^[A-Z]{2,4}\d{2}\s+/i', '', $ascii);
+        $ascii = (string)preg_replace(
+            '/\s*[-:]?\s*(Director\'?s Cut|Re-?[Rr]elease|Encore).*$/i',
+            '',
+            $ascii
+        );
+        $ascii = (string)preg_replace(
+            '/\s*[-:]?\s+\d+(st|nd|rd|th)\s+Anniversary.*$/i',
+            '',
+            $ascii
+        );
+
         $normalized = strtolower($ascii);
         $normalized = preg_replace('/[^a-z0-9]+/', ' ', $normalized) ?? '';
         return array_values(array_filter(explode(' ', $normalized), fn(string $t) => $t !== ''));
