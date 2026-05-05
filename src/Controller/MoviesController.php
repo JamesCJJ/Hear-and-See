@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Service\TmdbPosterService;
 use Cake\Datasource\FactoryLocator;
 use Cake\Http\Exception\NotFoundException;
 use Cake\I18n\FrozenTime;
@@ -58,10 +59,10 @@ class MoviesController extends AppController
             $captionTypes = array_values(array_unique(array_filter($captionTypes)));
             $cinemas = array_values(array_unique(array_filter($cinemas)));
 
-            $poster = trim((string)($movie->poster_url ?? ''));
-            if ($poster === '') {
-                $poster = 'posters/wicked.png';
-            }
+            $poster = (new TmdbPosterService())->posterUrlOrPlaceholder(
+                (string)($movie->title ?? ''),
+                (string)($movie->poster_url ?? '')
+            );
 
             $runtime = 'Unknown';
             $language = 'English';
@@ -196,5 +197,60 @@ class MoviesController extends AppController
         $upcomingSessions = $this->getUpcomingSessionsForMovie((int)$movie['id'], 12);
 
         $this->set(compact('movie', 'upcomingSessions'));
+    }
+
+    /**
+     * Read-only poster lookup for a movie. Returns the stored poster_url
+     * exactly as the latest scrape / TMDB-backfill saved it.
+     *
+     * This endpoint never contacts TMDB itself - that work happens at
+     * scrape time via TmdbPosterService::resolveAndPersist() and via the
+     * `bin/cake backfill_tmdb_posters` command. Doing it on every page
+     * visit would expose the app to TMDB rate limits under load.
+     *
+     * Response shape:
+     *   { "movie_id": 42,
+     *     "title": "...",
+     *     "poster_url": "https://..." | null,
+     *     "has_poster": true | false,
+     *     "placeholder_kind": "poster" | "festival" | "live_broadcast" | "missing" }
+     *
+     * placeholder_kind tells the UI which fallback graphic to render when
+     * has_poster is false:
+     *   - "festival"        - festival-circuit entry (e.g. "GER26 ..."); use
+     *                         a festival placeholder if you have one
+     *   - "live_broadcast"  - NT Live / Met Opera / etc.; broadcast graphic
+     *   - "missing"         - regular movie that just hasn't been backfilled
+     *                         yet; generic placeholder, will fix on next
+     *                         `bin/cake backfill_tmdb_posters` run
+     *   - "poster"          - movie has a usable poster, ignore placeholder
+     */
+    public function poster(int $id): void
+    {
+        $this->request->allowMethod(['get']);
+
+        $movies = FactoryLocator::get('Table')->get('Movies');
+        $movie = $movies->find()->where(['id' => $id])->first();
+
+        if ($movie === null) {
+            throw new NotFoundException('Movie not found.');
+        }
+
+        $service = new TmdbPosterService();
+        $existing = (string)($movie->poster_url ?? '');
+        $hasPoster = $service->posterLooksUsable($existing);
+        $title = (string)$movie->title;
+
+        $payload = [
+            'movie_id' => (int)$movie->id,
+            'title' => $title,
+            'poster_url' => $hasPoster ? $existing : null,
+            'has_poster' => $hasPoster,
+            'placeholder_kind' => $service->placeholderKindFor($title, $existing),
+        ];
+
+        $this->viewBuilder()->setClassName('Json');
+        $this->set('payload', $payload);
+        $this->viewBuilder()->setOption('serialize', 'payload');
     }
 }

@@ -118,4 +118,20 @@ return [
     'Contact' => [
         'adminEmail' => env('CONTACT_ADMIN_EMAIL', ''),
     ],
+
+    /*
+     * TMDB (The Movie Database) configuration. Used as a fallback poster
+     * source when a chain scraper does not produce a usable poster_url.
+     *
+     * `bearerToken` is the v4 API Read Access Token (recommended). If only
+     * a v3 API key is available, set `apiKey` instead and TmdbPosterService
+     * will fall back to it.
+     *
+     * Get a free key at https://www.themoviedb.org/settings/api
+     */
+    'Tmdb' => [
+        'bearerToken' => env('TMDB_BEARER_TOKEN', ''),
+        'apiKey' => env('TMDB_API_KEY', ''),
+        'imageBase' => 'https://image.tmdb.org/t/p/w500',
+    ],
 ];

@@ -18,6 +18,11 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/movies/{slug}', ['controller' => 'Movies', 'action' => 'view'])
             ->setPass(['slug']);
 
+        // Poster lookup endpoint - read-only, returns JSON
+        $builder->connect('/movies/{id}/poster', ['controller' => 'Movies', 'action' => 'poster'])
+            ->setPass(['id'])
+            ->setPatterns(['id' => '\d+']);
+
         // Account and auth
         $builder->connect('/account', ['controller' => 'Users', 'action' => 'auth']);
         $builder->connect('/auth', ['controller' => 'Users', 'action' => 'auth']);
