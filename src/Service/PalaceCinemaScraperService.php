@@ -344,13 +344,17 @@ class PalaceCinemaScraperService
             ])
             ->first();
 
-        $heroImage = trim((string)($moviePayload['heroImage'] ?? ''));
-        $posterUrl = $heroImage === '' ? '' : self::POSTER_BASE_URL . ltrim($heroImage, '/');
-
+        // Palace's `heroImage` field is a 1680x560 landscape banner, not a
+        // portrait poster sheet. Storing it in poster_url puts the wrong
+        // shape into a column the UI renders as a portrait card and
+        // bypasses the TMDB fallback (resolveAndPersist skips any URL that
+        // starts with http). So we leave poster_url empty for new Palace
+        // rows and let `bin/cake backfill_tmdb_posters` populate it from
+        // TMDB. Run with --refresh-all once to clear out legacy Palace
+        // banner URLs already in the DB.
         $data = [
             'source_chain' => 'Palace',
             'title' => $title,
-            'poster_url' => $posterUrl,
             'release_date' => $releaseDate,
             'release_year' => $releaseYear,
             'raw_payload' => json_encode(
@@ -360,12 +364,16 @@ class PalaceCinemaScraperService
         ];
 
         if ($existing) {
+            // Don't touch poster_url on existing rows; it's either already
+            // a TMDB URL (good, keep it) or a legacy Palace banner URL
+            // (cleaned up by `backfill_tmdb_posters --refresh-all`).
             $entity = $this->movies->patchEntity($existing, $data);
             return $this->movies->saveOrFail($entity);
         }
 
+        // New row: explicitly empty poster_url so backfill picks it up.
         $slug = $this->buildUniqueSlug($title, $releaseYear);
-        $entity = $this->movies->newEntity($data + ['slug' => $slug]);
+        $entity = $this->movies->newEntity($data + ['slug' => $slug, 'poster_url' => '']);
 
         return $this->movies->saveOrFail($entity);
     }
