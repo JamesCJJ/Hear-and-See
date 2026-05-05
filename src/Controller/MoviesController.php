@@ -59,10 +59,10 @@ class MoviesController extends AppController
             $captionTypes = array_values(array_unique(array_filter($captionTypes)));
             $cinemas = array_values(array_unique(array_filter($cinemas)));
 
-            $poster = trim((string)($movie->poster_url ?? ''));
-            if ($poster === '') {
-                $poster = 'posters/wicked.png';
-            }
+            $poster = (new TmdbPosterService())->posterUrlOrPlaceholder(
+                (string)($movie->title ?? ''),
+                (string)($movie->poster_url ?? '')
+            );
 
             $runtime = 'Unknown';
             $language = 'English';

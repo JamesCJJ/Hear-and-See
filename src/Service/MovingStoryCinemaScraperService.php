@@ -21,6 +21,15 @@ use Throwable;
  */
 class MovingStoryCinemaScraperService
 {
+    /**
+     * All four MovingStory cinemas (Classic, Lido, Cameo, Ritz) share a
+     * single imgix-backed CDN for movie posters. Their per-cinema domains
+     * (e.g. ritzcinemas.com.au) do not serve poster files - those return
+     * 404. Confirmed by inspecting what the public movie pages actually
+     * load.
+     */
+    protected const POSTER_CDN_BASE = 'https://movingstory-prod.imgix.net/';
+
     protected Table $cinemaSources;
     protected Table $movies;
     protected Table $movieSessions;
@@ -142,7 +151,7 @@ class MovingStoryCinemaScraperService
                         }
 
                         if ($movieEntity === null) {
-                            $movieEntity = $this->upsertMovie($moviePayload, $cinemaUrl);
+                            $movieEntity = $this->upsertMovie($moviePayload);
                         }
                         $moviesUpserted++;
 
@@ -243,7 +252,7 @@ class MovingStoryCinemaScraperService
     /**
      * @param array<string, mixed> $moviePayload
      */
-    protected function upsertMovie(array $moviePayload, string $cinemaUrl): object
+    protected function upsertMovie(array $moviePayload): object
     {
         $title = trim((string)($moviePayload['name'] ?? ''));
         if ($title === '') {
@@ -279,7 +288,7 @@ class MovingStoryCinemaScraperService
         if ($posterPath !== '') {
             $posterUrl = str_starts_with($posterPath, 'http')
                 ? $posterPath
-                : $cinemaUrl . '/' . ltrim($posterPath, '/');
+                : self::POSTER_CDN_BASE . ltrim($posterPath, '/');
         }
 
         $data = [

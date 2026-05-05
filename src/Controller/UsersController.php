@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Service\TmdbPosterService;
 use Cake\Datasource\FactoryLocator;
 use Cake\I18n\FrozenTime;
 use Cake\Routing\Router;
@@ -628,10 +629,10 @@ class UsersController extends AppController
                 return null;
             }
 
-            $poster = trim((string)($movie->poster_url ?? ''));
-            if ($poster === '') {
-                $poster = 'posters/wicked.png';
-            }
+            $poster = (new TmdbPosterService())->posterUrlOrPlaceholder(
+                (string)($movie->title ?? ''),
+                (string)($movie->poster_url ?? '')
+            );
 
             $nextSession = $movieSessions->find()
                 ->where([
@@ -734,10 +735,10 @@ class UsersController extends AppController
                     $dateLabel = $sessionStart->format('l');
                 }
 
-                $poster = trim((string)($row->movie->poster_url ?? ''));
-                if ($poster === '') {
-                    $poster = 'posters/wicked.png';
-                }
+                $poster = (new TmdbPosterService())->posterUrlOrPlaceholder(
+                    (string)($row->movie->title ?? ''),
+                    (string)($row->movie->poster_url ?? '')
+                );
 
                 $cinemaName = (string)($row->cinema_source->cinema_name ?? 'Unknown cinema');
                 $suburbOrState = trim((string)($row->cinema_source->state_code ?? ''));

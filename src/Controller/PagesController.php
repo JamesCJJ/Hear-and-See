@@ -17,6 +17,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Service\TmdbPosterService;
 use Cake\Core\Configure;
 use Cake\Http\Exception\ForbiddenException;
 use Cake\Http\Exception\NotFoundException;
@@ -129,10 +130,10 @@ class PagesController extends AppController
                 $captionTypes = array_values(array_unique(array_filter($captionTypes)));
                 $cinemas = array_values(array_unique(array_filter($cinemas)));
 
-                $poster = (string)($movie->poster_url ?? '');
-                if ($poster === '') {
-                    $poster = 'posters/wicked.png';
-                }
+                $poster = (new TmdbPosterService())->posterUrlOrPlaceholder(
+                    (string)($movie->title ?? ''),
+                    (string)($movie->poster_url ?? '')
+                );
 
                 $nextSessionStr = 'TBA';
                 if ($nextSession) {
@@ -193,10 +194,10 @@ class PagesController extends AppController
                     $dateStr = $date->format('l');
                 }
 
-                $poster = (string)($session->movie->poster_url ?? '');
-                if ($poster === '') {
-                    $poster = 'posters/wicked.png';
-                }
+                $poster = (new TmdbPosterService())->posterUrlOrPlaceholder(
+                    (string)($session->movie->title ?? ''),
+                    (string)($session->movie->poster_url ?? '')
+                );
 
                 $recentSessions[] = [
                     'movie' => (string)$session->movie->title,

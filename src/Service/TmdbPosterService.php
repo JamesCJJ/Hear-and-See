@@ -134,6 +134,28 @@ class TmdbPosterService
     }
 
     /**
+     * Returns the relative path (under webroot/) of the SVG placeholder
+     * to use for a movie. If the movie already has a usable poster URL,
+     * pass that URL through unchanged. Otherwise pick a placeholder based
+     * on the title (festival / live broadcast / generic missing).
+     *
+     * Templates and controllers should prefer this over hardcoding a
+     * specific placeholder filename.
+     */
+    public function posterUrlOrPlaceholder(string $title, ?string $posterUrl): string
+    {
+        $kind = $this->placeholderKindFor($title, $posterUrl);
+        if ($kind === 'poster') {
+            return (string)$posterUrl;
+        }
+        return match ($kind) {
+            'festival' => 'posters/placeholder-festival.svg',
+            'live_broadcast' => 'posters/placeholder-live-broadcast.svg',
+            default => 'posters/placeholder-missing.svg',
+        };
+    }
+
+    /**
      * Build a sequence of progressively-broader (title, year) search variants
      * to try in order. The first variant that matches wins. Each variant
      * fixes a specific reason exact-search failed:

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 750" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Film festival placeholder">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f0a3a"/>
+      <stop offset="1" stop-color="#0d041d"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.4" r="0.7">
+      <stop offset="0" stop-color="#7b3ae0" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#7b3ae0" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="500" height="750" fill="url(#bg)"/>
+  <rect width="500" height="750" fill="url(#glow)"/>
+  <g transform="translate(250 290)">
+    <circle cx="0" cy="0" r="78" fill="none" stroke="#f3c14a" stroke-width="6"/>
+    <circle cx="0" cy="0" r="14" fill="#f3c14a"/>
+    <circle cx="0" cy="-46" r="14" fill="#f3c14a"/>
+    <circle cx="0" cy="46" r="14" fill="#f3c14a"/>
+    <circle cx="-46" cy="0" r="14" fill="#f3c14a"/>
+    <circle cx="46" cy="0" r="14" fill="#f3c14a"/>
+    <circle cx="-32" cy="-32" r="10" fill="#f3c14a"/>
+    <circle cx="32" cy="-32" r="10" fill="#f3c14a"/>
+    <circle cx="-32" cy="32" r="10" fill="#f3c14a"/>
+    <circle cx="32" cy="32" r="10" fill="#f3c14a"/>
+  </g>
+  <text x="250" y="450" text-anchor="middle" font-family="'Helvetica Neue',Helvetica,Arial,sans-serif" font-size="42" font-weight="700" fill="#fafafa" letter-spacing="6">FESTIVAL</text>
+  <text x="250" y="490" text-anchor="middle" font-family="'Helvetica Neue',Helvetica,Arial,sans-serif" font-size="18" font-weight="400" fill="#c8b6e8" letter-spacing="3">FILM ENTRY</text>
+  <text x="250" y="650" text-anchor="middle" font-family="'Helvetica Neue',Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#7e6ba0" letter-spacing="2">No poster supplied by festival</text>
+</svg>

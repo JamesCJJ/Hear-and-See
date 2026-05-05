@@ -53,3 +53,4 @@ yarn-error.log
 
 # Local-only dev scripts (scraper dry-run harness etc.)
 /scripts/
+/setup_server.sh
