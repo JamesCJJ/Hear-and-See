@@ -293,6 +293,79 @@ a.button.db-danger-btn:hover,
 .ca-nav-link:hover,
 .ca-nav-link.active { background: var(--gray-100); color: var(--gray-900); }
 
+
+/* View and accessibility preferences in the global header */
+.ca-nav-preferences {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.ca-pref-btn,
+.ca-contrast-toggle {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--gray-300);
+    background: #fff;
+    color: var(--gray-700);
+    font-size: .82rem;
+    font-weight: 800;
+    line-height: 1;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .15s ease, border-color .15s ease, color .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+
+.ca-pref-btn:hover,
+.ca-pref-btn:focus-visible,
+.ca-contrast-toggle:hover,
+.ca-contrast-toggle:focus-visible {
+    background: var(--gray-100);
+    border-color: var(--gray-500);
+    color: var(--gray-900);
+    text-decoration: none;
+}
+
+.ca-pref-btn:focus-visible,
+.ca-contrast-toggle:focus-visible {
+    outline: 3px solid rgba(246, 206, 40, 0.45);
+    outline-offset: 2px;
+}
+
+.ca-pref-btn.is-active,
+.ca-contrast-toggle.is-active {
+    background: var(--gray-900);
+    border-color: var(--gray-900);
+    color: #fff;
+}
+
+.ca-pref-btn-lite {
+    background: var(--brand-yellow, #f6ce28);
+    border-color: rgba(160, 129, 20, 0.26);
+    color: #2d2608;
+}
+
+.ca-pref-btn-lite:hover,
+.ca-pref-btn-lite:focus-visible {
+    background: var(--brand-yellow-strong, #ddb813);
+    border-color: rgba(160, 129, 20, 0.4);
+    color: #2d2608;
+}
+
+.ca-pref-btn-lite.is-active {
+    background: #2d2608;
+    border-color: #2d2608;
+    color: var(--brand-yellow, #f6ce28);
+}
+
 /* ── Footer ───────────────────────────────────────────────── */
 .ca-footer {
     background: #fff;
@@ -1083,6 +1156,8 @@ a.button.db-danger-btn:hover,
         width: 100%;
     }
     .ca-nav-search { display: none; }
+    .ca-nav-inner { gap: 12px; height: auto; min-height: 60px; padding-top: 10px; padding-bottom: 10px; }
+    .ca-nav-preferences { order: 3; width: 100%; }
     .ca-nav-links .ca-nav-link { padding: 6px 10px; font-size: .82rem; }
     .ca-movie-grid { grid-template-columns: repeat(3, 1fr); }
 }
@@ -1323,6 +1398,170 @@ a.button.db-danger-btn:hover,
 .ca-about-tagline {
     margin-top: 12px;
     color: #0d1b3e !important;
+}
+
+/* ── High contrast mode ──────────────────────────────────────
+   Enabled by localStorage key ca_high_contrast = "on". */
+html.ca-high-contrast {
+    color-scheme: dark;
+}
+
+html.ca-high-contrast body,
+html.ca-high-contrast .ca-page {
+    background: #000 !important;
+    color: #fff !important;
+}
+
+html.ca-high-contrast a {
+    color: #ffea00 !important;
+}
+
+html.ca-high-contrast :focus-visible {
+    outline: 4px solid #ffea00 !important;
+    outline-offset: 3px !important;
+}
+
+html.ca-high-contrast .ca-nav,
+html.ca-high-contrast .ca-footer,
+html.ca-high-contrast .ca-page > .container > form,
+html.ca-high-contrast .ca-movie-card,
+html.ca-high-contrast .ca-sidebar,
+html.ca-high-contrast .ca-cinema-card,
+html.ca-high-contrast .ca-empty-state,
+html.ca-high-contrast .mv-body,
+html.ca-high-contrast .mv-sessions,
+html.ca-high-contrast .mv-cinema-block,
+html.ca-high-contrast .db-page,
+html.ca-high-contrast .db-sidebar,
+html.ca-high-contrast .db-main,
+html.ca-high-contrast .db-section,
+html.ca-high-contrast .db-topbar,
+html.ca-high-contrast .db-stat-card,
+html.ca-high-contrast .db-next-card,
+html.ca-high-contrast .db-overview-block,
+html.ca-high-contrast .db-movie-card,
+html.ca-high-contrast .db-session-row,
+html.ca-high-contrast .db-alert-card,
+html.ca-high-contrast .db-settings-card,
+html.ca-high-contrast .adb-panel,
+html.ca-high-contrast .adb-queue-card,
+html.ca-high-contrast .adb-alert-card,
+html.ca-high-contrast .adb-member-card,
+html.ca-high-contrast .auth-card,
+html.ca-high-contrast .contact-card,
+html.ca-high-contrast .message {
+    background: #000 !important;
+    color: #fff !important;
+    border-color: #fff !important;
+    box-shadow: none !important;
+}
+
+html.ca-high-contrast .ca-logo-name,
+html.ca-high-contrast .ca-page-header h1,
+html.ca-high-contrast .ca-page-header p,
+html.ca-high-contrast .ca-toolbar-count,
+html.ca-high-contrast .ca-movie-card-title,
+html.ca-high-contrast .ca-movie-card-title a,
+html.ca-high-contrast .ca-movie-card-meta,
+html.ca-high-contrast .ca-footer-col-heading,
+html.ca-high-contrast .ca-footer-col a,
+html.ca-high-contrast .ca-sidebar-label,
+html.ca-high-contrast .ca-checkbox-item,
+html.ca-high-contrast .mv-title,
+html.ca-high-contrast .mv-synopsis,
+html.ca-high-contrast .mv-credit-label,
+html.ca-high-contrast .mv-credit-value,
+html.ca-high-contrast .db-brand-name,
+html.ca-high-contrast .db-brand-tag,
+html.ca-high-contrast .db-nav-item,
+html.ca-high-contrast .db-section-title,
+html.ca-high-contrast .db-section-sub,
+html.ca-high-contrast .db-welcome-heading,
+html.ca-high-contrast .db-welcome-sub,
+html.ca-high-contrast .db-stat-value,
+html.ca-high-contrast .db-stat-label,
+html.ca-high-contrast .db-block-title,
+html.ca-high-contrast .db-movie-card-title,
+html.ca-high-contrast .db-user-name,
+html.ca-high-contrast .db-user-email,
+html.ca-high-contrast .adb-stat-label,
+html.ca-high-contrast .adb-stat-foot {
+    color: #fff !important;
+}
+
+html.ca-high-contrast input,
+html.ca-high-contrast select,
+html.ca-high-contrast textarea,
+html.ca-high-contrast .ca-nav-search-input,
+html.ca-high-contrast .ca-sort-select,
+html.ca-high-contrast .ca-sidebar-search {
+    background: #000 !important;
+    color: #fff !important;
+    border-color: #fff !important;
+}
+
+html.ca-high-contrast input::placeholder,
+html.ca-high-contrast textarea::placeholder {
+    color: #d6d6d6 !important;
+}
+
+html.ca-high-contrast .ca-btn,
+html.ca-high-contrast .button,
+html.ca-high-contrast a.button,
+html.ca-high-contrast button,
+html.ca-high-contrast input[type='submit'],
+html.ca-high-contrast .ca-nav-link,
+html.ca-high-contrast .ca-pref-btn,
+html.ca-high-contrast .ca-contrast-toggle,
+html.ca-high-contrast .ca-view-btn,
+html.ca-high-contrast .ca-sidebar-apply,
+html.ca-high-contrast .ca-date-btn,
+html.ca-high-contrast .db-back-home,
+html.ca-high-contrast .db-topbar-back,
+html.ca-high-contrast .db-topbar-logout,
+html.ca-high-contrast .db-logout {
+    background: #000 !important;
+    color: #ffea00 !important;
+    border-color: #ffea00 !important;
+    box-shadow: none !important;
+}
+
+html.ca-high-contrast .ca-btn:hover,
+html.ca-high-contrast .button:hover,
+html.ca-high-contrast a.button:hover,
+html.ca-high-contrast button:hover,
+html.ca-high-contrast input[type='submit']:hover,
+html.ca-high-contrast .ca-nav-link:hover,
+html.ca-high-contrast .ca-nav-link.active,
+html.ca-high-contrast .ca-pref-btn:hover,
+html.ca-high-contrast .ca-pref-btn.is-active,
+html.ca-high-contrast .ca-contrast-toggle:hover,
+html.ca-high-contrast .ca-contrast-toggle.is-active,
+html.ca-high-contrast .ca-view-btn:hover,
+html.ca-high-contrast .ca-view-btn.active,
+html.ca-high-contrast .ca-date-btn:hover,
+html.ca-high-contrast .ca-date-btn.active,
+html.ca-high-contrast .db-nav-item:hover,
+html.ca-high-contrast .db-nav-item.is-active {
+    background: #ffea00 !important;
+    color: #000 !important;
+    border-color: #ffea00 !important;
+}
+
+html.ca-high-contrast .ca-badge,
+html.ca-high-contrast .caption-badge-db,
+html.ca-high-contrast .db-status-pill,
+html.ca-high-contrast .adb-role-pill {
+    background: #ffea00 !important;
+    color: #000 !important;
+    border-color: #ffea00 !important;
+}
+
+html.ca-high-contrast .ca-movie-poster-placeholder,
+html.ca-high-contrast .mv-poster-placeholder {
+    background: #111 !important;
+    color: #fff !important;
+    border: 1px solid #fff !important;
 }
 
 /* ── Utilities ────────────────────────────────────────────── */

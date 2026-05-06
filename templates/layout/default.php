@@ -6,6 +6,7 @@
 $pageTitle = $this->fetch('title') ?: 'CinemaAccess';
 $metaDescription = trim((string)$this->fetch('metaDescription'));
 $currentPath = $this->request->getPath();
+$liteViewUrl = 'https://hearandsee.com.au/';
 
 if ($metaDescription === '') {
     $metaDescription = 'Find accessible cinema sessions near you. Browse movies with open captions, closed captions, and audio description.';
@@ -25,15 +26,25 @@ $navLinks = [
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= h($pageTitle) ?></title>
     <meta name="description" content="<?= h($metaDescription) ?>">
+    <script>
+        (function () {
+            try {
+                if (window.localStorage && window.localStorage.getItem('ca_high_contrast') === 'on') {
+                    document.documentElement.classList.add('ca-high-contrast');
+                }
+            } catch (e) {}
+        }());
+    </script>
     <?= $this->Html->meta('icon') ?>
 
     <?= $this->Html->css(['normalize.min', 'cinemaaccess']) ?>
 
     <?= $this->fetch('meta') ?>
     <?= $this->fetch('css') ?>
+    <?= $this->Html->css('accessibility') ?>
     <?= $this->fetch('script') ?>
 </head>
-<body>
+<body data-ca-path="<?= h($currentPath) ?>">
 
 <!-- Navigation -->
 <nav class="ca-nav" aria-label="Site navigation">
@@ -59,6 +70,27 @@ $navLinks = [
                 value="<?= h($this->request->getQuery('q', '')) ?>"
             >
         </form>
+
+        <div class="ca-nav-preferences" aria-label="View and accessibility preferences">
+            <button
+                type="button"
+                class="ca-pref-btn"
+                data-ca-view-preference="full"
+                aria-pressed="true"
+            >Full View</button>
+            <a
+                href="<?= h($liteViewUrl) ?>"
+                class="ca-pref-btn ca-pref-btn-lite"
+                data-ca-view-preference="lite"
+                aria-pressed="false"
+            >Lite View</a>
+            <button
+                type="button"
+                class="ca-contrast-toggle"
+                data-ca-high-contrast
+                aria-pressed="false"
+            >High contrast</button>
+        </div>
 
         <nav class="ca-nav-links" aria-label="Primary navigation">
             <?php foreach ($navLinks as $link): ?>
