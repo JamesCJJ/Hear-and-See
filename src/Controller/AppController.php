@@ -45,16 +45,31 @@ class AppController extends Controller
 
         $currentUserSavedMovieSlugs = [];
         if (!empty($authUser['id'])) {
-            $dashboardBuckets = $this->request->getSession()->read('Dashboard');
-            $userBucket = is_array($dashboardBuckets)
-                ? ($dashboardBuckets[(int)$authUser['id']] ?? [])
-                : [];
+            try {
+                $savedMoviesTable = \Cake\Datasource\FactoryLocator::get('Table')->get('UserSavedMovies');
+                $rows = $savedMoviesTable->find()
+                    ->contain(['Movies'])
+                    ->where(['UserSavedMovies.user_id' => (int)$authUser['id']])
+                    ->all()
+                    ->toList();
 
-            if (is_array($userBucket) && !empty($userBucket['savedSlugs']) && is_array($userBucket['savedSlugs'])) {
-                $currentUserSavedMovieSlugs = array_values(array_filter(
-                    $userBucket['savedSlugs'],
-                    fn ($slug) => is_string($slug) && $slug !== ''
-                ));
+                foreach ($rows as $row) {
+                    if (!empty($row->movie) && is_string($row->movie->slug) && $row->movie->slug !== '') {
+                        $currentUserSavedMovieSlugs[] = (string)$row->movie->slug;
+                    }
+                }
+            } catch (\Throwable) {
+                $dashboardBuckets = $this->request->getSession()->read('Dashboard');
+                $userBucket = is_array($dashboardBuckets)
+                    ? ($dashboardBuckets[(int)$authUser['id']] ?? [])
+                    : [];
+
+                if (is_array($userBucket) && !empty($userBucket['savedSlugs']) && is_array($userBucket['savedSlugs'])) {
+                    $currentUserSavedMovieSlugs = array_values(array_filter(
+                        $userBucket['savedSlugs'],
+                        fn ($slug) => is_string($slug) && $slug !== ''
+                    ));
+                }
             }
         }
 

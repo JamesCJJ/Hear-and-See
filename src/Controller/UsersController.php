@@ -3,10 +3,12 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Mailer\UserNotificationMailer;
 use App\Service\TmdbPosterService;
 use App\Service\UserPreferenceService;
 use Cake\Datasource\FactoryLocator;
 use Cake\I18n\FrozenTime;
+use Cake\Log\Log;
 use Cake\Routing\Router;
 
 class UsersController extends AppController
@@ -122,7 +124,7 @@ class UsersController extends AppController
 
                 $this->Flash->error('Invalid email or password, please try again.');
             } elseif ($formType === 'forgot') {
-                $email = (string)$this->request->getData('email', '');
+                $email = trim((string)$this->request->getData('email', ''));
 
                 $user = $this->Users->find()
                     ->where(['email' => $email])
@@ -135,14 +137,23 @@ class UsersController extends AppController
 
                     if ($this->Users->save($user)) {
                         $resetUrl = Router::url(['controller' => 'Users', 'action' => 'resetPassword', $token], true);
-                        $this->Flash->success('Password reset link (normally emailed): ' . $resetUrl);
+
+                        try {
+                            (new UserNotificationMailer('default'))->send('passwordReset', [$user, $resetUrl]);
+                        } catch (\Throwable $e) {
+                            Log::warning('Password reset email failed for user #' . (string)$user->id . ': ' . $e->getMessage(), [
+                                'scope' => ['email', 'password_reset'],
+                            ]);
+                        }
                     } else {
-                        $this->Flash->error('Unable to generate reset link. Please try again.');
+                        Log::warning('Unable to save password reset token for ' . $email, [
+                            'scope' => ['email', 'password_reset'],
+                        ]);
                     }
-                } else {
-                    $this->Flash->error('If that email exists, a reset link has been generated.');
                 }
 
+                // Do not reveal whether the address exists.
+                $this->Flash->success('If that email exists, a password reset link has been sent.');
                 $mode = 'login';
             }
         }
@@ -360,19 +371,49 @@ class UsersController extends AppController
         }
 
         $userId = (int)$authUser['id'];
-        $slugs = $this->readSavedSlugs($session, $userId);
-        if (in_array($slug, $slugs, true)) {
-            $this->Flash->success(
-                '"' . $this->savedMovieDisplayTitle($slug) . '" is already in your saved movies.'
-            );
-            return $this->redirect($this->safeRedirectTarget());
-        }
 
-        $slugs[] = $slug;
-        $this->writeSavedSlugs($session, $userId, $slugs);
-        $this->Flash->success(
-            'Saved "' . $this->savedMovieDisplayTitle($slug) . '" — open your dashboard to see it in Saved movies.'
-        );
+        try {
+            $moviesTable = FactoryLocator::get('Table')->get('Movies');
+            $savedMoviesTable = FactoryLocator::get('Table')->get('UserSavedMovies');
+
+            $movie = $moviesTable->find()
+                ->select(['id', 'title', 'slug'])
+                ->where(['slug' => $slug])
+                ->first();
+
+            if (!$movie) {
+                $this->Flash->error('That title could not be saved.');
+                return $this->redirect($this->safeRedirectTarget());
+            }
+
+            $exists = $savedMoviesTable->exists([
+                'user_id' => $userId,
+                'movie_id' => (int)$movie->id,
+            ]);
+
+            if ($exists) {
+                $this->Flash->success('"' . (string)$movie->title . '" is already in your saved movies.');
+                return $this->redirect($this->safeRedirectTarget());
+            }
+
+            $row = $savedMoviesTable->newEmptyEntity();
+            $row->user_id = $userId;
+            $row->movie_id = (int)$movie->id;
+            $row->created = date('Y-m-d H:i:s');
+            $row->modified = date('Y-m-d H:i:s');
+
+            if (!$savedMoviesTable->save($row)) {
+                $this->Flash->error('Unable to save that movie. Please try again.');
+                return $this->redirect($this->safeRedirectTarget());
+            }
+
+            $this->Flash->success(
+                'Saved "' . (string)$movie->title . '" — open your dashboard to see it in Saved movies.'
+            );
+        } catch (\Throwable $e) {
+            Log::warning('Save movie failed: ' . $e->getMessage(), ['scope' => ['saved_movies']]);
+            $this->Flash->error('Unable to save that movie. Please make sure the database update has been applied.');
+        }
 
         return $this->redirect($this->safeRedirectTarget());
     }
@@ -387,22 +428,43 @@ class UsersController extends AppController
 
         $userId = (int)$authUser['id'];
         $slug = (string)$this->request->getData('slug');
-        if ($slug === '' || !$this->isAllowedSavedSlug($slug)) {
+        if ($slug === '') {
             $this->Flash->error('That title could not be removed.');
             return $this->redirect('/dashboard#saved');
         }
 
-        $slugs = $this->readSavedSlugs($session, $userId);
-        if (!in_array($slug, $slugs, true)) {
-            $this->Flash->error('That title is not in your saved list.');
-            return $this->redirect('/dashboard#saved');
+        try {
+            $moviesTable = FactoryLocator::get('Table')->get('Movies');
+            $savedMoviesTable = FactoryLocator::get('Table')->get('UserSavedMovies');
+
+            $movie = $moviesTable->find()
+                ->select(['id', 'title', 'slug'])
+                ->where(['slug' => $slug])
+                ->first();
+
+            if (!$movie) {
+                $this->Flash->error('That title could not be removed.');
+                return $this->redirect('/dashboard#saved');
+            }
+
+            $row = $savedMoviesTable->find()
+                ->where([
+                    'user_id' => $userId,
+                    'movie_id' => (int)$movie->id,
+                ])
+                ->first();
+
+            if (!$row) {
+                $this->Flash->error('That title is not in your saved list.');
+                return $this->redirect('/dashboard#saved');
+            }
+
+            $savedMoviesTable->delete($row);
+            $this->Flash->success('You have successfully removed "' . (string)$movie->title . '" from your saved movies.');
+        } catch (\Throwable $e) {
+            Log::warning('Remove saved movie failed: ' . $e->getMessage(), ['scope' => ['saved_movies']]);
+            $this->Flash->error('Unable to remove that movie. Please try again.');
         }
-
-        $slugs = array_values(array_filter($slugs, fn ($s) => $s !== $slug));
-        $this->writeSavedSlugs($session, $userId, $slugs);
-
-        $displayTitle = $this->savedMovieDisplayTitle($slug);
-        $this->Flash->success('You have successfully removed "' . $displayTitle . '" from your saved movies.');
 
         return $this->redirect('/dashboard#saved');
     }
@@ -668,20 +730,39 @@ class UsersController extends AppController
      */
     private function readSavedSlugs($session, int $userId): array
     {
-        $bucket = $this->readUserDashboardBucket($session, $userId);
-        if ($bucket === null || !array_key_exists('savedSlugs', $bucket)) {
+        if ($userId <= 0) {
             return [];
         }
 
-        $saved = $bucket['savedSlugs'];
-        if (!is_array($saved)) {
-            return [];
-        }
+        try {
+            $savedMoviesTable = FactoryLocator::get('Table')->get('UserSavedMovies');
+            $rows = $savedMoviesTable->find()
+                ->contain(['Movies'])
+                ->where(['UserSavedMovies.user_id' => $userId])
+                ->orderByDesc('UserSavedMovies.created')
+                ->all()
+                ->toList();
 
-        return array_values(array_filter(
-            $saved,
-            fn ($s) => is_string($s) && $this->isAllowedSavedSlug($s)
-        ));
+            $slugs = [];
+            foreach ($rows as $row) {
+                if (!empty($row->movie) && is_string($row->movie->slug) && $row->movie->slug !== '') {
+                    $slugs[] = (string)$row->movie->slug;
+                }
+            }
+
+            return array_values(array_unique($slugs));
+        } catch (\Throwable) {
+            // Safe fallback for users who saved movies before the database-backed table was added.
+            $bucket = $this->readUserDashboardBucket($session, $userId);
+            if ($bucket === null || !array_key_exists('savedSlugs', $bucket) || !is_array($bucket['savedSlugs'])) {
+                return [];
+            }
+
+            return array_values(array_filter(
+                $bucket['savedSlugs'],
+                fn ($s) => is_string($s) && $this->isAllowedSavedSlug($s)
+            ));
+        }
     }
 
     /**
@@ -694,7 +775,30 @@ class UsersController extends AppController
             $slugs,
             fn ($s) => is_string($s) && $this->isAllowedSavedSlug($s)
         )));
-        $this->mergeUserDashboardBucket($session, $userId, ['savedSlugs' => $clean]);
+
+        try {
+            $moviesTable = FactoryLocator::get('Table')->get('Movies');
+            $savedMoviesTable = FactoryLocator::get('Table')->get('UserSavedMovies');
+
+            $movieRows = $moviesTable->find()
+                ->select(['id', 'slug'])
+                ->where(['slug IN' => $clean ?: ['__none__']])
+                ->all()
+                ->toList();
+
+            $savedMoviesTable->deleteAll(['user_id' => $userId]);
+
+            foreach ($movieRows as $movie) {
+                $row = $savedMoviesTable->newEmptyEntity();
+                $row->user_id = $userId;
+                $row->movie_id = (int)$movie->id;
+                $row->created = date('Y-m-d H:i:s');
+                $row->modified = date('Y-m-d H:i:s');
+                $savedMoviesTable->save($row);
+            }
+        } catch (\Throwable) {
+            $this->mergeUserDashboardBucket($session, $userId, ['savedSlugs' => $clean]);
+        }
     }
 
     /**

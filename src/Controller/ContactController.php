@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Mailer\ContactMailer;
+use App\Mailer\UserNotificationMailer;
 use Cake\Core\Configure;
 use Cake\Log\Log;
 
@@ -56,6 +57,15 @@ class ContactController extends AppController
             try {
                 $mailer = new ContactMailer('default');
                 $mailer->send('inquiry', [$payload]);
+
+                try {
+                    (new UserNotificationMailer('default'))->send('contactConfirmation', [$payload]);
+                } catch (\Throwable $confirmationError) {
+                    Log::warning('Contact confirmation email failed: ' . $confirmationError->getMessage(), [
+                        'scope' => ['contact', 'email'],
+                    ]);
+                }
+
                 $this->Flash->success(
                     'Thank you. Your message has been sent. We will get back to you soon.'
                 );

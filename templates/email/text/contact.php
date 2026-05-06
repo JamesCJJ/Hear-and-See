@@ -14,7 +14,7 @@ Name: <?= h($name) ?>
 Email: <?= h($email) ?>
 
 <?php if ($phone !== '') : ?>
-Phone: <?= h($phone) ?>
+    Phone: <?= h($phone) ?>
 
 <?php endif; ?>
 Subject: <?= h($subject) ?>
