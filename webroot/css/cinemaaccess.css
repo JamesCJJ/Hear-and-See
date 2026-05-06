@@ -1417,8 +1417,6 @@ html.ca-high-contrast a {
 }
 
 html.ca-high-contrast :focus-visible {
-    outline: 4px solid #ffea00 !important;
-    outline-offset: 3px !important;
 }
 
 html.ca-high-contrast .ca-nav,
@@ -1584,3 +1582,56 @@ html.ca-high-contrast .mv-poster-placeholder {
 .message.error   { background: #fee2e2; color: #991b1b; }
 .message.warning { background: #fef3c7; color: #92400e; }
 .message.info    { background: #dbeafe; color: #1e40af; }
+
+
+/* Header search stability patch
+   Prevents the global search from collapsing when preference/nav buttons are visible. */
+.ca-nav-search {
+    flex: 0 1 clamp(280px, 22vw, 430px);
+    width: clamp(280px, 22vw, 430px);
+    min-width: 280px;
+    max-width: 430px;
+}
+
+.ca-nav-search-input {
+    min-height: 42px;
+    padding-right: 42px;
+    color: var(--gray-900);
+    caret-color: var(--brand-yellow-strong);
+    opacity: 1;
+}
+
+.ca-nav-search-input::placeholder {
+    opacity: 1;
+}
+
+@media (min-width: 1101px) {
+    .ca-logo,
+    .ca-nav-preferences,
+    .ca-nav-links {
+        flex: 0 0 auto;
+    }
+}
+
+@media (max-width: 1250px) {
+    .ca-nav-search {
+        flex-basis: 280px;
+        width: 280px;
+        min-width: 260px;
+    }
+}
+
+@media (max-width: 1100px) {
+    .ca-nav-search {
+        flex: 1 1 100%;
+        width: 100%;
+        min-width: 100%;
+        max-width: none;
+        order: 2;
+    }
+
+    .ca-nav-preferences,
+    .ca-nav-links {
+        order: 3;
+    }
+}

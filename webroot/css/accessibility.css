@@ -1289,3 +1289,365 @@ html.ca-high-contrast :where(
         border-color .2s ease,
         color .2s ease !important;
 }
+
+
+/* ============================================================
+   Header search usability patch
+   Fixes the high-contrast nav search shrinking to icon-only width
+   and ensures typed search text/caret remain visible.
+   ============================================================ */
+html.ca-high-contrast .ca-nav-inner {
+    gap: 14px !important;
+}
+
+html.ca-high-contrast .ca-nav-search {
+    flex: 0 1 clamp(280px, 22vw, 430px) !important;
+    width: clamp(280px, 22vw, 430px) !important;
+    min-width: 280px !important;
+    max-width: 430px !important;
+    position: relative !important;
+}
+
+html.ca-high-contrast .ca-nav-search-input,
+html.ca-high-contrast .ca-nav-search input[type='search'] {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 44px !important;
+    padding: 10px 42px 10px 44px !important;
+    background: #05070a !important;
+    color: var(--hc-text) !important;
+    caret-color: var(--hc-accent) !important;
+    border: 2px solid var(--hc-border-strong) !important;
+    border-radius: 999px !important;
+    font-size: 1rem !important;
+    font-weight: 700 !important;
+    line-height: 1.25 !important;
+    opacity: 1 !important;
+    -webkit-text-fill-color: var(--hc-text) !important;
+    text-overflow: ellipsis !important;
+}
+
+html.ca-high-contrast .ca-nav-search-input:hover,
+html.ca-high-contrast .ca-nav-search input[type='search']:hover {
+    border-color: var(--hc-accent) !important;
+    background: #080b10 !important;
+}
+
+html.ca-high-contrast .ca-nav-search-input:focus,
+html.ca-high-contrast .ca-nav-search input[type='search']:focus {
+    background: #080b10 !important;
+    color: var(--hc-text) !important;
+    -webkit-text-fill-color: var(--hc-text) !important;
+    border-color: var(--hc-accent) !important;
+    outline: 3px solid rgba(255, 230, 0, 0.35) !important;
+    outline-offset: 3px !important;
+    box-shadow: 0 0 0 1px #000 inset !important;
+}
+
+html.ca-high-contrast .ca-nav-search-input::placeholder,
+html.ca-high-contrast .ca-nav-search input[type='search']::placeholder {
+    color: var(--hc-muted) !important;
+    opacity: 1 !important;
+    -webkit-text-fill-color: var(--hc-muted) !important;
+}
+
+html.ca-high-contrast .ca-nav-search-icon {
+    left: 16px !important;
+    color: var(--hc-muted) !important;
+    z-index: 2 !important;
+}
+
+html.ca-high-contrast .ca-nav-search:focus-within .ca-nav-search-icon {
+    color: var(--hc-accent) !important;
+}
+
+html.ca-high-contrast .ca-nav-search-input::-webkit-search-cancel-button,
+html.ca-high-contrast .ca-nav-search input[type='search']::-webkit-search-cancel-button {
+    cursor: pointer !important;
+    opacity: 1 !important;
+    filter: invert(1) brightness(1.4) contrast(1.2) !important;
+}
+
+/* Keep the header from compressing the search field on normal desktop widths. */
+@media (min-width: 1101px) {
+    html.ca-high-contrast .ca-nav-inner {
+        max-width: none !important;
+        padding-left: 24px !important;
+        padding-right: 24px !important;
+    }
+
+    html.ca-high-contrast .ca-logo,
+    html.ca-high-contrast .ca-nav-preferences,
+    html.ca-high-contrast .ca-nav-links {
+        flex: 0 0 auto !important;
+    }
+}
+
+@media (max-width: 1250px) {
+    html.ca-high-contrast .ca-nav-search {
+        flex-basis: 280px !important;
+        width: 280px !important;
+        min-width: 260px !important;
+    }
+}
+
+@media (max-width: 1100px) {
+    html.ca-high-contrast .ca-nav-search {
+        flex: 1 1 100% !important;
+        width: 100% !important;
+        min-width: 100% !important;
+        max-width: none !important;
+        order: 2 !important;
+    }
+
+    html.ca-high-contrast .ca-nav-preferences,
+    html.ca-high-contrast .ca-nav-links {
+        order: 3 !important;
+    }
+}
+
+/* ============================================================
+   Header compactness + final contrast cleanup
+   Keeps high-contrast header closer to the original grouping,
+   thickens inactive yellow outlines, and reinforces legacy empty states.
+   ============================================================ */
+
+/* Compact desktop header layout in high contrast so controls do not look over-spaced. */
+@media (min-width: 1101px) {
+    html.ca-high-contrast .ca-nav-inner {
+        justify-content: flex-start !important;
+        gap: 10px !important;
+        flex-wrap: nowrap !important;
+        padding-left: 16px !important;
+        padding-right: 16px !important;
+    }
+
+    html.ca-high-contrast .ca-logo {
+        margin-right: 2px !important;
+    }
+
+    html.ca-high-contrast .ca-nav-search {
+        flex: 0 1 348px !important;
+        width: 348px !important;
+        min-width: 320px !important;
+        max-width: 348px !important;
+        margin-right: 2px !important;
+    }
+
+    html.ca-high-contrast .ca-nav-preferences {
+        gap: 8px !important;
+        margin-right: 4px !important;
+        flex-wrap: nowrap !important;
+    }
+
+    html.ca-high-contrast .ca-nav-links {
+        margin-left: 0 !important;
+        gap: 8px !important;
+        flex-wrap: nowrap !important;
+    }
+}
+
+/* On medium desktop widths, keep a slightly smaller grouped header before mobile wrapping kicks in. */
+@media (min-width: 1101px) and (max-width: 1450px) {
+    html.ca-high-contrast .ca-nav-inner {
+        gap: 8px !important;
+    }
+
+    html.ca-high-contrast .ca-nav-search {
+        flex-basis: 310px !important;
+        width: 310px !important;
+        min-width: 290px !important;
+        max-width: 310px !important;
+    }
+
+    html.ca-high-contrast .ca-nav-link,
+    html.ca-high-contrast .ca-pref-btn,
+    html.ca-high-contrast .ca-contrast-toggle {
+        padding-left: 14px !important;
+        padding-right: 14px !important;
+    }
+}
+
+/* Thicker inactive yellow outlines for readability and a clearer affordance. */
+html.ca-high-contrast :where(
+    .ca-nav-link:not(.active),
+    .ca-pref-btn:not(.is-active),
+    .ca-contrast-toggle:not(.is-active),
+    .mv-btn:not(.is-active),
+    .ca-page > .container > p:first-of-type a,
+    .db-block-more,
+    .db-saved-remove,
+    .db-remove-form .button,
+    .button.db-danger-btn,
+    .admin-btn--secondary,
+    .admin-tools-btn--secondary,
+    .adb-btn--secondary
+) {
+    border-width: 2px !important;
+}
+
+/* Keep inactive outline buttons black-with-yellow and active buttons yellow-with-black. */
+html.ca-high-contrast :where(
+    .ca-nav-link:not(.active),
+    .ca-pref-btn:not(.is-active),
+    .ca-contrast-toggle:not(.is-active)
+) {
+    background: #05070a !important;
+    color: var(--hc-accent) !important;
+    border-color: var(--hc-accent) !important;
+}
+
+html.ca-high-contrast :where(
+    .ca-nav-link.active,
+    .ca-pref-btn.is-active,
+    .ca-contrast-toggle.is-active
+) {
+    background: var(--hc-accent) !important;
+    color: #000 !important;
+    border-color: var(--hc-accent) !important;
+}
+
+html.ca-high-contrast :where(
+    .ca-nav-link,
+    .ca-pref-btn,
+    .ca-contrast-toggle,
+    .ca-page > .container > p:first-of-type a
+) :is(span, strong, em, small, svg, path, i) {
+    color: inherit !important;
+    fill: currentColor !important;
+    stroke: currentColor !important;
+}
+
+/* Saved movies / empty states: force dark panel and readable copy. */
+html.ca-high-contrast :where(
+    .db-empty,
+    .db-empty-next,
+    .db-empty-card,
+    .db-empty-state,
+    .db-next-card--empty,
+    .db-overview-empty
+) {
+    background: #0a1018 !important;
+    color: var(--hc-muted) !important;
+    border: 1.5px solid var(--hc-border) !important;
+    box-shadow: none !important;
+}
+
+html.ca-high-contrast :where(
+    .db-empty,
+    .db-empty-next,
+    .db-empty-card,
+    .db-empty-state,
+    .db-next-card--empty,
+    .db-overview-empty
+) * {
+    color: inherit !important;
+}
+
+html.ca-high-contrast :where(
+    .db-empty p,
+    .db-empty-next p,
+    .db-empty-card p,
+    .db-empty-state p,
+    .db-next-card--empty p,
+    .db-overview-empty p
+) {
+    color: var(--hc-muted) !important;
+}
+
+html.ca-high-contrast :where(
+    .db-empty strong,
+    .db-empty-next strong,
+    .db-empty-card strong,
+    .db-empty-state strong,
+    .db-next-card--empty strong,
+    .db-overview-empty strong
+) {
+    color: var(--hc-text) !important;
+}
+
+html.ca-high-contrast :where(
+    .db-empty a,
+    .db-empty-next a,
+    .db-empty-card a,
+    .db-empty-state a,
+    .db-next-card--empty a,
+    .db-overview-empty a
+) {
+    color: var(--hc-accent) !important;
+    font-weight: 900 !important;
+    text-decoration: underline !important;
+    text-decoration-thickness: 2px !important;
+    text-underline-offset: 3px !important;
+}
+
+/* Legacy back links and secondary buttons should remain outline buttons, not light pills. */
+html.ca-high-contrast .ca-page > .container > p:first-of-type a,
+html.ca-high-contrast .ca-page > .container > p:first-of-type a:visited {
+    background: #05070a !important;
+    color: var(--hc-accent) !important;
+    border-color: var(--hc-accent) !important;
+}
+
+html.ca-high-contrast .ca-page > .container > p:first-of-type a:hover,
+html.ca-high-contrast .ca-page > .container > p:first-of-type a:focus-visible {
+    background: var(--hc-accent) !important;
+    color: #000 !important;
+    border-color: var(--hc-accent) !important;
+}
+
+/* ============================================================
+   Header centering patch
+   Make high-contrast desktop header align like standard mode:
+   centered inside the normal container, with primary nav pushed right.
+   ============================================================ */
+@media (min-width: 1101px) {
+    html.ca-high-contrast .ca-nav .ca-nav-inner {
+        max-width: 1200px !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+        padding-left: 24px !important;
+        padding-right: 24px !important;
+        justify-content: flex-start !important;
+        gap: 16px !important;
+        flex-wrap: nowrap !important;
+    }
+
+    html.ca-high-contrast .ca-nav-search {
+        flex: 1 1 260px !important;
+        width: auto !important;
+        min-width: 220px !important;
+        max-width: 360px !important;
+        margin-right: 0 !important;
+    }
+
+    html.ca-high-contrast .ca-nav-preferences {
+        flex: 0 0 auto !important;
+        margin-right: 0 !important;
+        gap: 8px !important;
+        flex-wrap: nowrap !important;
+    }
+
+    html.ca-high-contrast .ca-nav-links {
+        flex: 0 0 auto !important;
+        margin-left: auto !important;
+        gap: 6px !important;
+        flex-wrap: nowrap !important;
+    }
+
+    html.ca-high-contrast .ca-logo {
+        margin-right: 0 !important;
+    }
+}
+
+@media (min-width: 1101px) and (max-width: 1450px) {
+    html.ca-high-contrast .ca-nav .ca-nav-inner {
+        gap: 12px !important;
+    }
+
+    html.ca-high-contrast .ca-nav-search {
+        max-width: 320px !important;
+        min-width: 200px !important;
+    }
+}
