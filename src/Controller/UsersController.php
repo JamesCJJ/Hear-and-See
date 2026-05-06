@@ -6,6 +6,7 @@ namespace App\Controller;
 use App\Mailer\UserNotificationMailer;
 use App\Service\TmdbPosterService;
 use App\Service\UserPreferenceService;
+use Cake\Core\Configure;
 use Cake\Datasource\FactoryLocator;
 use Cake\I18n\FrozenTime;
 use Cake\Log\Log;
@@ -13,6 +14,13 @@ use Cake\Routing\Router;
 
 class UsersController extends AppController
 {
+    private const PASSWORD_RESET_EMAIL_SHORT_WINDOW_MINUTES = 15;
+    private const PASSWORD_RESET_EMAIL_SHORT_LIMIT = 3;
+    private const PASSWORD_RESET_EMAIL_DAILY_WINDOW_HOURS = 24;
+    private const PASSWORD_RESET_EMAIL_DAILY_LIMIT = 8;
+    private const PASSWORD_RESET_IP_WINDOW_MINUTES = 15;
+    private const PASSWORD_RESET_IP_LIMIT = 10;
+
     public function initialize(): void
     {
         parent::initialize();
@@ -124,32 +132,54 @@ class UsersController extends AppController
 
                 $this->Flash->error('Invalid email or password, please try again.');
             } elseif ($formType === 'forgot') {
-                $email = trim((string)$this->request->getData('email', ''));
+                $email = strtolower(trim((string)$this->request->getData('email', '')));
+                $limit = $this->passwordResetRateLimitStatus($email);
 
-                $user = $this->Users->find()
-                    ->where(['email' => $email])
-                    ->first();
+                if (!empty($limit['limited'])) {
+                    $this->recordPasswordResetRequest($email, null, 'blocked', (string)($limit['reason'] ?? 'rate_limited'));
+                    Log::notice('Password reset request rate-limited: ' . (string)($limit['reason'] ?? 'rate_limited'), [
+                        'scope' => ['email', 'password_reset', 'rate_limit'],
+                    ]);
 
-                if ($user) {
+                    // Do not reveal that the request was rate-limited or whether the address exists.
+                    $this->Flash->success('If that email exists, a password reset link has been sent.');
+                    $mode = 'login';
+                    $this->set(compact('user', 'mode'));
+                    return;
+                }
+
+                $dbUser = null;
+                if ($email !== '') {
+                    $dbUser = $this->Users->find()
+                        ->where(['email' => $email])
+                        ->first();
+                }
+
+                if ($dbUser) {
                     $token = bin2hex(random_bytes(32));
-                    $user->password_reset_token = $token;
-                    $user->password_reset_expires = FrozenTime::now()->addHours(1);
+                    $dbUser->password_reset_token = $token;
+                    $dbUser->password_reset_expires = FrozenTime::now()->addHours(1);
 
-                    if ($this->Users->save($user)) {
+                    if ($this->Users->save($dbUser)) {
                         $resetUrl = Router::url(['controller' => 'Users', 'action' => 'resetPassword', $token], true);
 
                         try {
-                            (new UserNotificationMailer('default'))->send('passwordReset', [$user, $resetUrl]);
+                            (new UserNotificationMailer('default'))->send('passwordReset', [$dbUser, $resetUrl]);
+                            $this->recordPasswordResetRequest($email, (int)$dbUser->id, 'sent');
                         } catch (\Throwable $e) {
-                            Log::warning('Password reset email failed for user #' . (string)$user->id . ': ' . $e->getMessage(), [
+                            $this->recordPasswordResetRequest($email, (int)$dbUser->id, 'send_failed', $e->getMessage());
+                            Log::warning('Password reset email failed for user #' . (string)$dbUser->id . ': ' . $e->getMessage(), [
                                 'scope' => ['email', 'password_reset'],
                             ]);
                         }
                     } else {
+                        $this->recordPasswordResetRequest($email, (int)$dbUser->id, 'token_failed');
                         Log::warning('Unable to save password reset token for ' . $email, [
                             'scope' => ['email', 'password_reset'],
                         ]);
                     }
+                } else {
+                    $this->recordPasswordResetRequest($email, null, $email === '' ? 'missing_email' : 'no_account');
                 }
 
                 // Do not reveal whether the address exists.
@@ -1113,6 +1143,122 @@ class UsersController extends AppController
         }
 
         return ['controller' => 'Pages', 'action' => 'home'];
+    }
+
+    /**
+     * Checks whether a forgot-password request should be limited.
+     *
+     * Limits are intentionally based on hashed email/IP values so raw reset
+     * request identifiers are not stored in the database.
+     *
+     * @return array<string, mixed>
+     */
+    private function passwordResetRateLimitStatus(string $email): array
+    {
+        try {
+            $eventsTable = FactoryLocator::get('Table')->get('UserSecurityEvents');
+            $now = FrozenTime::now();
+            $ipHash = $this->passwordResetIpHash();
+            $emailHash = $email !== '' ? $this->passwordResetEmailHash($email) : null;
+
+            if ($ipHash !== null) {
+                $ipCount = $eventsTable->find()
+                    ->where([
+                        'event_type' => 'password_reset_request',
+                        'ip_hash' => $ipHash,
+                        'created >=' => $now->subMinutes(self::PASSWORD_RESET_IP_WINDOW_MINUTES),
+                    ])
+                    ->count();
+
+                if ($ipCount >= self::PASSWORD_RESET_IP_LIMIT) {
+                    return [
+                        'limited' => true,
+                        'reason' => 'too_many_requests_from_ip',
+                    ];
+                }
+            }
+
+            if ($emailHash !== null) {
+                $shortEmailCount = $eventsTable->find()
+                    ->where([
+                        'event_type' => 'password_reset_request',
+                        'email_hash' => $emailHash,
+                        'created >=' => $now->subMinutes(self::PASSWORD_RESET_EMAIL_SHORT_WINDOW_MINUTES),
+                    ])
+                    ->count();
+
+                if ($shortEmailCount >= self::PASSWORD_RESET_EMAIL_SHORT_LIMIT) {
+                    return [
+                        'limited' => true,
+                        'reason' => 'too_many_requests_for_email_short_window',
+                    ];
+                }
+
+                $dailyEmailCount = $eventsTable->find()
+                    ->where([
+                        'event_type' => 'password_reset_request',
+                        'email_hash' => $emailHash,
+                        'created >=' => $now->subHours(self::PASSWORD_RESET_EMAIL_DAILY_WINDOW_HOURS),
+                    ])
+                    ->count();
+
+                if ($dailyEmailCount >= self::PASSWORD_RESET_EMAIL_DAILY_LIMIT) {
+                    return [
+                        'limited' => true,
+                        'reason' => 'too_many_requests_for_email_daily_window',
+                    ];
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Password reset rate limit check failed: ' . $e->getMessage(), [
+                'scope' => ['email', 'password_reset', 'rate_limit'],
+            ]);
+
+            // If the rate-limit table has not been imported yet, do not break
+            // password reset. The SQL update must still be applied for real protection.
+            return ['limited' => false, 'reason' => 'rate_limit_check_unavailable'];
+        }
+
+        return ['limited' => false, 'reason' => 'allowed'];
+    }
+
+    private function recordPasswordResetRequest(string $email, ?int $userId, string $status, ?string $reason = null): void
+    {
+        try {
+            $eventsTable = FactoryLocator::get('Table')->get('UserSecurityEvents');
+            $now = FrozenTime::now();
+
+            $row = $eventsTable->newEmptyEntity();
+            $row->event_type = 'password_reset_request';
+            $row->user_id = $userId;
+            $row->email_hash = $email !== '' ? $this->passwordResetEmailHash($email) : null;
+            $row->ip_hash = $this->passwordResetIpHash();
+            $row->status = $status;
+            $row->reason = $reason;
+            $row->created = $now;
+            $row->modified = $now;
+
+            $eventsTable->save($row, ['checkRules' => false]);
+        } catch (\Throwable $e) {
+            Log::warning('Password reset rate-limit log failed: ' . $e->getMessage(), [
+                'scope' => ['email', 'password_reset', 'rate_limit'],
+            ]);
+        }
+    }
+
+    private function passwordResetEmailHash(string $email): string
+    {
+        return hash('sha256', strtolower(trim($email)) . '|' . (string)Configure::read('Security.salt'));
+    }
+
+    private function passwordResetIpHash(): ?string
+    {
+        $ip = trim((string)$this->request->clientIp());
+        if ($ip === '') {
+            return null;
+        }
+
+        return hash('sha256', $ip . '|' . (string)Configure::read('Security.salt'));
     }
 
     /**
