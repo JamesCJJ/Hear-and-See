@@ -2,41 +2,22 @@
 declare(strict_types=1);
 
 /**
- * CakePHP(tm) : Rapid Development Framework (https://cakephp.org)
- * Copyright (c) Cake Software Foundation, Inc. (https://cakefoundation.org)
- *
- * Licensed under The MIT License
- * For full copyright and license information, please see the LICENSE.txt
- * Redistributions of files must retain the above copyright notice.
- *
- * @copyright Copyright (c) Cake Software Foundation, Inc. (https://cakefoundation.org)
- * @link      https://cakephp.org CakePHP(tm) Project
- * @since     0.2.9
- * @license   https://opensource.org/licenses/mit-license.php MIT License
+ * CakePHP(tm): Rapid Development Framework (https://cakephp.org)
  */
 namespace App\Controller;
 
+use App\Service\UserPreferenceService;
 use Cake\Controller\Controller;
 use Cake\Core\Configure;
+use Cake\Event\EventInterface;
 
 /**
  * Application Controller
- *
- * Add your application-wide methods in the class below, your controllers
- * will inherit them.
- *
- * @link https://book.cakephp.org/5/en/controllers.html#the-app-controller
  */
 class AppController extends Controller
 {
     /**
      * Initialization hook method.
-     *
-     * Use this method to add common initialization code like loading components.
-     *
-     * e.g. `$this->loadComponent('FormProtection');`
-     *
-     * @return void
      */
     public function initialize(): void
     {
@@ -46,9 +27,39 @@ class AppController extends Controller
 
         /*
          * Enable the following component for recommended CakePHP form protection settings.
-         * see https://book.cakephp.org/5/en/controllers/components/form-protection.html
+         * see https://book.cakephp.org/5/en/controllers.html#the-app-controller
          */
         //$this->loadComponent('FormProtection');
+    }
+
+    public function beforeRender(EventInterface $event): void
+    {
+        parent::beforeRender($event);
+
+        $authUser = $this->request->getSession()->read('Auth.user');
+        $layoutPreferences = UserPreferenceService::defaults();
+
+        if (!empty($authUser['id'])) {
+            $layoutPreferences = UserPreferenceService::read((int)$authUser['id']);
+        }
+
+        $currentUserSavedMovieSlugs = [];
+        if (!empty($authUser['id'])) {
+            $dashboardBuckets = $this->request->getSession()->read('Dashboard');
+            $userBucket = is_array($dashboardBuckets)
+                ? ($dashboardBuckets[(int)$authUser['id']] ?? [])
+                : [];
+
+            if (is_array($userBucket) && !empty($userBucket['savedSlugs']) && is_array($userBucket['savedSlugs'])) {
+                $currentUserSavedMovieSlugs = array_values(array_filter(
+                    $userBucket['savedSlugs'],
+                    fn ($slug) => is_string($slug) && $slug !== ''
+                ));
+            }
+        }
+
+        $this->set('layoutPreferences', $layoutPreferences);
+        $this->set('currentUserSavedMovieSlugs', $currentUserSavedMovieSlugs);
     }
 
     /**

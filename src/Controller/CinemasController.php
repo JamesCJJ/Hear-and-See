@@ -12,14 +12,15 @@ class CinemasController extends AppController
         try {
             $cinemaSourcesTable = FactoryLocator::get('Table')->get('CinemaSources');
 
-            $q          = trim((string)$this->request->getQuery('q'));
+            $q = trim((string)$this->request->getQuery('q'));
             $stateFilter = trim((string)$this->request->getQuery('state'));
 
             $conditions = ['is_active' => true];
             if ($q !== '') {
                 $conditions['OR'] = [
                     'cinema_name LIKE' => '%' . $q . '%',
-                    'address LIKE'     => '%' . $q . '%',
+                    'address LIKE' => '%' . $q . '%',
+                    'cinema LIKE' => '%' . $q . '%',
                 ];
             }
             if ($stateFilter !== '') {
@@ -35,12 +36,12 @@ class CinemasController extends AppController
             $cinemas = [];
             foreach ($cinemaRows as $row) {
                 $cinemas[] = [
-                    'id'         => (int)$row->id,
-                    'chain'      => (string)($row->chain ?? ''),
-                    'name'       => (string)($row->cinema_name ?? ''),
-                    'address'    => (string)($row->address ?? ''),
+                    'id' => (int)$row->id,
+                    'chain' => (string)($row->chain ?? ''),
+                    'name' => (string)($row->cinema_name ?? ''),
+                    'address' => (string)($row->address ?? ''),
                     'state_code' => (string)($row->state_code ?? ''),
-                    'url'        => (string)($row->cinema_url ?? ''),
+                    'url' => (string)($row->cinema_url ?? ''),
                 ];
             }
 
@@ -56,13 +57,34 @@ class CinemasController extends AppController
                 $states[] = $row->state_code;
             }
 
-            $this->set(compact('cinemas', 'states', 'q', 'stateFilter'));
+            $authUser = $this->request->getSession()->read('Auth.user');
+            $isLoggedIn = !empty($authUser['id']);
+            $favouriteCinemaIds = [];
+
+            if ($isLoggedIn) {
+                try {
+                    $favouritesTable = FactoryLocator::get('Table')->get('UserFavouriteCinemas');
+                    $favouriteCinemaIds = $favouritesTable->find()
+                        ->select(['cinema_source_id'])
+                        ->where(['user_id' => (int)$authUser['id']])
+                        ->all()
+                        ->extract('cinema_source_id')
+                        ->map(fn ($id) => (int)$id)
+                        ->toList();
+                } catch (\Throwable) {
+                    $favouriteCinemaIds = [];
+                }
+            }
+
+            $this->set(compact('cinemas', 'states', 'q', 'stateFilter', 'isLoggedIn', 'favouriteCinemaIds'));
         } catch (\Throwable $e) {
             \Cake\Log\Log::error($e->getMessage());
             $this->set('cinemas', []);
             $this->set('states', []);
             $this->set('q', '');
             $this->set('stateFilter', '');
+            $this->set('isLoggedIn', false);
+            $this->set('favouriteCinemaIds', []);
         }
     }
 }

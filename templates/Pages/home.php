@@ -3,6 +3,7 @@
  * @var \App\View\AppView $this
  * @var array $featuredMovies
  * @var bool  $hasFeaturedMovies
+ * @var list<string> $currentUserSavedMovieSlugs
  */
 
 $this->assign('title', 'CinemaAccess | Movies with Open Captions');
@@ -18,6 +19,9 @@ $total    = count($featuredMovies);
 
 /** Inline SVG icons */
 $iconMovie  = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="6" width="20" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M7 6V3M17 6V3M2 10h20" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><rect x="6" y="14" width="3" height="3" rx=".5" fill="currentColor"/><rect x="10.5" y="14" width="3" height="3" rx=".5" fill="currentColor"/><rect x="15" y="14" width="3" height="3" rx=".5" fill="currentColor"/></svg>';
+
+$currentUserSavedMovieSlugs = $currentUserSavedMovieSlugs ?? [];
+$movieSaveRedirect = $this->request->getRequestTarget();
 ?>
 
 <div class="ca-container">
@@ -51,7 +55,7 @@ $iconMovie  = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" xmlns
                 $runtime   = $movie['runtime'] ?? '';
                 $year      = $movie['release_year'] ?? '';
                 $metaParts = array_filter([$rating, $runtime, $year]);
-            ?>
+                ?>
                 <article
                     class="ca-movie-card<?= $isHidden ? ' ca-hidden' : '' ?>"
                     data-ca-movie-card
@@ -89,6 +93,27 @@ $iconMovie  = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" xmlns
                                 <?php endforeach; ?>
                             </div>
                         <?php endif; ?>
+
+                        <div class="ca-movie-card-actions">
+                            <?php if (in_array((string)$movie['slug'], $currentUserSavedMovieSlugs, true)): ?>
+                                <button type="button" class="ca-save-movie-btn is-saved" disabled aria-label="<?= h($movie['title']) ?> is already saved">
+                                    ✓ Saved
+                                </button>
+                            <?php else: ?>
+                                <?= $this->Form->create(null, [
+                                    'url' => '/dashboard/save-movie',
+                                    'class' => 'ca-save-movie-form',
+                                ]) ?>
+                                <?= $this->Form->hidden('slug', ['value' => (string)$movie['slug']]) ?>
+                                <?= $this->Form->hidden('redirect', ['value' => $movieSaveRedirect]) ?>
+                                <?= $this->Form->button('♡ Save movie', [
+                                    'class' => 'ca-save-movie-btn',
+                                    'type' => 'submit',
+                                    'aria-label' => 'Save ' . (string)$movie['title'] . ' to saved movies',
+                                ]) ?>
+                                <?= $this->Form->end() ?>
+                            <?php endif; ?>
+                        </div>
                     </div>
                 </article>
             <?php endforeach; ?>

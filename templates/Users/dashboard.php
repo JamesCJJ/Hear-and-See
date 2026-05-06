@@ -4,7 +4,9 @@
  * @var array $authUser
  * @var array $upcomingSessions
  * @var array $savedMovies
+ * @var array $favouriteCinemas
  * @var array<string, bool> $alertPreferences
+ * @var array<string, mixed> $userPreferences
  * @var int $activeAlertCount
  */
 
@@ -19,6 +21,11 @@ if (!empty($authUser['created'])) {
         : new \Cake\I18n\FrozenTime($authUser['created']);
     $memberSince = $created->format('F Y');
 }
+
+$favouriteCinemas = $favouriteCinemas ?? [];
+$userPreferences = $userPreferences ?? ['view_preference' => 'full', 'high_contrast' => false];
+$currentViewPreference = (($userPreferences['view_preference'] ?? 'full') === 'lite') ? 'Lite' : 'Full';
+$currentContrastPreference = !empty($userPreferences['high_contrast']) ? 'High contrast' : 'Standard contrast';
 ?>
 
 <div class="db-page">
@@ -41,6 +48,10 @@ if (!empty($authUser['created'])) {
             <a href="#saved" class="db-nav-item" data-db-nav="saved">
                 <span class="db-nav-icon" aria-hidden="true">♥</span>
                 Saved movies
+            </a>
+            <a href="#cinemas" class="db-nav-item" data-db-nav="cinemas">
+                <span class="db-nav-icon" aria-hidden="true">★</span>
+                Favourite cinemas
             </a>
             <a href="#sessions" class="db-nav-item" data-db-nav="sessions">
                 <span class="db-nav-icon" aria-hidden="true">◷</span>
@@ -91,7 +102,7 @@ if (!empty($authUser['created'])) {
                     <p class="db-eyebrow">Dashboard</p>
                     <h1 class="db-welcome-heading">Good to see you, <?= h($firstName) ?></h1>
                     <p class="db-welcome-sub">
-                        Your personalised captioned movie hub — saved titles, upcoming sessions and alert preferences all in one place.
+                        Your personalised captioned movie hub — saved titles, favourite cinemas, upcoming sessions and alert preferences all in one place.
                     </p>
                 </div>
                 <div class="db-welcome-actions">
@@ -116,8 +127,8 @@ if (!empty($authUser['created'])) {
                     <span class="db-stat-label">Active alerts</span>
                 </div>
                 <div class="db-stat-card">
-                    <strong class="db-stat-value">118</strong>
-                    <span class="db-stat-label">Sessions this week</span>
+                    <strong class="db-stat-value"><?= count($favouriteCinemas) ?></strong>
+                    <span class="db-stat-label">Favourite cinemas</span>
                 </div>
             </div>
             <p class="db-stats-hint">
@@ -175,6 +186,23 @@ if (!empty($authUser['created'])) {
                 </div>
             <?php endif; ?>
 
+            <?php if (!empty($favouriteCinemas)) : ?>
+                <div class="db-overview-block">
+                    <div class="db-block-head">
+                        <h2 class="db-block-title">Favourite cinemas</h2>
+                        <a href="#cinemas" class="db-block-more" data-db-goto="cinemas">See all</a>
+                    </div>
+                    <div class="db-favourite-cinema-row">
+                        <?php foreach (array_slice($favouriteCinemas, 0, 4) as $cinema) : ?>
+                            <div class="db-favourite-cinema-chip">
+                                <strong><?= h($cinema['name']) ?></strong>
+                                <span><?= h($cinema['chain']) ?><?= !empty($cinema['location']) ? ' · ' . h($cinema['location']) : '' ?></span>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            <?php endif; ?>
+
         </section>
 
         <!-- ── Saved movies ── -->
@@ -223,6 +251,54 @@ if (!empty($authUser['created'])) {
                                 'aria-label' => 'Remove ' . h($m['title']) . ' from saved',
                             ]) ?>
                             <?= $this->Form->end() ?>
+                        </article>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+
+        </section>
+
+        <!-- ── Favourite cinemas ── -->
+        <section id="cinemas" class="db-section" data-db-section="cinemas" hidden>
+
+            <div class="db-section-head">
+                <p class="db-eyebrow">Cinema preferences</p>
+                <h1 class="db-section-title">Favourite cinemas</h1>
+                <p class="db-section-sub">Cinemas saved to your account will appear here and can be used for more relevant alerts.</p>
+            </div>
+
+            <?php if (empty($favouriteCinemas)) : ?>
+                <div class="db-empty">
+                    <p>You have not saved any favourite cinemas yet. <?= $this->Html->link('Browse cinemas', ['controller' => 'Cinemas', 'action' => 'index']) ?> and select <strong>Add favourite</strong> to save them here.</p>
+                </div>
+            <?php else : ?>
+                <div class="db-cinema-grid">
+                    <?php foreach ($favouriteCinemas as $cinema) : ?>
+                        <article class="db-cinema-card">
+                            <div class="db-cinema-card-main">
+                                <p class="db-eyebrow"><?= h($cinema['chain']) ?></p>
+                                <h3 class="db-cinema-card-title"><?= h($cinema['name']) ?></h3>
+                                <?php if (!empty($cinema['location'])) : ?>
+                                    <p class="db-cinema-card-location"><?= h($cinema['location']) ?></p>
+                                <?php endif; ?>
+                            </div>
+                            <div class="db-cinema-card-actions">
+                                <?php if (!empty($cinema['url'])) : ?>
+                                    <a href="<?= h($cinema['url']) ?>" target="_blank" rel="noopener" class="button button-secondary">Website</a>
+                                <?php endif; ?>
+                                <?= $this->Form->create(null, [
+                                    'url' => ['action' => 'removeCinema'],
+                                    'class' => 'db-remove-form',
+                                ]) ?>
+                                <?= $this->Form->hidden('cinema_source_id', ['value' => (int)$cinema['id']]) ?>
+                                <?= $this->Form->hidden('redirect', ['value' => '/dashboard#cinemas']) ?>
+                                <?= $this->Form->button('Remove', [
+                                    'class' => 'db-unsave-btn',
+                                    'type' => 'submit',
+                                    'aria-label' => 'Remove ' . h($cinema['name']) . ' from favourite cinemas',
+                                ]) ?>
+                                <?= $this->Form->end() ?>
+                            </div>
                         </article>
                     <?php endforeach; ?>
                 </div>
@@ -404,6 +480,15 @@ if (!empty($authUser['created'])) {
                     <?php if ($memberSince !== '') : ?>
                         <p class="db-settings-note">Member since <?= h($memberSince) ?></p>
                     <?php endif; ?>
+                </div>
+
+                <div class="db-settings-card">
+                    <h3 class="db-settings-card-title">Saved preferences</h3>
+                    <p class="db-settings-hint">These settings are saved against your account and will load after you sign in on another device.</p>
+                    <div class="db-settings-pref-list">
+                        <span><strong>View:</strong> <?= h($currentViewPreference) ?> View</span>
+                        <span><strong>Contrast:</strong> <?= h($currentContrastPreference) ?></span>
+                    </div>
                 </div>
 
                 <div class="db-settings-card">

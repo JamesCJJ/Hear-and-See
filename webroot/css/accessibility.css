@@ -1651,3 +1651,96 @@ html.ca-high-contrast .ca-page > .container > p:first-of-type a:focus-visible {
         min-width: 200px !important;
     }
 }
+
+
+/* ============================================================
+   Account-level preference/favourite cinema additions
+   ============================================================ */
+
+html.ca-high-contrast :where(
+    .ca-cinema-card,
+    .db-cinema-card,
+    .db-favourite-cinema-chip
+) {
+    background: var(--hc-surface) !important;
+    color: var(--hc-text) !important;
+    border: 1.5px solid var(--hc-border) !important;
+    box-shadow: none !important;
+}
+
+html.ca-high-contrast .ca-cinema-card--favourite {
+    border-color: var(--hc-accent) !important;
+}
+
+html.ca-high-contrast :where(
+    .ca-cinema-card-name,
+    .ca-cinema-card-chain,
+    .ca-cinema-card-location,
+    .db-cinema-card-title,
+    .db-cinema-card-location,
+    .db-favourite-cinema-chip strong,
+    .db-favourite-cinema-chip span,
+    .db-settings-pref-list,
+    .db-settings-pref-list strong
+) {
+    color: inherit !important;
+}
+
+html.ca-high-contrast :where(
+    .ca-cinema-fav-btn,
+    .ca-cinema-site-link
+) {
+    background: #05070a !important;
+    color: var(--hc-accent) !important;
+    border: 2px solid var(--hc-accent) !important;
+    box-shadow: none !important;
+}
+
+html.ca-high-contrast :where(
+    .ca-cinema-fav-btn:hover,
+    .ca-cinema-fav-btn:focus-visible,
+    .ca-cinema-site-link:hover,
+    .ca-cinema-site-link:focus-visible,
+    .ca-cinema-fav-btn.is-saved
+) {
+    background: var(--hc-accent) !important;
+    color: #000 !important;
+    border-color: var(--hc-accent) !important;
+}
+
+html.ca-high-contrast :where(
+    .ca-cinema-icon
+) {
+    background: var(--hc-accent) !important;
+    color: #000 !important;
+    border: 1px solid var(--hc-accent) !important;
+}
+
+/* ============================================================
+   High contrast support for saved movie buttons
+   ============================================================ */
+html.ca-high-contrast :where(.ca-save-movie-btn, .mv-btn-save) {
+    background: #05070a !important;
+    color: var(--hc-accent) !important;
+    border: 2px solid var(--hc-accent) !important;
+    box-shadow: none !important;
+}
+
+html.ca-high-contrast :where(.ca-save-movie-btn:hover, .ca-save-movie-btn:focus-visible, .mv-btn-save:hover, .mv-btn-save:focus-visible) {
+    background: var(--hc-accent) !important;
+    color: #000 !important;
+    border-color: var(--hc-accent) !important;
+}
+
+html.ca-high-contrast :where(.ca-save-movie-btn.is-saved, .ca-save-movie-btn:disabled, .mv-btn-save.is-saved, .mv-btn-save:disabled) {
+    background: var(--hc-accent) !important;
+    color: #000 !important;
+    border-color: var(--hc-accent) !important;
+    opacity: 1 !important;
+}
+
+html.ca-high-contrast :where(.ca-save-movie-btn, .mv-btn-save) :is(span, strong, em, svg, path) {
+    color: inherit !important;
+    fill: currentColor !important;
+    stroke: currentColor !important;
+}

@@ -1,12 +1,20 @@
 <?php
 /**
  * @var \App\View\AppView $this
+ * @var array<string, mixed> $layoutPreferences
  */
 
 $pageTitle = $this->fetch('title') ?: 'CinemaAccess';
 $metaDescription = trim((string)$this->fetch('metaDescription'));
 $currentPath = $this->request->getPath();
 $liteViewUrl = 'https://hearandsee.com.au/';
+$authUser = $this->request->getSession()->read('Auth.user');
+
+$layoutPreferences = $layoutPreferences ?? [];
+$initialViewPreference = (($layoutPreferences['view_preference'] ?? 'full') === 'lite') ? 'lite' : 'full';
+$initialHighContrast = !empty($layoutPreferences['high_contrast']);
+$isAuthenticated = !empty($authUser['id']);
+$csrfToken = (string)($this->request->getAttribute('csrfToken') ?? '');
 
 if ($metaDescription === '') {
     $metaDescription = 'Find accessible cinema sessions near you. Browse movies with open captions, closed captions, and audio description.';
@@ -26,10 +34,17 @@ $navLinks = [
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= h($pageTitle) ?></title>
     <meta name="description" content="<?= h($metaDescription) ?>">
+    <meta name="csrfToken" content="<?= h($csrfToken) ?>">
     <script>
         (function () {
             try {
-                if (window.localStorage && window.localStorage.getItem('ca_high_contrast') === 'on') {
+                var serverHighContrast = <?= $initialHighContrast ? 'true' : 'false' ?>;
+                var localHighContrast = window.localStorage && window.localStorage.getItem('ca_high_contrast') === 'on';
+
+                // Apply before CSS loads to avoid a flash on refresh.
+                // Local storage is used for instant same-browser persistence; the JS below
+                // syncs it back to user_preferences for logged-in users.
+                if (serverHighContrast || localHighContrast) {
                     document.documentElement.classList.add('ca-high-contrast');
                 }
             } catch (e) {}
@@ -44,7 +59,14 @@ $navLinks = [
     <?= $this->Html->css('accessibility') ?>
     <?= $this->fetch('script') ?>
 </head>
-<body data-ca-path="<?= h($currentPath) ?>">
+<body
+    data-ca-path="<?= h($currentPath) ?>"
+    data-ca-authenticated="<?= $isAuthenticated ? '1' : '0' ?>"
+    data-ca-initial-view="<?= h($initialViewPreference) ?>"
+    data-ca-initial-high-contrast="<?= $initialHighContrast ? 'on' : 'off' ?>"
+    data-ca-preference-sync-url="<?= $isAuthenticated ? h($this->Url->build('/dashboard/save-preferences')) : '' ?>"
+    data-ca-csrf-token="<?= h($csrfToken) ?>"
+>
 
 <!-- Navigation -->
 <nav class="ca-nav" aria-label="Site navigation">
@@ -74,22 +96,22 @@ $navLinks = [
         <div class="ca-nav-preferences" aria-label="View and accessibility preferences">
             <button
                 type="button"
-                class="ca-pref-btn"
+                class="ca-pref-btn<?= $initialViewPreference === 'full' ? ' is-active' : '' ?>"
                 data-ca-view-preference="full"
-                aria-pressed="true"
+                aria-pressed="<?= $initialViewPreference === 'full' ? 'true' : 'false' ?>"
             >Full View</button>
             <a
                 href="<?= h($liteViewUrl) ?>"
-                class="ca-pref-btn ca-pref-btn-lite"
+                class="ca-pref-btn ca-pref-btn-lite<?= $initialViewPreference === 'lite' ? ' is-active' : '' ?>"
                 data-ca-view-preference="lite"
-                aria-pressed="false"
+                aria-pressed="<?= $initialViewPreference === 'lite' ? 'true' : 'false' ?>"
             >Lite View</a>
             <button
                 type="button"
-                class="ca-contrast-toggle"
+                class="ca-contrast-toggle<?= $initialHighContrast ? ' is-active' : '' ?>"
                 data-ca-high-contrast
-                aria-pressed="false"
-            >High contrast</button>
+                aria-pressed="<?= $initialHighContrast ? 'true' : 'false' ?>"
+            ><?= $initialHighContrast ? 'Standard contrast' : 'High contrast' ?></button>
         </div>
 
         <nav class="ca-nav-links" aria-label="Primary navigation">
@@ -104,7 +126,6 @@ $navLinks = [
                 </a>
             <?php endforeach; ?>
 
-            <?php $authUser = $this->request->getSession()->read('Auth.user'); ?>
             <?php if ($authUser): ?>
                 <?php if (($authUser['role'] ?? 'user') === 'admin'): ?>
                     <?= $this->Html->link('Admin', ['controller' => 'Users', 'action' => 'adminDashboard'], ['class' => 'ca-nav-link']) ?>

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Service\TmdbPosterService;
+use App\Service\UserPreferenceService;
 use Cake\Datasource\FactoryLocator;
 use Cake\I18n\FrozenTime;
 use Cake\Routing\Router;
@@ -207,19 +208,23 @@ class UsersController extends AppController
         }
 
         $userId = (int)$authUser['id'];
-        $alertPreferences = $this->readAlertPreferences($session, $userId);
-        $activeAlertCount = $this->countActiveAlertCategories($alertPreferences);
+        $userPreferences = UserPreferenceService::read($userId);
+        $alertPreferences = UserPreferenceService::extractAlertPreferences($userPreferences);
+        $activeAlertCount = UserPreferenceService::countActiveAlertCategories($alertPreferences);
         $savedSlugs = $this->readSavedSlugs($session, $userId);
 
         $savedMovies = $this->buildSavedMoviesList($savedSlugs);
+        $favouriteCinemas = $this->buildFavouriteCinemasList($userId);
         $upcomingSessions = $this->getRealUpcomingSessions($savedSlugs, 12);
 
         $this->set(compact(
             'authUser',
             'upcomingSessions',
             'savedMovies',
+            'favouriteCinemas',
             'alertPreferences',
             'activeAlertCount',
+            'userPreferences',
         ));
     }
 
@@ -317,9 +322,17 @@ class UsersController extends AppController
             'weekly_digest' => (bool)$this->request->getData('alert_weekly_digest'),
             'new_releases' => (bool)$this->request->getData('alert_new_releases'),
         ];
-        $this->writeAlertPreferences($session, $userId, $prefs);
+        UserPreferenceService::save($userId, [
+            'alert_open_captions' => $prefs['open_captions'],
+            'alert_subtitles' => $prefs['subtitles'],
+            'alert_cinema_hoyts' => $prefs['cinema_hoyts'],
+            'alert_cinema_village' => $prefs['cinema_village'],
+            'alert_cinema_palace' => $prefs['cinema_palace'],
+            'alert_weekly_digest' => $prefs['weekly_digest'],
+            'alert_new_releases' => $prefs['new_releases'],
+        ]);
 
-        $count = $this->countActiveAlertCategories($prefs);
+        $count = UserPreferenceService::countActiveAlertCategories($prefs);
         $this->Flash->success(
             'Your alert preferences have been saved. Overview now shows ' . $count . ' active alert ' . ($count === 1 ? 'category' : 'categories') . '.'
         );
@@ -392,6 +405,131 @@ class UsersController extends AppController
         $this->Flash->success('You have successfully removed "' . $displayTitle . '" from your saved movies.');
 
         return $this->redirect('/dashboard#saved');
+    }
+
+    public function savePreferences()
+    {
+        $session = $this->request->getSession();
+        $authUser = $session->read('Auth.user');
+
+        if (!$authUser || !$this->request->is('post')) {
+            $payload = ['success' => false, 'message' => 'Login required.'];
+            return $this->response
+                ->withType('application/json')
+                ->withStringBody(json_encode($payload));
+        }
+
+        $patch = [];
+
+        if ($this->request->getData('view_preference') !== null) {
+            $patch['view_preference'] = UserPreferenceService::normaliseViewPreference(
+                (string)$this->request->getData('view_preference')
+            );
+        }
+
+        if ($this->request->getData('high_contrast') !== null) {
+            $value = (string)$this->request->getData('high_contrast');
+            $patch['high_contrast'] = in_array($value, ['1', 'true', 'on', 'yes'], true);
+        }
+
+        if ($patch === []) {
+            $payload = ['success' => false, 'message' => 'No preference data was provided.'];
+            return $this->response
+                ->withType('application/json')
+                ->withStringBody(json_encode($payload));
+        }
+
+        $ok = UserPreferenceService::save((int)$authUser['id'], $patch);
+        $prefs = UserPreferenceService::read((int)$authUser['id']);
+
+        $payload = [
+            'success' => $ok,
+            'preferences' => [
+                'view_preference' => $prefs['view_preference'],
+                'high_contrast' => !empty($prefs['high_contrast']),
+            ],
+        ];
+
+        return $this->response
+            ->withType('application/json')
+            ->withStringBody(json_encode($payload));
+    }
+
+    public function saveCinema()
+    {
+        $session = $this->request->getSession();
+        $authUser = $session->read('Auth.user');
+
+        if (!$authUser || !$this->request->is('post')) {
+            $this->Flash->error('Please log in to save favourite cinemas.');
+            return $this->redirect(['action' => 'auth', '?' => ['mode' => 'login']]);
+        }
+
+        $cinemaSourceId = (int)$this->request->getData('cinema_source_id');
+        if (!$this->isAllowedCinemaSourceId($cinemaSourceId)) {
+            $this->Flash->error('That cinema could not be saved.');
+            return $this->redirect($this->safeRedirectTarget());
+        }
+
+        try {
+            $favouritesTable = FactoryLocator::get('Table')->get('UserFavouriteCinemas');
+            $exists = $favouritesTable->exists([
+                'user_id' => (int)$authUser['id'],
+                'cinema_source_id' => $cinemaSourceId,
+            ]);
+
+            if (!$exists) {
+                $row = $favouritesTable->newEmptyEntity();
+                $row->user_id = (int)$authUser['id'];
+                $row->cinema_source_id = $cinemaSourceId;
+                $row->created = date('Y-m-d H:i:s');
+                $row->modified = date('Y-m-d H:i:s');
+                $favouritesTable->save($row);
+            }
+
+            $this->Flash->success('Saved "' . $this->cinemaDisplayName($cinemaSourceId) . '" to your favourite cinemas.');
+        } catch (\Throwable) {
+            $this->Flash->error('Unable to save that cinema. Please make sure the database update has been applied.');
+        }
+
+        return $this->redirect($this->safeRedirectTarget());
+    }
+
+    public function removeCinema()
+    {
+        $session = $this->request->getSession();
+        $authUser = $session->read('Auth.user');
+
+        if (!$authUser || !$this->request->is('post')) {
+            return $this->redirect(['action' => 'dashboard']);
+        }
+
+        $cinemaSourceId = (int)$this->request->getData('cinema_source_id');
+        if ($cinemaSourceId <= 0) {
+            $this->Flash->error('That cinema could not be removed.');
+            return $this->redirect($this->safeRedirectTarget());
+        }
+
+        try {
+            $favouritesTable = FactoryLocator::get('Table')->get('UserFavouriteCinemas');
+            $row = $favouritesTable->find()
+                ->where([
+                    'user_id' => (int)$authUser['id'],
+                    'cinema_source_id' => $cinemaSourceId,
+                ])
+                ->first();
+
+            if ($row) {
+                $favouritesTable->delete($row);
+                $this->Flash->success('Removed "' . $this->cinemaDisplayName($cinemaSourceId) . '" from your favourite cinemas.');
+            } else {
+                $this->Flash->error('That cinema is not in your favourites.');
+            }
+        } catch (\Throwable) {
+            $this->Flash->error('Unable to remove that cinema. Please try again.');
+        }
+
+        return $this->redirect($this->safeRedirectTarget());
     }
 
     public function resetPassword(string $token)
@@ -763,6 +901,101 @@ class UsersController extends AppController
         } catch (\Throwable) {
             return [];
         }
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function buildFavouriteCinemasList(int $userId): array
+    {
+        if ($userId <= 0) {
+            return [];
+        }
+
+        try {
+            $favouritesTable = FactoryLocator::get('Table')->get('UserFavouriteCinemas');
+            $cinemaSourcesTable = FactoryLocator::get('Table')->get('CinemaSources');
+
+            $favouriteRows = $favouritesTable->find()
+                ->select(['cinema_source_id', 'created'])
+                ->where(['user_id' => $userId])
+                ->orderByDesc('created')
+                ->all()
+                ->toList();
+
+            $ids = [];
+            foreach ($favouriteRows as $row) {
+                $ids[] = (int)$row->cinema_source_id;
+            }
+
+            $ids = array_values(array_unique(array_filter($ids)));
+            if ($ids === []) {
+                return [];
+            }
+
+            $cinemaRows = $cinemaSourcesTable->find()
+                ->where(['id IN' => $ids])
+                ->orderByAsc('chain')
+                ->orderByAsc('cinema_name')
+                ->all()
+                ->toList();
+
+            $out = [];
+            foreach ($cinemaRows as $row) {
+                $location = trim((string)($row->address ?? ''));
+                $state = trim((string)($row->state_code ?? ''));
+                if ($state !== '') {
+                    $location = $location !== '' ? $location . ', ' . $state : $state;
+                }
+
+                $out[] = [
+                    'id' => (int)$row->id,
+                    'chain' => (string)($row->chain ?? ''),
+                    'name' => (string)($row->cinema_name ?? $row->cinema ?? 'Cinema'),
+                    'location' => $location,
+                    'url' => (string)($row->cinema_url ?? ''),
+                ];
+            }
+
+            return $out;
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    private function isAllowedCinemaSourceId(int $cinemaSourceId): bool
+    {
+        if ($cinemaSourceId <= 0) {
+            return false;
+        }
+
+        try {
+            $cinemaSources = FactoryLocator::get('Table')->get('CinemaSources');
+            return $cinemaSources->exists([
+                'id' => $cinemaSourceId,
+                'is_active' => true,
+            ]);
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    private function cinemaDisplayName(int $cinemaSourceId): string
+    {
+        try {
+            $cinemaSources = FactoryLocator::get('Table')->get('CinemaSources');
+            $row = $cinemaSources->find()
+                ->select(['cinema_name', 'cinema'])
+                ->where(['id' => $cinemaSourceId])
+                ->first();
+
+            if ($row) {
+                return (string)($row->cinema_name ?? $row->cinema ?? 'Cinema');
+            }
+        } catch (\Throwable) {
+        }
+
+        return 'Cinema';
     }
 
     /**

@@ -46,6 +46,9 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/admin/sessions/edit/{id}', ['controller' => 'Admin', 'action' => 'editSession'])->setPass(['id']);
         $builder->connect('/admin/sessions/delete/{id}', ['controller' => 'Admin', 'action' => 'deleteSession'])->setPass(['id']);
         $builder->connect('/dashboard/save-alerts', ['controller' => 'Users', 'action' => 'saveAlerts']);
+        $builder->connect('/dashboard/save-preferences', ['controller' => 'Users', 'action' => 'savePreferences']);
+        $builder->connect('/dashboard/save-cinema', ['controller' => 'Users', 'action' => 'saveCinema']);
+        $builder->connect('/dashboard/remove-cinema', ['controller' => 'Users', 'action' => 'removeCinema']);
         $builder->connect('/dashboard/remove-saved', ['controller' => 'Users', 'action' => 'removeSavedMovie']);
         $builder->connect('/dashboard/save-movie', ['controller' => 'Users', 'action' => 'saveMovie']);
         $builder->connect('/reset-password/*', ['controller' => 'Users', 'action' => 'resetPassword']);

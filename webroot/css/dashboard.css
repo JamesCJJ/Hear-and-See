@@ -992,3 +992,94 @@
         grid-template-columns: repeat(2, 1fr);
     }
 }
+
+
+/* ── Favourite cinemas ───────────────────────────────────── */
+.db-favourite-cinema-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+}
+
+.db-favourite-cinema-chip {
+    background: #fff;
+    border: 1px solid var(--border-soft);
+    border-radius: 18px;
+    padding: 14px 16px;
+    box-shadow: var(--shadow-soft);
+}
+
+.db-favourite-cinema-chip strong {
+    display: block;
+    color: var(--text-main);
+    font-size: 0.96rem;
+    margin-bottom: 4px;
+}
+
+.db-favourite-cinema-chip span {
+    display: block;
+    color: var(--text-soft);
+    font-size: 0.84rem;
+    line-height: 1.45;
+}
+
+.db-cinema-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+}
+
+.db-cinema-card {
+    display: flex;
+    justify-content: space-between;
+    gap: 18px;
+    align-items: flex-start;
+    background: #fff;
+    border: 1px solid var(--border-soft);
+    border-radius: 22px;
+    padding: 20px;
+    box-shadow: var(--shadow-soft);
+}
+
+.db-cinema-card-title {
+    margin: 4px 0 6px;
+    font-size: 1.1rem;
+    line-height: 1.25;
+    color: var(--text-main);
+}
+
+.db-cinema-card-location {
+    color: var(--text-soft);
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+.db-cinema-card-actions {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.db-settings-pref-list {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+    color: var(--text-soft);
+    font-size: 0.92rem;
+}
+
+.db-settings-pref-list strong {
+    color: var(--text-main);
+}
+
+@media (max-width: 720px) {
+    .db-cinema-card {
+        flex-direction: column;
+    }
+
+    .db-cinema-card-actions {
+        justify-content: flex-start;
+    }
+}

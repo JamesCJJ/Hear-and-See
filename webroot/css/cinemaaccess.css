@@ -1635,3 +1635,173 @@ html.ca-high-contrast .mv-poster-placeholder {
         order: 3;
     }
 }
+
+
+/* ── Favourite cinema controls ────────────────────────────── */
+.ca-cinema-card--favourite {
+    border-color: rgba(246, 206, 40, 0.7);
+    box-shadow: 0 12px 28px rgba(17, 24, 39, 0.08);
+}
+
+.ca-cinema-card-chain {
+    font-size: .78rem;
+    color: var(--gray-500);
+    font-weight: 700;
+    margin-bottom: 6px;
+}
+
+.ca-cinema-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+}
+
+.ca-cinema-favourite-form {
+    margin: 0;
+}
+
+.ca-cinema-fav-btn,
+.ca-cinema-site-link {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--gray-300);
+    background: #fff;
+    color: var(--gray-700);
+    font-size: .82rem;
+    font-weight: 800;
+    line-height: 1;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .15s ease, border-color .15s ease, color .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+
+.ca-cinema-fav-btn:hover,
+.ca-cinema-fav-btn:focus-visible,
+.ca-cinema-site-link:hover,
+.ca-cinema-site-link:focus-visible {
+    background: var(--gray-100);
+    border-color: var(--gray-500);
+    color: var(--gray-900);
+    text-decoration: none;
+}
+
+.ca-cinema-fav-btn.is-saved {
+    background: var(--brand-yellow);
+    border-color: var(--brand-yellow-strong);
+    color: #2d2608;
+}
+
+.ca-cinema-fav-btn.is-saved:hover,
+.ca-cinema-fav-btn.is-saved:focus-visible {
+    background: var(--brand-yellow-strong);
+    color: #1f1a05;
+}
+
+/* ============================================================
+   Saved movie buttons
+   Adds a consistent save control to movie cards and movie details.
+   ============================================================ */
+.ca-movie-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.ca-save-movie-form,
+.mv-save-movie-form {
+    margin: 0;
+}
+
+.ca-save-movie-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    padding: 7px 12px;
+    border: 1px solid rgba(120, 98, 44, 0.28);
+    border-radius: 999px;
+    background: var(--brand-yellow, #f6ce28);
+    color: #1f2937;
+    font-size: .78rem;
+    font-weight: 800;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color .18s ease, border-color .18s ease, color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+
+.ca-save-movie-btn:hover,
+.ca-save-movie-btn:focus-visible {
+    background: var(--brand-yellow-strong, #ddb813);
+    border-color: rgba(120, 98, 44, 0.45);
+    color: #111827;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px rgba(17, 24, 39, 0.12);
+}
+
+.ca-save-movie-btn:focus-visible {
+    outline: 3px solid rgba(246, 206, 40, 0.45);
+    outline-offset: 2px;
+}
+
+.ca-save-movie-btn.is-saved,
+.ca-save-movie-btn:disabled {
+    background: #ecfdf5;
+    border-color: rgba(5, 150, 105, 0.32);
+    color: #047857;
+    cursor: default;
+    box-shadow: none;
+    transform: none;
+}
+
+.ca-movie-grid.list-view .ca-movie-card-actions {
+    margin-top: 10px;
+}
+
+.mv-save-movie-form {
+    display: inline-flex;
+}
+
+.mv-btn-save {
+    background: var(--brand-yellow, #f6ce28);
+    color: #111827;
+    border: 1px solid rgba(120, 98, 44, 0.28);
+}
+
+.mv-btn-save:hover,
+.mv-btn-save:focus-visible {
+    background: var(--brand-yellow-strong, #ddb813);
+    color: #111827;
+    opacity: 1;
+}
+
+.mv-btn-save.is-saved,
+.mv-btn-save:disabled {
+    background: #ecfdf5;
+    color: #047857;
+    border-color: rgba(5, 150, 105, 0.32);
+    cursor: default;
+    opacity: 1;
+}
+
+@media (max-width: 520px) {
+    .ca-save-movie-btn {
+        width: 100%;
+    }
+
+    .ca-save-movie-form {
+        width: 100%;
+    }
+}

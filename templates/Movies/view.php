@@ -10,6 +10,7 @@
  * @var string $cinemaFilter
  * @var string $stateFilter
  * @var array  $accessFilter
+ * @var list<string> $currentUserSavedMovieSlugs
  */
 
 $this->assign('title', 'CinemaAccess | ' . $movie['title']);
@@ -69,6 +70,9 @@ $badgeClass = function(string $c): string {
 
 $isPoster   = !empty($movie['poster']) && !str_contains((string)$movie['poster'], 'placeholder');
 $movieUrl   = $this->Url->build('/movies/' . $movie['slug']);
+$currentUserSavedMovieSlugs = $currentUserSavedMovieSlugs ?? [];
+$isMovieSaved = in_array((string)$movie['slug'], $currentUserSavedMovieSlugs, true);
+$movieSaveRedirect = $this->request->getRequestTarget();
 $baseParams = array_filter(['cinema' => $cinemaFilter, 'state' => $stateFilter]
     + array_reduce($accessFilter, fn($c, $v) => $c + ['accessibility[]' => $v], []));
 ?>
@@ -119,6 +123,25 @@ $baseParams = array_filter(['cinema' => $cinemaFilter, 'state' => $stateFilter]
             <?php endif; ?>
 
             <div class="mv-actions">
+                <?php if ($isMovieSaved): ?>
+                    <button type="button" class="mv-btn mv-btn-save is-saved" disabled aria-label="<?= h($movie['title']) ?> is already saved">
+                        ✓ Saved movie
+                    </button>
+                <?php else: ?>
+                    <?= $this->Form->create(null, [
+                        'url' => '/dashboard/save-movie',
+                        'class' => 'mv-save-movie-form',
+                    ]) ?>
+                    <?= $this->Form->hidden('slug', ['value' => (string)$movie['slug']]) ?>
+                    <?= $this->Form->hidden('redirect', ['value' => $movieSaveRedirect]) ?>
+                    <?= $this->Form->button('♡ Save movie', [
+                        'class' => 'mv-btn mv-btn-save',
+                        'type' => 'submit',
+                        'aria-label' => 'Save ' . (string)$movie['title'] . ' to saved movies',
+                    ]) ?>
+                    <?= $this->Form->end() ?>
+                <?php endif; ?>
+
                 <?php if (!empty($movie['trailer_url'])): ?>
                     <a href="<?= h($movie['trailer_url']) ?>" target="_blank" rel="noopener" class="mv-btn mv-btn-trailer">
                         <svg width="13" height="13" viewBox="0 0 14 14"><polygon points="3,1 13,7 3,13" fill="currentColor"/></svg>
@@ -129,7 +152,7 @@ $baseParams = array_filter(['cinema' => $cinemaFilter, 'state' => $stateFilter]
                     IMDb
                 </a>
                 <button type="button" class="mv-btn mv-btn-dark"
-                    onclick="if(navigator.share){navigator.share({title:'<?= addslashes(h($movie['title'])) ?>',url:location.href})}else{navigator.clipboard.writeText(location.href)}">
+                        onclick="if(navigator.share){navigator.share({title:'<?= addslashes(h($movie['title'])) ?>',url:location.href})}else{navigator.clipboard.writeText(location.href)}">
                     Share
                 </button>
             </div>
@@ -209,9 +232,9 @@ $baseParams = array_filter(['cinema' => $cinemaFilter, 'state' => $stateFilter]
                         <ul class="ca-checkbox-list">
                             <?php foreach ($genres as $g): ?>
                                 <li><label class="ca-checkbox-item">
-                                    <input type="checkbox" name="genre[]" value="<?= h($g) ?>">
-                                    <?= h($g) ?>
-                                </label></li>
+                                        <input type="checkbox" name="genre[]" value="<?= h($g) ?>">
+                                        <?= h($g) ?>
+                                    </label></li>
                             <?php endforeach; ?>
                         </ul>
                     </div>
@@ -221,9 +244,9 @@ $baseParams = array_filter(['cinema' => $cinemaFilter, 'state' => $stateFilter]
                         <ul class="ca-checkbox-list">
                             <?php foreach ($ratings as $r): ?>
                                 <li><label class="ca-checkbox-item">
-                                    <input type="checkbox" name="rating[]" value="<?= h($r) ?>">
-                                    <?= h($r) ?>
-                                </label></li>
+                                        <input type="checkbox" name="rating[]" value="<?= h($r) ?>">
+                                        <?= h($r) ?>
+                                    </label></li>
                             <?php endforeach; ?>
                         </ul>
                     </div>
@@ -233,10 +256,10 @@ $baseParams = array_filter(['cinema' => $cinemaFilter, 'state' => $stateFilter]
                         <ul class="ca-checkbox-list">
                             <?php foreach ($accessTypes as $a): ?>
                                 <li><label class="ca-checkbox-item">
-                                    <input type="checkbox" name="accessibility[]" value="<?= h($a) ?>"
-                                        <?= in_array($a, $accessFilter, true) ? 'checked' : '' ?>>
-                                    <?= h($a) ?>
-                                </label></li>
+                                        <input type="checkbox" name="accessibility[]" value="<?= h($a) ?>"
+                                            <?= in_array($a, $accessFilter, true) ? 'checked' : '' ?>>
+                                        <?= h($a) ?>
+                                    </label></li>
                             <?php endforeach; ?>
                         </ul>
                     </div>
@@ -246,8 +269,8 @@ $baseParams = array_filter(['cinema' => $cinemaFilter, 'state' => $stateFilter]
                         <div class="ca-date-btn-list">
                             <?php foreach ($dateOptions as $d => $label): ?>
                                 <button type="button"
-                                    class="ca-date-btn<?= $d === $activeDate ? ' active' : '' ?>"
-                                    data-ca-date-btn="<?= h($d) ?>">
+                                        class="ca-date-btn<?= $d === $activeDate ? ' active' : '' ?>"
+                                        data-ca-date-btn="<?= h($d) ?>">
                                     <?= h($label) ?>
                                 </button>
                             <?php endforeach; ?>
@@ -305,7 +328,7 @@ $baseParams = array_filter(['cinema' => $cinemaFilter, 'state' => $stateFilter]
                                     $bookUrl = !empty($slot['booking_url']) ? $slot['booking_url'] : ($movie['booking_url'] ?? '#');
                                     $abbr    = $badgeAbbr((string)($slot['caption'] ?? ''));
                                     $cls     = $badgeClass((string)($slot['caption'] ?? ''));
-                                ?>
+                                    ?>
                                     <a href="<?= h($bookUrl) ?>" target="_blank" rel="noopener" class="ca-session-slot">
                                         <span class="ca-session-slot-time"><?= h($slot['time']) ?></span>
                                         <span class="ca-session-slot-badges">

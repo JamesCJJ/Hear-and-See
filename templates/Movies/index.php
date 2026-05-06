@@ -7,6 +7,7 @@
  * @var array  $dateOptions
  * @var string $q
  * @var string $sort
+ * @var list<string> $currentUserSavedMovieSlugs
  */
 
 $this->assign('title', 'CinemaAccess | All Movies');
@@ -31,6 +32,9 @@ $activeAccess   = (array)($captionFilter ?? $this->request->getQuery('accessibil
 $activeCinema   = $cinemaFilter ?? $this->request->getQuery('cinema', '');
 $activeState    = $stateFilter  ?? $this->request->getQuery('state', '');
 $activeDate     = $dateFilter   ?? $this->request->getQuery('date', '');
+
+$currentUserSavedMovieSlugs = $currentUserSavedMovieSlugs ?? [];
+$movieSaveRedirect = $this->request->getRequestTarget();
 ?>
 
 <div class="ca-container">
@@ -175,7 +179,7 @@ $activeDate     = $dateFilter   ?? $this->request->getQuery('date', '');
                         $movieUrl  = $this->Url->build('/movies/' . $movie['slug']);
                         $isPoster  = !empty($movie['poster']) && !str_contains((string)$movie['poster'], 'placeholder');
                         $metaParts = array_filter([$movie['rating'] ?? '', $movie['runtime'] ?? '', $movie['release_year'] ?? '']);
-                    ?>
+                        ?>
                         <article
                             class="ca-movie-card"
                             data-ca-movie-card
@@ -207,6 +211,27 @@ $activeDate     = $dateFilter   ?? $this->request->getQuery('date', '');
                                         <?php endforeach; ?>
                                     </div>
                                 <?php endif; ?>
+
+                                <div class="ca-movie-card-actions">
+                                    <?php if (in_array((string)$movie['slug'], $currentUserSavedMovieSlugs, true)): ?>
+                                        <button type="button" class="ca-save-movie-btn is-saved" disabled aria-label="<?= h($movie['title']) ?> is already saved">
+                                            ✓ Saved
+                                        </button>
+                                    <?php else: ?>
+                                        <?= $this->Form->create(null, [
+                                            'url' => '/dashboard/save-movie',
+                                            'class' => 'ca-save-movie-form',
+                                        ]) ?>
+                                        <?= $this->Form->hidden('slug', ['value' => (string)$movie['slug']]) ?>
+                                        <?= $this->Form->hidden('redirect', ['value' => $movieSaveRedirect]) ?>
+                                        <?= $this->Form->button('♡ Save movie', [
+                                            'class' => 'ca-save-movie-btn',
+                                            'type' => 'submit',
+                                            'aria-label' => 'Save ' . (string)$movie['title'] . ' to saved movies',
+                                        ]) ?>
+                                        <?= $this->Form->end() ?>
+                                    <?php endif; ?>
+                                </div>
                             </div>
                         </article>
                     <?php endforeach; ?>

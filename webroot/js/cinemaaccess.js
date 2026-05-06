@@ -27,6 +27,100 @@
         return value === 'lite' ? 'lite' : 'full';
     }
 
+    function isAuthenticated() {
+        return !!(document.body && document.body.dataset.caAuthenticated === '1');
+    }
+
+    function getPreferenceSyncUrl() {
+        return document.body ? (document.body.dataset.caPreferenceSyncUrl || '') : '';
+    }
+
+    function getCsrfToken() {
+        var meta = document.querySelector('meta[name="csrfToken"]');
+        if (meta && meta.getAttribute('content')) {
+            return meta.getAttribute('content');
+        }
+
+        if (document.body && document.body.dataset.caCsrfToken) {
+            return document.body.dataset.caCsrfToken;
+        }
+
+        return '';
+    }
+
+    function getInitialHighContrastFromServer() {
+        return !!(document.body && document.body.dataset.caInitialHighContrast === 'on');
+    }
+
+    function getInitialViewPreference() {
+        if (isAuthenticated() && document.body && document.body.dataset.caInitialView) {
+            return normaliseViewPreference(document.body.dataset.caInitialView);
+        }
+
+        return normaliseViewPreference(safeGetStorage(VIEW_PREF_KEY));
+    }
+
+    function getInitialHighContrast() {
+        var localValue = safeGetStorage(HIGH_CONTRAST_KEY);
+
+        // Same-browser preference should remain stable immediately after refresh.
+        // For a fresh browser/device with no local value, use the account value from DB.
+        if (localValue === 'on' || localValue === 'off') {
+            return localValue === 'on';
+        }
+
+        if (isAuthenticated() && document.body && document.body.dataset.caInitialHighContrast) {
+            return getInitialHighContrastFromServer();
+        }
+
+        return false;
+    }
+
+    function syncPreferenceToServer(payload, callback) {
+        var url = getPreferenceSyncUrl();
+
+        if (!url) {
+            if (typeof callback === 'function') callback(false);
+            return;
+        }
+
+        var body = new URLSearchParams();
+        Object.keys(payload).forEach(function (key) {
+            body.append(key, payload[key]);
+        });
+
+        var headers = {
+            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+            'Accept': 'application/json'
+        };
+
+        var csrfToken = getCsrfToken();
+        if (csrfToken) {
+            headers['X-CSRF-Token'] = csrfToken;
+        }
+
+        fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: headers,
+            body: body.toString()
+        }).then(function (response) {
+            return response.ok ? response.json() : null;
+        }).then(function (data) {
+            if (data && data.success && data.preferences) {
+                if (data.preferences.view_preference) {
+                    safeSetStorage(VIEW_PREF_KEY, normaliseViewPreference(data.preferences.view_preference));
+                }
+                if (typeof data.preferences.high_contrast !== 'undefined') {
+                    safeSetStorage(HIGH_CONTRAST_KEY, data.preferences.high_contrast ? 'on' : 'off');
+                }
+            }
+            if (typeof callback === 'function') callback(!!(data && data.success));
+        }).catch(function () {
+            if (typeof callback === 'function') callback(false);
+        });
+    }
+
     function hasFullViewOverride() {
         try {
             var params = new URLSearchParams(window.location.search);
@@ -58,11 +152,14 @@
 
     function initViewPreferencePersistence() {
         var hasOverride = hasFullViewOverride();
-        var preference = normaliseViewPreference(safeGetStorage(VIEW_PREF_KEY));
+        var preference = getInitialViewPreference();
 
         if (hasOverride) {
             preference = 'full';
             safeSetStorage(VIEW_PREF_KEY, 'full');
+            syncPreferenceToServer({ view_preference: 'full' });
+        } else {
+            safeSetStorage(VIEW_PREF_KEY, preference);
         }
 
         applyViewPreferenceButtons(preference);
@@ -75,19 +172,19 @@
         document.querySelectorAll('[data-ca-view-preference]').forEach(function (control) {
             control.addEventListener('click', function (event) {
                 var requestedPreference = normaliseViewPreference(control.dataset.caViewPreference);
+                event.preventDefault();
+
                 safeSetStorage(VIEW_PREF_KEY, requestedPreference);
                 applyViewPreferenceButtons(requestedPreference);
 
-                if (requestedPreference === 'full') {
-                    event.preventDefault();
-                    return;
-                }
-
-                if (requestedPreference === 'lite') {
-                    if (!control.getAttribute('href')) {
-                        event.preventDefault();
-                        window.location.href = LITE_VIEW_URL;
+                syncPreferenceToServer({ view_preference: requestedPreference }, function () {
+                    if (requestedPreference === 'lite') {
+                        window.location.href = control.getAttribute('href') || LITE_VIEW_URL;
                     }
+                });
+
+                if (requestedPreference === 'lite' && !getPreferenceSyncUrl()) {
+                    window.location.href = control.getAttribute('href') || LITE_VIEW_URL;
                 }
             });
         });
@@ -104,14 +201,25 @@
     }
 
     function initHighContrastMode() {
-        var enabled = safeGetStorage(HIGH_CONTRAST_KEY) === 'on';
+        var enabled = getInitialHighContrast();
+        var serverEnabled = getInitialHighContrastFromServer();
+        var localValue = safeGetStorage(HIGH_CONTRAST_KEY);
+
+        safeSetStorage(HIGH_CONTRAST_KEY, enabled ? 'on' : 'off');
         applyHighContrast(enabled);
+
+        // If an earlier click updated localStorage but failed to reach the server
+        // because of CSRF protection, repair the account preference on the next load.
+        if (isAuthenticated() && (localValue === 'on' || localValue === 'off') && enabled !== serverEnabled) {
+            syncPreferenceToServer({ high_contrast: enabled ? '1' : '0' });
+        }
 
         document.querySelectorAll('[data-ca-high-contrast]').forEach(function (button) {
             button.addEventListener('click', function () {
                 enabled = !document.documentElement.classList.contains('ca-high-contrast');
                 safeSetStorage(HIGH_CONTRAST_KEY, enabled ? 'on' : 'off');
                 applyHighContrast(enabled);
+                syncPreferenceToServer({ high_contrast: enabled ? '1' : '0' });
             });
         });
     }
