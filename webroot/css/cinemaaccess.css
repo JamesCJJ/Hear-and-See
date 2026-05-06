@@ -37,10 +37,22 @@ button, input, select, textarea { font: inherit; }
     --green:      #059669;
     --purple:     #7c3aed;
     --orange:     #ea580c;
+    --brand-yellow: #f6ce28;
+    --brand-yellow-strong: #ddb813;
+    --brand-yellow-soft: rgba(246, 206, 40, 0.18);
+    --brand-cream: #f8f6ef;
+    --brand-cream-2: #fffaf0;
+    --brand-ink: #111827;
+    --brand-border: rgba(120, 98, 44, 0.16);
+    --danger: #b42318;
+    --danger-soft: rgba(180, 35, 24, 0.1);
     --radius:     8px;
     --radius-sm:  4px;
+    --radius-md:  14px;
+    --radius-lg:  22px;
     --shadow-sm:  0 1px 3px rgba(0,0,0,.08);
     --shadow:     0 2px 8px rgba(0,0,0,.10);
+    --shadow-soft: 0 12px 30px rgba(17, 24, 39, 0.06);
 }
 
 /* ── Container ────────────────────────────────────────────── */
@@ -84,6 +96,116 @@ button, input, select, textarea { font: inherit; }
     border-color: var(--gray-300);
 }
 .ca-btn-ghost:hover { background: var(--gray-100); }
+
+/* ── Shared legacy buttons ──────────────────────────────────
+   CakePHP templates sometimes use the generic .button classes.
+   These rules keep dashboard/admin/account actions visually aligned
+   with the Hear and See yellow design system. */
+.button,
+a.button,
+button.button,
+input[type='button'].button,
+input[type='reset'].button,
+input[type='submit'].button {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 0 18px;
+    border-radius: 999px;
+    border: 1px solid var(--brand-border);
+    background: #fff;
+    color: var(--brand-ink);
+    font-size: .9rem;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: 0;
+    text-transform: none;
+    text-align: center;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 2px 0 rgba(17, 24, 39, 0.02);
+    transition:
+        transform .15s ease,
+        box-shadow .15s ease,
+        background .15s ease,
+        border-color .15s ease,
+        color .15s ease;
+}
+
+.button:hover,
+a.button:hover,
+button.button:hover,
+input[type='button'].button:hover,
+input[type='reset'].button:hover,
+input[type='submit'].button:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-soft);
+    text-decoration: none;
+}
+
+.button:focus-visible,
+a.button:focus-visible,
+button.button:focus-visible,
+input[type='button'].button:focus-visible,
+input[type='reset'].button:focus-visible,
+input[type='submit'].button:focus-visible {
+    outline: 3px solid rgba(246, 206, 40, 0.45);
+    outline-offset: 2px;
+}
+
+.button-primary,
+a.button-primary,
+button.button-primary,
+input[type='submit'].button-primary {
+    background: linear-gradient(180deg, #ffe98a, var(--brand-yellow));
+    border-color: rgba(160, 129, 20, 0.24);
+    color: #2d2608;
+}
+
+.button-primary:hover,
+a.button-primary:hover,
+button.button-primary:hover,
+input[type='submit'].button-primary:hover {
+    background: linear-gradient(180deg, #fff0a8, var(--brand-yellow-strong));
+    color: #2d2608;
+}
+
+.button-secondary,
+a.button-secondary,
+button.button-secondary {
+    background: #fff;
+    border-color: var(--brand-border);
+    color: var(--brand-ink);
+}
+
+.button-secondary:hover,
+a.button-secondary:hover,
+button.button-secondary:hover {
+    background: var(--brand-cream-2);
+    border-color: rgba(120, 98, 44, 0.26);
+    color: var(--brand-ink);
+}
+
+.button.db-danger-btn,
+a.button.db-danger-btn,
+.db-danger-btn {
+    background: #fffafa;
+    border-color: rgba(180, 35, 24, 0.24);
+    color: var(--danger);
+}
+
+.button.db-danger-btn:hover,
+a.button.db-danger-btn:hover,
+.db-danger-btn:hover {
+    background: var(--danger-soft);
+    border-color: rgba(180, 35, 24, 0.36);
+    color: var(--danger);
+}
 
 /* ── Navigation ───────────────────────────────────────────── */
 .ca-nav {
@@ -205,6 +327,126 @@ button, input, select, textarea { font: inherit; }
 
 /* ── Page shell ───────────────────────────────────────────── */
 .ca-page { flex: 1; }
+
+/* ── Fallback admin/simple form pages ───────────────────────
+   Used by older CakePHP admin forms such as Add/Edit Session and
+   Add/Edit Content Block when they are rendered inside .ca-page. */
+.ca-page > .container {
+    width: min(100% - 32px, 940px);
+    margin: 0 auto;
+    padding: 40px 0 56px !important;
+}
+
+.ca-page > .container > h1 {
+    margin: 0 0 10px;
+    font-size: clamp(2rem, 4vw, 2.8rem);
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    font-weight: 900;
+    color: var(--brand-ink);
+}
+
+.ca-page > .container > p:first-of-type {
+    margin: 0 0 20px;
+}
+
+.ca-page > .container > p:first-of-type a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 38px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid var(--brand-border);
+    background: #fff;
+    color: var(--gray-700);
+    font-size: .9rem;
+    font-weight: 800;
+    text-decoration: none;
+    transition: background .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+
+.ca-page > .container > p:first-of-type a:hover {
+    background: var(--brand-cream-2);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-soft);
+}
+
+.ca-page > .container > form {
+    display: grid;
+    gap: 16px;
+    padding: 26px;
+    border: 1px solid var(--brand-border);
+    border-radius: var(--radius-lg);
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: var(--shadow-soft);
+}
+
+.ca-page > .container > form .input,
+.ca-page > .container > form .select,
+.ca-page > .container > form .textarea,
+.ca-page > .container > form .checkbox {
+    margin: 0;
+}
+
+.ca-page > .container > form label {
+    display: block;
+    margin: 0 0 7px;
+    color: var(--gray-700);
+    font-size: .88rem;
+    font-weight: 800;
+}
+
+.ca-page > .container > form input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
+.ca-page > .container > form select,
+.ca-page > .container > form textarea {
+    width: 100%;
+    min-height: 46px;
+    padding: 11px 14px;
+    border: 1px solid rgba(120, 98, 44, 0.22);
+    border-radius: var(--radius-md);
+    background: #fff;
+    color: var(--brand-ink);
+    outline: none;
+    transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+
+.ca-page > .container > form select {
+    padding-right: 38px;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b7280' d='M6 8L1 3h10z'/%3E%3C/svg%3E") no-repeat right 14px center;
+    appearance: none;
+}
+
+.ca-page > .container > form textarea {
+    min-height: 150px;
+    resize: vertical;
+}
+
+.ca-page > .container > form input:not([type='checkbox']):not([type='radio']):not([type='hidden']):focus,
+.ca-page > .container > form select:focus,
+.ca-page > .container > form textarea:focus {
+    border-color: rgba(221, 184, 19, 0.72);
+    box-shadow: 0 0 0 4px rgba(246, 206, 40, 0.18);
+    background: #fffef9;
+}
+
+.ca-page > .container > form .checkbox label {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    cursor: pointer;
+}
+
+.ca-page > .container > form input[type='checkbox'] {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--brand-yellow-strong);
+}
+
+.ca-page > .container > form .button {
+    justify-self: flex-start;
+    margin-top: 4px;
+}
 
 /* ── Page header (title + subtitle) ──────────────────────── */
 .ca-page-header {
