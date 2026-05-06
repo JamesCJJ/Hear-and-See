@@ -16,14 +16,15 @@ class ContactMailer extends Mailer
     {
         $adminTo = (string)($data['_admin_to'] ?? '');
         $viewData = $data;
+
         unset($viewData['_admin_to']);
 
         $this->viewBuilder()
             ->setTemplate('contact')
-            ->setLayout('default')
-            ->setEmailFormat('both');
+            ->setLayout('default');
 
         $this
+            ->setEmailFormat('both')
             ->setTo($adminTo)
             ->setReplyTo($viewData['email'], $viewData['name'])
             ->setSubject('[Hear and See — Contact] ' . $viewData['subject'])
