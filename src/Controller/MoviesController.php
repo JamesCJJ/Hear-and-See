@@ -64,27 +64,74 @@ class MoviesController extends AppController
                 (string)($movie->poster_url ?? '')
             );
 
-            $runtime = 'Unknown';
-            $language = 'English';
-            $synopsis = 'This movie is backed by live database session data.';
-            $summary = 'Imported from the current cinema data source.';
+            $runtime        = '';
+            $language       = 'English';
+            $synopsis       = '';
+            $summary        = '';
+            $rating         = '';
+            $contentWarning = '';
+            $genres         = [];
+            $director       = '';
+            $mainCast       = '';
+            $releaseDateDisplay = '';
+            $trailerUrl     = '';
 
             if (!empty($movie->raw_payload)) {
                 $payload = json_decode((string)$movie->raw_payload, true);
 
                 if (is_array($payload)) {
                     if (!empty($payload['RunningTime'])) {
-                        $runtime = (string)$payload['RunningTime'] . ' minutes';
+                        $runtime = (string)$payload['RunningTime'] . ' min';
                     }
-
                     if (!empty($payload['Synopsis'])) {
                         $synopsis = (string)$payload['Synopsis'];
                     }
-
                     if (!empty($payload['ShortSynopsis'])) {
                         $summary = (string)$payload['ShortSynopsis'];
                     } elseif (!empty($payload['Synopsis'])) {
                         $summary = mb_strimwidth(strip_tags((string)$payload['Synopsis']), 0, 180, '...');
+                    }
+                    foreach (['Rating', 'RatingCode', 'classification'] as $rk) {
+                        if (!empty($payload[$rk]) && is_string($payload[$rk])) {
+                            $rating = $payload[$rk];
+                            break;
+                        }
+                    }
+                    if (!empty($payload['BannerText']) && is_string($payload['BannerText'])) {
+                        $contentWarning = $payload['BannerText'];
+                    }
+                    // Genres
+                    if (!empty($payload['MovieGenres']) && is_array($payload['MovieGenres'])) {
+                        foreach ($payload['MovieGenres'] as $g) {
+                            if (!empty($g['Name'])) { $genres[] = $g['Name']; }
+                        }
+                    } elseif (!empty($payload['Genres']) && is_array($payload['Genres'])) {
+                        foreach ($payload['Genres'] as $g) {
+                            $genres[] = is_array($g) ? ($g['Name'] ?? '') : (string)$g;
+                        }
+                    }
+                    $genres = array_values(array_filter($genres));
+                    // Director
+                    if (!empty($payload['Director'])) {
+                        $director = is_array($payload['Director'])
+                            ? implode(', ', $payload['Director'])
+                            : (string)$payload['Director'];
+                    }
+                    // Cast
+                    if (!empty($payload['MainCast'])) {
+                        $mainCast = is_array($payload['MainCast'])
+                            ? implode(', ', $payload['MainCast'])
+                            : (string)$payload['MainCast'];
+                    }
+                    // Release date display
+                    if (!empty($payload['ReleasedAt'])) {
+                        try {
+                            $releaseDateDisplay = (new \DateTime((string)$payload['ReleasedAt']))->format('j M Y');
+                        } catch (\Throwable) {}
+                    }
+                    // Trailer
+                    if (!empty($payload['VimeoId'])) {
+                        $trailerUrl = 'https://vimeo.com/' . $payload['VimeoId'];
                     }
                 }
             }
@@ -102,18 +149,26 @@ class MoviesController extends AppController
             }
 
             return [
-                'id' => (int)$movie->id,
-                'slug' => (string)$movie->slug,
-                'title' => (string)$movie->title,
-                'poster' => $poster,
-                'poster_alt' => 'Poster for ' . (string)$movie->title,
-                'caption_types' => $captionTypes !== [] ? $captionTypes : ['Accessible Session'],
-                'summary' => $summary,
-                'synopsis' => $synopsis,
-                'cinemas' => $cinemas,
-                'language' => $language,
-                'runtime' => $runtime,
-                'booking_url' => $bookingUrl,
+                'id'                 => (int)$movie->id,
+                'slug'               => (string)$movie->slug,
+                'title'              => (string)$movie->title,
+                'poster'             => $poster,
+                'poster_alt'         => 'Poster for ' . (string)$movie->title,
+                'caption_types'      => $captionTypes !== [] ? $captionTypes : ['Accessible Session'],
+                'summary'            => $summary,
+                'synopsis'           => $synopsis,
+                'cinemas'            => $cinemas,
+                'language'           => $language,
+                'runtime'            => $runtime,
+                'rating'             => $rating,
+                'content_warning'    => $contentWarning,
+                'genres'             => $genres,
+                'director'           => $director,
+                'main_cast'          => $mainCast,
+                'release_date'       => $releaseDateDisplay,
+                'trailer_url'        => $trailerUrl,
+                'booking_url'        => $bookingUrl,
+                'release_year'       => !empty($movie->release_year) ? (string)$movie->release_year : '',
             ];
         } catch (\Throwable) {
             return null;
@@ -121,61 +176,96 @@ class MoviesController extends AppController
     }
 
     /**
-     * Get real upcoming sessions for one movie only.
+     * Get sessions for one movie, with optional filters.
+     * Shows all sessions (past + future) by default so the page is always
+     * populated even when no upcoming sessions exist.
      *
+     * @param array<string, mixed> $filters  Keys: date, cinema_id, state, accessibility (array)
      * @return list<array<string, mixed>>
      */
-    private function getUpcomingSessionsForMovie(int $movieId, int $limit = 12): array
+    private function getUpcomingSessionsForMovie(int $movieId, int $limit = 200, array $filters = []): array
     {
         try {
-            $movieSessions = FactoryLocator::get('Table')->get('MovieSessions');
+            $movieSessions      = FactoryLocator::get('Table')->get('MovieSessions');
+            $cinemaSourcesTable = FactoryLocator::get('Table')->get('CinemaSources');
+
+            $conditions = ['movie_id' => $movieId];
+
+            // Date filter
+            $dateFilter = trim((string)($filters['date'] ?? ''));
+            if ($dateFilter !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFilter)) {
+                $conditions['session_date'] = $dateFilter;
+            }
+
+            // Cinema / state filter
+            $cinemaId   = trim((string)($filters['cinema_id'] ?? ''));
+            $stateCode  = trim((string)($filters['state'] ?? ''));
+            if ($cinemaId !== '' || $stateCode !== '') {
+                $cCond = [];
+                if ($cinemaId !== '')  { $cCond['id']         = $cinemaId; }
+                if ($stateCode !== '') { $cCond['state_code'] = $stateCode; }
+                $cinemaIds = $cinemaSourcesTable->find()->select(['id'])->where($cCond);
+                $conditions['cinema_source_id IN'] = $cinemaIds;
+            }
+
+            // Accessibility / caption type filter
+            $accessibility = (array)($filters['accessibility'] ?? []);
+            $accessibility = array_values(array_filter($accessibility));
+            if (!empty($accessibility)) {
+                $capOr = [];
+                foreach ($accessibility as $a) {
+                    $capOr[] = ['caption_type LIKE' => '%' . $a . '%'];
+                }
+                $conditions[] = ['OR' => $capOr];
+            }
 
             $rows = $movieSessions->find()
                 ->contain(['CinemaSources'])
-                ->where([
-                    'movie_id' => $movieId,
-                    'session_start >=' => date('Y-m-d H:i:s'),
-                ])
-                ->orderByAsc('session_start')
+                ->where($conditions)
+                ->orderByDesc('session_start')
                 ->limit($limit)
                 ->all()
                 ->toList();
 
-            $out = [];
+            // Sort ascending for display
+            usort($rows, fn($a, $b) => strcmp(
+                (string)$a->session_start,
+                (string)$b->session_start
+            ));
+
+            $today    = date('Y-m-d');
+            $tomorrow = date('Y-m-d', strtotime('+1 day'));
+            $out      = [];
 
             foreach ($rows as $row) {
                 $sessionStart = $row->session_start instanceof FrozenTime
                     ? $row->session_start
                     : new FrozenTime((string)$row->session_start);
 
-                $today = date('Y-m-d');
-                $tomorrow = date('Y-m-d', strtotime('+1 day'));
                 $sessionDay = $sessionStart->format('Y-m-d');
-
                 if ($sessionDay === $today) {
                     $dateLabel = 'Today';
                 } elseif ($sessionDay === $tomorrow) {
                     $dateLabel = 'Tomorrow';
                 } else {
-                    $dateLabel = $sessionStart->format('l');
+                    $dateLabel = $sessionStart->format('D, j M');
                 }
 
-                $cinemaName = (string)($row->cinema_source->cinema_name ?? 'Unknown cinema');
+                $cinemaName    = (string)($row->cinema_source->cinema_name ?? 'Unknown cinema');
                 $suburbOrState = trim((string)($row->cinema_source->state_code ?? ''));
-                if ($suburbOrState === '') {
-                    $suburbOrState = 'Available location';
-                }
+                if ($suburbOrState === '') { $suburbOrState = 'VIC'; }
 
                 $out[] = [
-                    'id' => (int)$row->id,
-                    'date' => $dateLabel,
-                    'time' => $sessionStart->format('g:i A'),
-                    'caption' => (string)($row->caption_type ?? ''),
-                    'cinema' => $cinemaName,
-                    'suburb' => $suburbOrState,
-                    'booking_url' => (string)($row->booking_url ?? ''),
-                    'is_accessible' => !empty($row->is_accessible),
-                    'session_date' => (string)($row->session_date ?? ''),
+                    'id'                   => (int)$row->id,
+                    'date'                 => $dateLabel,
+                    'time'                 => (string)($row->session_time_display ?: $sessionStart->format('g:i A')),
+                    'caption'              => (string)($row->caption_type ?? ''),
+                    'cinema'               => $cinemaName,
+                    'cinema_source_id'     => (int)$row->cinema_source_id,
+                    'suburb'               => $suburbOrState,
+                    'booking_url'          => (string)($row->booking_url ?? ''),
+                    'is_accessible'        => !empty($row->is_accessible),
+                    'session_date'         => $sessionDay,
                     'session_time_display' => (string)($row->session_time_display ?? ''),
                 ];
             }
@@ -183,6 +273,195 @@ class MoviesController extends AppController
             return $out;
         } catch (\Throwable) {
             return [];
+        }
+    }
+
+    /** @return array{rating: string, runtime: string} */
+    private function extractMovieMeta(string $rawPayload): array
+    {
+        $rating  = '';
+        $runtime = '';
+        $payload = json_decode($rawPayload, true);
+        if (!is_array($payload)) {
+            return compact('rating', 'runtime');
+        }
+        foreach (['Rating', 'RatingCode', 'classification', 'Classification', 'rating'] as $k) {
+            if (!empty($payload[$k]) && is_string($payload[$k])) {
+                $rating = $payload[$k];
+                break;
+            }
+        }
+        foreach (['RunningTime', 'Duration', 'duration', 'runtime'] as $k) {
+            if (!empty($payload[$k])) {
+                $raw     = (string)$payload[$k];
+                $runtime = is_numeric($raw) ? $raw . ' min' : $raw;
+                break;
+            }
+        }
+        return compact('rating', 'runtime');
+    }
+
+    public function index(): void
+    {
+        try {
+            $moviesTable        = FactoryLocator::get('Table')->get('Movies');
+            $movieSessionsTable = FactoryLocator::get('Table')->get('MovieSessions');
+            $cinemaSourcesTable = FactoryLocator::get('Table')->get('CinemaSources');
+
+            $q             = trim((string)$this->request->getQuery('q'));
+            $captionFilter = $this->request->getQuery('accessibility', []);
+            $ratingFilter  = $this->request->getQuery('rating', []);
+            $genreFilter   = $this->request->getQuery('genre', []);
+            $dateFilter    = trim((string)$this->request->getQuery('date'));
+            $stateFilter   = trim((string)$this->request->getQuery('state'));
+            $cinemaFilter  = trim((string)$this->request->getQuery('cinema'));
+
+            if (!is_array($captionFilter)) { $captionFilter = [$captionFilter]; }
+            if (!is_array($ratingFilter))  { $ratingFilter  = [$ratingFilter]; }
+            if (!is_array($genreFilter))   { $genreFilter   = [$genreFilter]; }
+            $ratingFilter = array_values(array_filter($ratingFilter));
+            $genreFilter  = array_values(array_filter($genreFilter));
+
+            $now   = date('Y-m-d H:i:s');
+            $today = date('Y-m-d');
+
+            $sessionConditions = ['session_start >=' => $now];
+
+            if (!empty($captionFilter)) {
+                $captionOr = [];
+                foreach (array_filter($captionFilter) as $c) {
+                    $captionOr[] = ['caption_type LIKE' => '%' . $c . '%'];
+                }
+                if (!empty($captionOr)) {
+                    $sessionConditions[] = ['OR' => $captionOr];
+                }
+            }
+
+            if ($dateFilter !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFilter)) {
+                $sessionConditions['session_date'] = $dateFilter;
+                if ($dateFilter !== $today) {
+                    unset($sessionConditions['session_start >=']);
+                }
+            }
+
+            $cinemaConditions = [];
+            if ($stateFilter !== '') { $cinemaConditions['state_code'] = $stateFilter; }
+            if ($cinemaFilter !== '') { $cinemaConditions['id'] = $cinemaFilter; }
+            if (!empty($cinemaConditions)) {
+                $cinemaIds = $cinemaSourcesTable->find()->select(['id'])->where($cinemaConditions);
+                $sessionConditions['cinema_source_id IN'] = $cinemaIds;
+            }
+
+            $movieConditions = [];
+            if ($q !== '') { $movieConditions['title LIKE'] = '%' . $q . '%'; }
+
+            $sort       = trim((string)$this->request->getQuery('sort', 'alpha'));
+            $orderField = match($sort) {
+                'year_desc' => ['release_year' => 'DESC'],
+                'year_asc'  => ['release_year' => 'ASC'],
+                default     => ['title' => 'ASC'],
+            };
+
+            // Show all movies; only apply session filter when filters are actively set
+            $hasSessionFilter = !empty(array_filter($captionFilter)) || $dateFilter !== ''
+                || $stateFilter !== '' || $cinemaFilter !== '';
+
+            $moviesQuery = $moviesTable->find()->where($movieConditions)->orderBy($orderField);
+            if ($hasSessionFilter) {
+                $moviesQuery->where([
+                    'id IN' => $movieSessionsTable->find()->select(['movie_id'])->where($sessionConditions),
+                ]);
+            }
+
+            $moviesRaw = $moviesQuery->all()->toList();
+
+            $movies = [];
+            foreach ($moviesRaw as $movie) {
+                $rawPayload = (string)($movie->raw_payload ?? '');
+                $meta       = $this->extractMovieMeta($rawPayload);
+
+                // PHP-level rating filter (rating lives in raw_payload, not a DB column)
+                if (!empty($ratingFilter) && !in_array($meta['rating'], $ratingFilter, true)) {
+                    continue;
+                }
+
+                // PHP-level genre filter
+                if (!empty($genreFilter)) {
+                    $payload      = json_decode($rawPayload, true);
+                    $movieGenres  = is_array($payload) ? array_column($payload['MovieGenres'] ?? [], 'Name') : [];
+                    if (empty(array_intersect($genreFilter, $movieGenres))) {
+                        continue;
+                    }
+                }
+
+                $poster = (new TmdbPosterService())->posterUrlOrPlaceholder(
+                    (string)($movie->title ?? ''),
+                    (string)($movie->poster_url ?? '')
+                );
+                $movies[] = [
+                    'slug'         => (string)$movie->slug,
+                    'title'        => (string)$movie->title,
+                    'poster'       => $poster,
+                    'poster_alt'   => 'Poster for ' . (string)$movie->title,
+                    'rating'       => $meta['rating'],
+                    'runtime'      => $meta['runtime'],
+                    'release_year' => !empty($movie->release_year) ? (string)$movie->release_year : '',
+                ];
+            }
+
+            $states = [];
+            foreach ($cinemaSourcesTable->find()
+                ->select(['state_code'])
+                ->where(['state_code IS NOT NULL', 'state_code !=' => ''])
+                ->distinct(['state_code'])
+                ->orderBy(['state_code' => 'ASC'])
+                ->all() as $row) {
+                $states[] = $row->state_code;
+            }
+
+            $cinemasList = $cinemaSourcesTable->find('list', keyField: 'id', valueField: 'cinema_name')
+                ->where(['is_active' => true])
+                ->orderBy(['cinema_name' => 'ASC'])
+                ->toArray();
+
+            $dateOptions = [];
+            foreach ($movieSessionsTable->find()
+                ->select(['session_date'])
+                ->where(['session_date >=' => $today])
+                ->distinct(['session_date'])
+                ->orderBy(['session_date' => 'ASC'])
+                ->limit(7)
+                ->all() as $row) {
+                $d = $row->session_date->format('Y-m-d');
+                if ($d === $today) {
+                    $dateOptions[$d] = 'Today';
+                } elseif ($d === date('Y-m-d', strtotime('+1 day'))) {
+                    $dateOptions[$d] = 'Tomorrow';
+                } else {
+                    $dateOptions[$d] = (new \DateTime($d))->format('D, j M');
+                }
+            }
+
+            $this->set(compact(
+                'movies', 'states', 'cinemasList', 'dateOptions',
+                'q', 'sort',
+                'ratingFilter', 'genreFilter', 'captionFilter',
+                'dateFilter', 'stateFilter', 'cinemaFilter'
+            ));
+        } catch (\Throwable $e) {
+            \Cake\Log\Log::error($e->getMessage());
+            $this->set('movies', []);
+            $this->set('states', []);
+            $this->set('cinemasList', []);
+            $this->set('dateOptions', []);
+            $this->set('q', '');
+            $this->set('sort', 'alpha');
+            $this->set('ratingFilter', []);
+            $this->set('genreFilter', []);
+            $this->set('captionFilter', []);
+            $this->set('dateFilter', '');
+            $this->set('stateFilter', '');
+            $this->set('cinemaFilter', '');
         }
     }
 
@@ -194,9 +473,74 @@ class MoviesController extends AppController
             throw new NotFoundException('Movie not found.');
         }
 
-        $upcomingSessions = $this->getUpcomingSessionsForMovie((int)$movie['id'], 12);
+        // Read filter params
+        $dateFilter    = trim((string)$this->request->getQuery('date', ''));
+        $cinemaFilter  = trim((string)$this->request->getQuery('cinema', ''));
+        $stateFilter   = trim((string)$this->request->getQuery('state', ''));
+        $accessFilter  = $this->request->getQuery('accessibility', []);
+        if (!is_array($accessFilter)) { $accessFilter = [$accessFilter]; }
+        $accessFilter  = array_values(array_filter($accessFilter));
 
-        $this->set(compact('movie', 'upcomingSessions'));
+        $upcomingSessions = $this->getUpcomingSessionsForMovie((int)$movie['id'], 200, [
+            'date'          => $dateFilter,
+            'cinema_id'     => $cinemaFilter,
+            'state'         => $stateFilter,
+            'accessibility' => $accessFilter,
+        ]);
+
+        // Build sidebar data: distinct dates from all sessions for this movie
+        $allSessions = $dateFilter === '' && $cinemaFilter === '' && $stateFilter === '' && $accessFilter === []
+            ? $upcomingSessions
+            : $this->getUpcomingSessionsForMovie((int)$movie['id'], 200);
+
+        $dateOptions = [];
+        foreach ($allSessions as $s) {
+            $d = $s['session_date'];
+            if (!isset($dateOptions[$d])) {
+                $dateOptions[$d] = $s['date'];
+            }
+        }
+
+        // Cinemas list for this movie
+        try {
+            $cinemaSourcesTable = FactoryLocator::get('Table')->get('CinemaSources');
+            $cinemaIds = array_unique(array_column($allSessions, 'cinema_source_id'));
+            $cinemasList = [];
+            if (!empty($cinemaIds)) {
+                $rows = $cinemaSourcesTable->find()
+                    ->where(['id IN' => $cinemaIds])
+                    ->orderBy(['cinema_name' => 'ASC'])
+                    ->all();
+                foreach ($rows as $row) {
+                    $cinemasList[(int)$row->id] = (string)$row->cinema_name;
+                }
+            }
+
+            $states = [];
+            foreach ($cinemaSourcesTable->find()
+                ->select(['state_code'])
+                ->where(['id IN' => $cinemaIds, 'state_code IS NOT NULL', 'state_code !=' => ''])
+                ->distinct(['state_code'])
+                ->orderBy(['state_code' => 'ASC'])
+                ->all() as $row) {
+                $states[] = $row->state_code;
+            }
+        } catch (\Throwable) {
+            $cinemasList = [];
+            $states      = [];
+        }
+
+        $this->set(compact(
+            'movie',
+            'upcomingSessions',
+            'dateOptions',
+            'cinemasList',
+            'states',
+            'dateFilter',
+            'cinemaFilter',
+            'stateFilter',
+            'accessFilter'
+        ));
     }
 
     /**

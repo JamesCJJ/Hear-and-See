@@ -1,0 +1,254 @@
+<?php
+/**
+ * @var \App\View\AppView $this
+ * @var array  $sessionGroups
+ * @var array  $dateOptions
+ * @var string $dateFilter
+ * @var array  $states
+ * @var array  $cinemasList
+ * @var string $q
+ * @var string $stateFilter
+ * @var string $cinemaFilter
+ * @var array  $captionFilter
+ */
+
+$this->assign('title', 'CinemaAccess | All Sessions');
+$this->assign('metaDescription', 'Browse accessible cinema sessions across all venues. Find open captions, closed captions, and audio description sessions.');
+
+$sessionGroups = $sessionGroups ?? [];
+$dateOptions   = $dateOptions ?? [];
+$dateFilter    = $dateFilter ?? date('Y-m-d');
+$states        = $states ?? [];
+$cinemasList   = $cinemasList ?? [];
+$q             = $q ?? '';
+$stateFilter   = $stateFilter ?? '';
+$cinemaFilter  = $cinemaFilter ?? '';
+$captionFilter = $captionFilter ?? [];
+
+$accessTypes = ['Open Captions', 'Closed Captions', 'Audio Description', 'Sign Language'];
+$genres      = ['Action', 'Comedy', 'Drama', 'Horror', 'Thriller', 'Documentary', 'Family', 'Animation'];
+$ratings     = ['G', 'PG', 'M', 'MA15+', 'R18+'];
+
+$iconMovie = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="6" width="20" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M7 6V3M17 6V3M2 10h20" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+
+$movieCount   = count($sessionGroups);
+$sessionCount = 0;
+foreach ($sessionGroups as $g) {
+    foreach ($g['cinemas'] as $c) {
+        $sessionCount += count($c['slots']);
+    }
+}
+?>
+
+<div class="ca-container">
+    <div class="ca-page-header">
+        <h1>All Sessions</h1>
+        <p>Cross-cinema session finder – find accessible sessions across all venues</p>
+    </div>
+
+    <div class="ca-layout-with-sidebar">
+        <!-- Sidebar -->
+        <aside class="ca-sidebar">
+            <form method="get" action="<?= $this->Url->build('/sessions') ?>">
+                <!-- Hidden date value (set by date-btn JS) -->
+                <input type="hidden" name="date" value="<?= h($dateFilter) ?>">
+
+                <div class="ca-sidebar-section">
+                    <label class="ca-sidebar-label" for="sess-q">Search Movie</label>
+                    <input
+                        id="sess-q"
+                        type="text"
+                        name="q"
+                        class="ca-sidebar-search"
+                        placeholder="Type to search..."
+                        value="<?= h($q) ?>"
+                    >
+                </div>
+
+                <div class="ca-sidebar-section">
+                    <label class="ca-sidebar-label" for="sess-cinema">Search Cinema</label>
+                    <select id="sess-cinema" name="cinema" class="ca-sidebar-search">
+                        <option value="">Select cinemas...</option>
+                        <?php foreach ($cinemasList as $id => $name): ?>
+                            <option value="<?= h($id) ?>" <?= (string)$cinemaFilter === (string)$id ? 'selected' : '' ?>>
+                                <?= h($name) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="ca-sidebar-section">
+                    <span class="ca-sidebar-label">Location</span>
+                    <select name="state" class="ca-sidebar-search">
+                        <option value="">All Locations</option>
+                        <?php foreach ($states as $state): ?>
+                            <option value="<?= h($state) ?>" <?= $stateFilter === $state ? 'selected' : '' ?>>
+                                <?= h($state) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="ca-sidebar-section">
+                    <span class="ca-sidebar-label">Genre</span>
+                    <ul class="ca-checkbox-list">
+                        <?php foreach ($genres as $genre): ?>
+                            <li>
+                                <label class="ca-checkbox-item">
+                                    <input type="checkbox" name="genre[]" value="<?= h($genre) ?>">
+                                    <?= h($genre) ?>
+                                </label>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+
+                <div class="ca-sidebar-section">
+                    <span class="ca-sidebar-label">Rating</span>
+                    <ul class="ca-checkbox-list">
+                        <?php foreach ($ratings as $r): ?>
+                            <li>
+                                <label class="ca-checkbox-item">
+                                    <input type="checkbox" name="rating[]" value="<?= h($r) ?>">
+                                    <?= h($r) ?>
+                                </label>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+
+                <div class="ca-sidebar-section">
+                    <span class="ca-sidebar-label">Accessibility</span>
+                    <ul class="ca-checkbox-list">
+                        <?php foreach ($accessTypes as $a): ?>
+                            <li>
+                                <label class="ca-checkbox-item">
+                                    <input type="checkbox" name="accessibility[]" value="<?= h($a) ?>"
+                                        <?= in_array($a, $captionFilter, true) ? 'checked' : '' ?>>
+                                    <?= h($a) ?>
+                                </label>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+
+                <div class="ca-sidebar-section">
+                    <span class="ca-sidebar-label">Date</span>
+                    <div class="ca-date-btn-list">
+                        <?php foreach ($dateOptions as $val => $label): ?>
+                            <button
+                                type="button"
+                                class="ca-date-btn<?= $dateFilter === $val ? ' active' : '' ?>"
+                                data-ca-date-btn="<?= h($val) ?>"
+                            ><?= h($label) ?></button>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+
+                <button type="submit" class="ca-sidebar-apply">Apply Filters</button>
+                <a href="<?= $this->Url->build('/sessions') ?>" class="ca-sidebar-clear-all" data-ca-clear-all>Clear All Filters</a>
+            </form>
+        </aside>
+
+        <!-- Main -->
+        <main class="ca-main-content">
+            <!-- Date tabs (top of main) -->
+            <?php if (!empty($dateOptions)): ?>
+                <div class="ca-date-tabs">
+                    <?php foreach ($dateOptions as $val => $label): ?>
+                        <a
+                            href="<?= $this->Url->build('/sessions?' . http_build_query(['date' => $val] + array_filter(['q' => $q, 'state' => $stateFilter, 'cinema' => $cinemaFilter]))) ?>"
+                            class="ca-date-tab<?= $dateFilter === $val ? ' active' : '' ?>"
+                        ><?= h($label) ?></a>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+
+            <div class="ca-toolbar">
+                <span class="ca-toolbar-count">
+                    Showing <?= $movieCount ?> movie<?= $movieCount !== 1 ? 's' : '' ?>
+                    with <?= $sessionCount ?> session<?= $sessionCount !== 1 ? 's' : '' ?>
+                </span>
+                <div class="ca-toolbar-right">
+                    <label for="sess-sort" class="sr-only">Sort movies by</label>
+                    <select id="sess-sort" class="ca-sort-select">
+                        <option>Sort movies by: Alphabetical</option>
+                    </select>
+                </div>
+            </div>
+
+            <?php if (!empty($sessionGroups)): ?>
+                <?php foreach ($sessionGroups as $group):
+                    $movieUrl  = $this->Url->build('/movies/' . $group['slug']);
+                    $isPoster  = !empty($group['poster']) && !str_contains((string)$group['poster'], 'placeholder');
+                    $metaParts = array_filter([$group['rating'], $group['runtime'], $group['release_year']]);
+                ?>
+                    <div class="ca-session-group">
+                        <!-- Movie header -->
+                        <div class="ca-session-movie-header">
+                            <div class="ca-session-movie-poster">
+                                <?php if ($isPoster): ?>
+                                    <img src="<?= h($group['poster']) ?>" alt="Poster for <?= h($group['title']) ?>" loading="lazy">
+                                <?php else: ?>
+                                    <div class="ca-session-movie-poster-ph">
+                                        <?= $iconMovie ?>
+                                        <span>Poster</span>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+
+                            <div class="ca-session-movie-info">
+                                <div class="ca-session-movie-title">
+                                    <a href="<?= h($movieUrl) ?>"><?= h($group['title']) ?></a>
+                                </div>
+                                <?php if (!empty($metaParts)): ?>
+                                    <div class="ca-session-movie-meta">
+                                        <?php $first = true; ?>
+                                        <?php foreach ($metaParts as $part): ?>
+                                            <?php if (!$first): ?><span>|</span><?php endif; ?>
+                                            <span><?= h($part) ?></span>
+                                            <?php $first = false; ?>
+                                        <?php endforeach; ?>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+
+                        <!-- Cinema blocks -->
+                        <?php foreach ($group['cinemas'] as $cinemaBlock): ?>
+                            <div class="ca-session-cinema-block">
+                                <div class="ca-session-cinema-name">
+                                    <?= h($cinemaBlock['name']) ?>
+                                    <?php if (!empty($cinemaBlock['location'])): ?>
+                                        <span class="ca-session-cinema-distance">(<?= h($cinemaBlock['location']) ?>)</span>
+                                    <?php endif; ?>
+                                </div>
+
+                                <div class="ca-session-time-slots">
+                                    <?php foreach ($cinemaBlock['slots'] as $slot):
+                                        $wrapper = !empty($slot['booking_url'])
+                                            ? '<a href="' . h($slot['booking_url']) . '" target="_blank" rel="noopener" class="ca-session-slot">'
+                                            : '<div class="ca-session-slot">';
+                                        $wrapperClose = !empty($slot['booking_url']) ? '</a>' : '</div>';
+                                    ?>
+                                        <?= $wrapper ?>
+                                            <span class="ca-session-slot-time"><?= h($slot['time']) ?></span>
+                                            <span class="ca-session-slot-badges">
+                                                <span class="<?= h($slot['badge_class']) ?>"><?= h($slot['abbr']) ?></span>
+                                            </span>
+                                        <?= $wrapperClose ?>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endforeach; ?>
+            <?php else: ?>
+                <div class="ca-empty-state">
+                    <h3>No sessions found</h3>
+                    <p>There are no accessible sessions available for the selected date. Try selecting a different date or clearing your filters.</p>
+                </div>
+            <?php endif; ?>
+        </main>
+    </div>
+</div>
