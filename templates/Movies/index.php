@@ -1,0 +1,222 @@
+<?php
+/**
+ * @var \App\View\AppView $this
+ * @var array  $movies
+ * @var array  $states
+ * @var array  $cinemasList
+ * @var array  $dateOptions
+ * @var string $q
+ * @var string $sort
+ */
+
+$this->assign('title', 'CinemaAccess | All Movies');
+$this->assign('metaDescription', 'Browse all accessible movies – filter by genre, rating, accessibility feature, date, and cinema.');
+
+$movies      = $movies ?? [];
+$states      = $states ?? [];
+$cinemasList = $cinemasList ?? [];
+$dateOptions = $dateOptions ?? [];
+$q           = $q ?? '';
+$sort        = $sort ?? '';
+
+$iconMovie = '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="6" width="20" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M7 6V3M17 6V3M2 10h20" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><rect x="6" y="14" width="3" height="3" rx=".5" fill="currentColor"/><rect x="10.5" y="14" width="3" height="3" rx=".5" fill="currentColor"/><rect x="15" y="14" width="3" height="3" rx=".5" fill="currentColor"/></svg>';
+
+$ratings     = ['G', 'PG', 'M', 'MA15+', 'R18+'];
+$genres      = ['Action', 'Comedy', 'Drama', 'Horror', 'Thriller', 'Documentary', 'Family', 'Animation'];
+$accessTypes = ['Open Captions', 'Closed Captions', 'Audio Description', 'Sign Language'];
+
+$activeRatings  = (array)($ratingFilter  ?? $this->request->getQuery('rating', []));
+$activeGenres   = (array)($genreFilter   ?? $this->request->getQuery('genre', []));
+$activeAccess   = (array)($captionFilter ?? $this->request->getQuery('accessibility', []));
+$activeCinema   = $cinemaFilter ?? $this->request->getQuery('cinema', '');
+$activeState    = $stateFilter  ?? $this->request->getQuery('state', '');
+$activeDate     = $dateFilter   ?? $this->request->getQuery('date', '');
+?>
+
+<div class="ca-container">
+    <div class="ca-page-header">
+        <h1>All Movies</h1>
+    </div>
+
+    <div class="ca-layout-with-sidebar">
+        <!-- Sidebar -->
+        <aside class="ca-sidebar">
+            <form method="get" action="<?= $this->Url->build('/movies') ?>">
+                <div class="ca-sidebar-section">
+                    <label class="ca-sidebar-label" for="mov-search">Search Movie</label>
+                    <input
+                        id="mov-search"
+                        type="text"
+                        name="q"
+                        class="ca-sidebar-search"
+                        placeholder="Type to search..."
+                        value="<?= h($q) ?>"
+                    >
+                </div>
+
+                <div class="ca-sidebar-section">
+                    <label class="ca-sidebar-label" for="mov-cinema">Search Cinema</label>
+                    <select id="mov-cinema" name="cinema" class="ca-sidebar-search">
+                        <option value="">Select cinemas...</option>
+                        <?php foreach ($cinemasList as $id => $name): ?>
+                            <option value="<?= h($id) ?>" <?= (string)$activeCinema === (string)$id ? 'selected' : '' ?>>
+                                <?= h($name) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <?php if ($activeCinema || $activeState || $q || $activeRatings || $activeGenres || $activeAccess || $activeDate): ?>
+                        <a class="ca-sidebar-clear" href="<?= $this->Url->build('/movies') ?>">Clear All</a>
+                    <?php endif; ?>
+                </div>
+
+                <div class="ca-sidebar-section">
+                    <span class="ca-sidebar-label">Location</span>
+                    <select name="state" class="ca-sidebar-search">
+                        <option value="">All Locations</option>
+                        <?php foreach ($states as $state): ?>
+                            <option value="<?= h($state) ?>" <?= $activeState === $state ? 'selected' : '' ?>>
+                                <?= h($state) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="ca-sidebar-section">
+                    <span class="ca-sidebar-label">Genre</span>
+                    <ul class="ca-checkbox-list">
+                        <?php foreach ($genres as $genre): ?>
+                            <li>
+                                <label class="ca-checkbox-item">
+                                    <input type="checkbox" name="genre[]" value="<?= h($genre) ?>"
+                                        <?= in_array($genre, $activeGenres, true) ? 'checked' : '' ?>>
+                                    <?= h($genre) ?>
+                                </label>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+
+                <div class="ca-sidebar-section">
+                    <span class="ca-sidebar-label">Rating</span>
+                    <ul class="ca-checkbox-list">
+                        <?php foreach ($ratings as $r): ?>
+                            <li>
+                                <label class="ca-checkbox-item">
+                                    <input type="checkbox" name="rating[]" value="<?= h($r) ?>"
+                                        <?= in_array($r, $activeRatings, true) ? 'checked' : '' ?>>
+                                    <?= h($r) ?>
+                                </label>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+
+                <div class="ca-sidebar-section">
+                    <span class="ca-sidebar-label">Accessibility</span>
+                    <ul class="ca-checkbox-list">
+                        <?php foreach ($accessTypes as $a): ?>
+                            <li>
+                                <label class="ca-checkbox-item">
+                                    <input type="checkbox" name="accessibility[]" value="<?= h($a) ?>"
+                                        <?= in_array($a, $activeAccess, true) ? 'checked' : '' ?>>
+                                    <?= h($a) ?>
+                                </label>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+
+                <div class="ca-sidebar-section">
+                    <span class="ca-sidebar-label">Date</span>
+                    <input type="hidden" name="date" value="<?= h($activeDate) ?>">
+                    <div class="ca-date-btn-list">
+                        <?php foreach ($dateOptions as $val => $label): ?>
+                            <button
+                                type="button"
+                                class="ca-date-btn<?= $activeDate === $val ? ' active' : '' ?>"
+                                data-ca-date-btn="<?= h($val) ?>"
+                            ><?= h($label) ?></button>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+
+                <button type="submit" class="ca-sidebar-apply">Apply Filters</button>
+                <a href="<?= $this->Url->build('/movies') ?>" class="ca-sidebar-clear-all" data-ca-clear-all>Clear All Filters</a>
+            </form>
+        </aside>
+
+        <!-- Main -->
+        <main class="ca-main-content">
+            <div class="ca-toolbar">
+                <span class="ca-toolbar-count">
+                    Showing <?= count($movies) ?> movie<?= count($movies) !== 1 ? 's' : '' ?>
+                </span>
+                <div class="ca-toolbar-right">
+                    <div class="ca-view-toggle">
+                        <button class="ca-view-btn active" data-ca-view-btn="grid" title="Grid view" type="button">
+                            <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="1" y="1" width="5" height="5" rx="1" fill="currentColor"/><rect x="8" y="1" width="5" height="5" rx="1" fill="currentColor"/><rect x="1" y="8" width="5" height="5" rx="1" fill="currentColor"/><rect x="8" y="8" width="5" height="5" rx="1" fill="currentColor"/></svg>
+                        </button>
+                        <button class="ca-view-btn" data-ca-view-btn="list" title="List view" type="button">
+                            <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="1" y="2" width="12" height="2" rx="1" fill="currentColor"/><rect x="1" y="6" width="12" height="2" rx="1" fill="currentColor"/><rect x="1" y="10" width="12" height="2" rx="1" fill="currentColor"/></svg>
+                        </button>
+                    </div>
+                    <label for="ca-sort-movies" class="sr-only">Sort by</label>
+                    <select id="ca-sort-movies" class="ca-sort-select" data-ca-sort>
+                        <option value="alpha" <?= $sort === 'alpha' ? 'selected' : '' ?>>Sort by: Alphabetical</option>
+                        <option value="alpha-asc"  <?= $sort === 'alpha-asc'  ? 'selected' : '' ?>>A → Z</option>
+                        <option value="alpha-desc" <?= $sort === 'alpha-desc' ? 'selected' : '' ?>>Z → A</option>
+                    </select>
+                </div>
+            </div>
+
+            <?php if (!empty($movies)): ?>
+                <div class="ca-movie-grid" data-ca-movie-grid>
+                    <?php foreach ($movies as $movie):
+                        $movieUrl  = $this->Url->build('/movies/' . $movie['slug']);
+                        $isPoster  = !empty($movie['poster']) && !str_contains((string)$movie['poster'], 'placeholder');
+                        $metaParts = array_filter([$movie['rating'] ?? '', $movie['runtime'] ?? '', $movie['release_year'] ?? '']);
+                    ?>
+                        <article
+                            class="ca-movie-card"
+                            data-ca-movie-card
+                            data-title="<?= h($movie['title']) ?>"
+                        >
+                            <a href="<?= h($movieUrl) ?>" tabindex="-1" aria-hidden="true">
+                                <div class="ca-movie-poster">
+                                    <?php if ($isPoster): ?>
+                                        <img src="<?= h($movie['poster']) ?>" alt="<?= h($movie['poster_alt'] ?? $movie['title']) ?>" loading="lazy">
+                                    <?php else: ?>
+                                        <div class="ca-movie-poster-placeholder">
+                                            <?= $iconMovie ?>
+                                            <span>Movie Poster</span>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
+                            </a>
+                            <div class="ca-movie-card-body">
+                                <div class="ca-movie-card-title">
+                                    <a href="<?= h($movieUrl) ?>"><?= h($movie['title']) ?></a>
+                                </div>
+                                <?php if (!empty($metaParts)): ?>
+                                    <div class="ca-movie-card-meta">
+                                        <?php $first = true; ?>
+                                        <?php foreach ($metaParts as $part): ?>
+                                            <?php if (!$first): ?><span class="ca-movie-card-meta-sep">|</span><?php endif; ?>
+                                            <span><?= h($part) ?></span>
+                                            <?php $first = false; ?>
+                                        <?php endforeach; ?>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        </article>
+                    <?php endforeach; ?>
+                </div>
+            <?php else: ?>
+                <div class="ca-empty-state">
+                    <h3>No movies found</h3>
+                    <p>Try adjusting your filters or clearing your search.</p>
+                </div>
+            <?php endif; ?>
+        </main>
+    </div>
+</div>

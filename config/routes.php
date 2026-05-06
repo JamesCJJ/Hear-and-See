@@ -8,11 +8,17 @@ return function (RouteBuilder $routes): void {
     $routes->setRouteClass(DashedRoute::class);
 
     $routes->scope('/', function (RouteBuilder $builder): void {
-        // Full version homepage
+        // Homepage
         $builder->connect('/', ['controller' => 'Pages', 'action' => 'home']);
 
-        // Allow /movies to show the same full version page as home.php
-        $builder->connect('/movies', ['controller' => 'Pages', 'action' => 'home']);
+        // Movies listing (with filters sidebar)
+        $builder->connect('/movies', ['controller' => 'Movies', 'action' => 'index']);
+
+        // Cinemas listing
+        $builder->connect('/cinemas', ['controller' => 'Cinemas', 'action' => 'index']);
+
+        // Sessions listing
+        $builder->connect('/sessions', ['controller' => 'Sessions', 'action' => 'index']);
 
         // Single movie details page
         $builder->connect('/movies/{slug}', ['controller' => 'Movies', 'action' => 'view'])

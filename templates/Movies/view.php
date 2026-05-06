@@ -3,305 +3,337 @@
  * @var \App\View\AppView $this
  * @var array<string, mixed> $movie
  * @var array<int, array<string, mixed>> $upcomingSessions
+ * @var array<string, string> $dateOptions
+ * @var array<int, string>    $cinemasList
+ * @var array<string>         $states
+ * @var string $dateFilter
+ * @var string $cinemaFilter
+ * @var string $stateFilter
+ * @var array  $accessFilter
  */
 
-$this->assign('title', 'Hear and See | ' . $movie['title']);
-$this->assign('metaDescription', (string)$movie['summary']);
+$this->assign('title', 'CinemaAccess | ' . $movie['title']);
+$this->assign('metaDescription', (string)($movie['summary'] ?: $movie['title']));
 
-$liteUrl = 'https://hearandsee.com.au/';
-$homeUrl = $this->Url->build(['controller' => 'Pages', 'action' => 'home']);
-$cinemaCount = count((array)$movie['cinemas']);
-$authUser = $this->request->getSession()->read('Auth.user');
-$saveRedirect = $this->request->getRequestTarget() ?: $this->Url->build('/movies/' . $movie['slug']);
-$setAlertHref = $authUser
-    ? '/dashboard#alerts'
-    : $this->Url->build(['controller' => 'Users', 'action' => 'auth', '?' => ['mode' => 'login']]);
-$setAlertTitle = $authUser
-    ? 'Open alert preferences on your dashboard'
-    : 'Log in to set up caption and session alerts';
+$dateOptions   = $dateOptions   ?? [];
+$cinemasList   = $cinemasList   ?? [];
+$states        = $states        ?? [];
+$dateFilter    = $dateFilter    ?? '';
+$cinemaFilter  = $cinemaFilter  ?? '';
+$stateFilter   = $stateFilter   ?? '';
+$accessFilter  = $accessFilter  ?? [];
+
+$accessTypes = ['Open Captions', 'Closed Captions', 'Audio Description', 'Sign Language'];
+$genres      = ['Action', 'Comedy', 'Drama', 'Horror', 'Thriller', 'Documentary', 'Family', 'Animation'];
+$ratings     = ['G', 'PG', 'M', 'MA15+', 'R18+'];
+
+// Group sessions by date → cinema
+$sessionsByDate = [];
+$dateLabels     = [];
+foreach ($upcomingSessions as $s) {
+    $d = (string)($s['session_date'] ?? '');
+    if ($d === '') continue;
+    $sessionsByDate[$d][] = $s;
+    $dateLabels[$d] = (string)($s['date'] ?? $d);
+}
+
+// Active date: prefer query param → first available
+$activeDate = $dateFilter;
+if (!isset($sessionsByDate[$activeDate])) {
+    $activeDate = array_key_first($sessionsByDate) ?? '';
+}
+
+$activeSessions = $sessionsByDate[$activeDate] ?? [];
+$byCinema       = [];
+foreach ($activeSessions as $s) {
+    $byCinema[$s['cinema']][] = $s;
+}
+
+// Badge helpers
+$badgeAbbr = function(string $c): string {
+    $t = strtolower($c);
+    if (str_contains($t, 'open'))   return 'OC';
+    if (str_contains($t, 'closed')) return 'CC';
+    if (str_contains($t, 'audio'))  return 'AD';
+    if (str_contains($t, 'sign'))   return 'SS';
+    return strtoupper(substr($c, 0, 3));
+};
+$badgeClass = function(string $c): string {
+    $t = strtolower($c);
+    if (str_contains($t, 'open'))   return 'ca-badge ca-badge-oc';
+    if (str_contains($t, 'closed')) return 'ca-badge ca-badge-cc';
+    if (str_contains($t, 'audio'))  return 'ca-badge ca-badge-ad';
+    if (str_contains($t, 'sign'))   return 'ca-badge ca-badge-sub';
+    return 'ca-badge ca-badge-default';
+};
+
+$isPoster   = !empty($movie['poster']) && !str_contains((string)$movie['poster'], 'placeholder');
+$movieUrl   = $this->Url->build('/movies/' . $movie['slug']);
+$baseParams = array_filter(['cinema' => $cinemaFilter, 'state' => $stateFilter]
+    + array_reduce($accessFilter, fn($c, $v) => $c + ['accessibility[]' => $v], []));
 ?>
 
-<main id="main-content" class="movie-detail-page movie-detail-page--enhanced">
-    <header class="site-header" data-smart-header>
-        <div class="container header-inner">
-            <a href="<?= $homeUrl ?>" class="brand" aria-label="Hear and See home">
-                <?= $this->Html->image('hearandsee_logo.png', [
-                    'alt' => 'Hear and See logo',
-                    'class' => 'brand-logo',
-                ]) ?>
-                <div class="brand-text">
-                    <span class="brand-name">HEAR AND SEE</span>
-                    <span class="brand-tag">Has Captions</span>
+<!-- ── Dark hero ────────────────────────────────────────── -->
+<div class="mv-hero">
+    <div class="ca-container mv-hero-inner">
+        <div class="mv-poster-wrap">
+            <?php if ($isPoster): ?>
+                <img src="<?= h($movie['poster']) ?>" alt="<?= h($movie['poster_alt']) ?>" class="mv-poster-img">
+            <?php else: ?>
+                <div class="mv-poster-placeholder">
+                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none"><rect x="2" y="6" width="20" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M7 6V3M17 6V3M2 10h20" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                    <span>Movie Poster</span>
                 </div>
-            </a>
-
-            <button
-                class="nav-toggle"
-                type="button"
-                aria-expanded="false"
-                aria-controls="site-nav"
-                aria-label="Open navigation"
-            >
-                <span class="nav-toggle-line"></span>
-                <span class="nav-toggle-line"></span>
-                <span class="nav-toggle-line"></span>
-            </button>
-
-            <div class="nav-shell" id="nav-shell">
-                <nav class="site-nav" id="site-nav" aria-label="Primary navigation">
-                    <div class="site-nav-primary">
-                        <a href="<?= $homeUrl ?>#now-showing">Now showing</a>
-                        <a href="<?= $homeUrl ?>#sessions">Sessions</a>
-                        <a href="<?= $homeUrl ?>#cinemas">Cinemas</a>
-                        <a href="<?= $homeUrl ?>#alerts">Alerts</a>
-                    </div>
-
-                    <span class="site-nav-sep" aria-hidden="true"></span>
-
-                    <div class="site-nav-utility">
-                        <?= $this->Html->link('Help', ['controller' => 'Contact', 'action' => 'index']) ?>
-                    </div>
-                </nav>
-            </div>
-
-            <div class="header-actions">
-                <a class="button button-secondary button-header" href="<?= h($liteUrl) ?>" target="_blank" rel="noopener">
-                    Current site
-                </a>
-                <a class="button button-primary button-header" href="<?= $homeUrl ?>#sessions">
-                    Browse sessions
-                </a>
-                <?= $this->Html->link('Account', ['controller' => 'Users', 'action' => 'auth'], ['class' => 'header-account-link']) ?>
-            </div>
+            <?php endif; ?>
         </div>
 
-        <div class="header-progress" aria-hidden="true">
-            <span class="header-progress-bar"></span>
-        </div>
-    </header>
-
-    <div class="nav-scrim" aria-hidden="true"></div>
-
-    <section class="movie-detail-hero section">
-        <div class="container">
-            <div class="movie-detail-top">
-                <a class="detail-back-link" href="<?= $homeUrl ?>#now-showing">← Back to movies</a>
+        <div class="mv-info">
+            <div class="mv-rating-row">
+                <?php if (!empty($movie['rating'])): ?>
+                    <span class="mv-rating-badge"><?= h($movie['rating']) ?></span>
+                <?php endif; ?>
+                <?php if (!empty($movie['content_warning'])): ?>
+                    <span class="mv-content-warning"><?= h($movie['content_warning']) ?></span>
+                <?php endif; ?>
             </div>
 
-            <div class="movie-detail-layout movie-detail-layout--enhanced">
-                <aside class="movie-detail-poster movie-detail-poster--enhanced">
-                    <div class="movie-detail-poster-card">
-                        <div class="movie-detail-poster-frame">
-                            <?= $this->Html->image((string)$movie['poster'], [
-                                'alt' => (string)$movie['poster_alt'],
-                                'class' => 'movie-detail-image',
-                            ]) ?>
-                        </div>
+            <h1 class="mv-title"><?= h($movie['title']) ?></h1>
 
-                        <div class="movie-detail-poster-meta">
-                            <div class="movie-detail-poster-stat">
-                                <span class="movie-detail-poster-label">Format</span>
-                                <strong><?= h(implode(', ', (array)$movie['caption_types'])) ?></strong>
-                            </div>
-                            <div class="movie-detail-poster-stat">
-                                <span class="movie-detail-poster-label">Available at</span>
-                                <strong><?= h((string)$cinemaCount) ?> cinemas</strong>
-                            </div>
-                        </div>
+            <div class="mv-meta-row">
+                <?php if (!empty($movie['runtime'])): ?><span><?= h($movie['runtime']) ?></span><?php endif; ?>
+                <?php if (!empty($movie['release_date'])): ?>
+                    <span class="mv-meta-sep">·</span>
+                    <span>Released <?= h($movie['release_date']) ?></span>
+                <?php elseif (!empty($movie['release_year'])): ?>
+                    <span class="mv-meta-sep">·</span>
+                    <span><?= h($movie['release_year']) ?></span>
+                <?php endif; ?>
+            </div>
+
+            <?php if (!empty($movie['genres'])): ?>
+                <div class="mv-genre-tags">
+                    <?php foreach ($movie['genres'] as $g): ?>
+                        <span class="ca-genre-tag"><?= h($g) ?></span>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+
+            <div class="mv-actions">
+                <?php if (!empty($movie['trailer_url'])): ?>
+                    <a href="<?= h($movie['trailer_url']) ?>" target="_blank" rel="noopener" class="mv-btn mv-btn-trailer">
+                        <svg width="13" height="13" viewBox="0 0 14 14"><polygon points="3,1 13,7 3,13" fill="currentColor"/></svg>
+                        Watch Trailer
+                    </a>
+                <?php endif; ?>
+                <a href="https://www.imdb.com/find?q=<?= urlencode($movie['title']) ?>" target="_blank" rel="noopener" class="mv-btn mv-btn-dark">
+                    IMDb
+                </a>
+                <button type="button" class="mv-btn mv-btn-dark"
+                    onclick="if(navigator.share){navigator.share({title:'<?= addslashes(h($movie['title'])) ?>',url:location.href})}else{navigator.clipboard.writeText(location.href)}">
+                    Share
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── Synopsis + credits ───────────────────────────────── -->
+<div class="mv-body">
+    <div class="ca-container">
+        <?php if (!empty($movie['synopsis'])): ?>
+            <p class="mv-synopsis"><?= h($movie['synopsis']) ?></p>
+        <?php elseif (!empty($movie['summary'])): ?>
+            <p class="mv-synopsis"><?= h($movie['summary']) ?></p>
+        <?php endif; ?>
+
+        <?php if (!empty($movie['director']) || !empty($movie['main_cast'])): ?>
+            <div class="mv-credits">
+                <?php if (!empty($movie['director'])): ?>
+                    <div class="mv-credit-item">
+                        <span class="mv-credit-label">Director</span>
+                        <span class="mv-credit-value"><?= h($movie['director']) ?></span>
                     </div>
-                </aside>
+                <?php endif; ?>
+                <?php if (!empty($movie['main_cast'])): ?>
+                    <div class="mv-credit-item">
+                        <span class="mv-credit-label">Stars</span>
+                        <span class="mv-credit-value"><?= h($movie['main_cast']) ?></span>
+                    </div>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
+    </div>
+</div>
 
-                <article class="movie-detail-content movie-detail-content--enhanced">
-                    <div class="movie-detail-heading">
-                        <div>
-                            <p class="eyebrow">Movie details</p>
-                            <h1><?= h((string)$movie['title']) ?></h1>
-                        </div>
+<!-- ── Session Times (sidebar layout) ───────────────────── -->
+<div class="mv-sessions">
+    <div class="ca-container">
+        <h2 class="mv-sessions-heading">Session Times</h2>
 
-                        <div class="movie-badges" aria-label="Caption types">
-                            <?php foreach ((array)$movie['caption_types'] as $type): ?>
-                                <span class="caption-badge"><?= h((string)$type) ?></span>
+        <div class="ca-layout-with-sidebar">
+
+            <!-- Filter Sidebar -->
+            <aside class="ca-sidebar">
+                <form method="get" action="<?= h($movieUrl) ?>">
+                    <input type="hidden" name="date" value="<?= h($activeDate) ?>">
+
+                    <div class="ca-sidebar-section">
+                        <label class="ca-sidebar-label" for="mv-cinema">Search Cinema</label>
+                        <select id="mv-cinema" name="cinema" class="ca-sidebar-search">
+                            <option value="">Select cinemas...</option>
+                            <?php foreach ($cinemasList as $id => $name): ?>
+                                <option value="<?= h($id) ?>" <?= (string)$cinemaFilter === (string)$id ? 'selected' : '' ?>>
+                                    <?= h($name) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <?php if ($cinemaFilter || $stateFilter || $accessFilter): ?>
+                            <a class="ca-sidebar-clear" href="<?= h($movieUrl) ?>">Clear All</a>
+                        <?php endif; ?>
+                    </div>
+
+                    <div class="ca-sidebar-section">
+                        <span class="ca-sidebar-label">Location</span>
+                        <select name="state" class="ca-sidebar-search">
+                            <option value="">All Locations</option>
+                            <?php foreach ($states as $state): ?>
+                                <option value="<?= h($state) ?>" <?= $stateFilter === $state ? 'selected' : '' ?>>
+                                    <?= h($state) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <div class="ca-sidebar-section">
+                        <span class="ca-sidebar-label">Genre</span>
+                        <ul class="ca-checkbox-list">
+                            <?php foreach ($genres as $g): ?>
+                                <li><label class="ca-checkbox-item">
+                                    <input type="checkbox" name="genre[]" value="<?= h($g) ?>">
+                                    <?= h($g) ?>
+                                </label></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+
+                    <div class="ca-sidebar-section">
+                        <span class="ca-sidebar-label">Rating</span>
+                        <ul class="ca-checkbox-list">
+                            <?php foreach ($ratings as $r): ?>
+                                <li><label class="ca-checkbox-item">
+                                    <input type="checkbox" name="rating[]" value="<?= h($r) ?>">
+                                    <?= h($r) ?>
+                                </label></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+
+                    <div class="ca-sidebar-section">
+                        <span class="ca-sidebar-label">Accessibility</span>
+                        <ul class="ca-checkbox-list">
+                            <?php foreach ($accessTypes as $a): ?>
+                                <li><label class="ca-checkbox-item">
+                                    <input type="checkbox" name="accessibility[]" value="<?= h($a) ?>"
+                                        <?= in_array($a, $accessFilter, true) ? 'checked' : '' ?>>
+                                    <?= h($a) ?>
+                                </label></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+
+                    <div class="ca-sidebar-section">
+                        <span class="ca-sidebar-label">Date</span>
+                        <div class="ca-date-btn-list">
+                            <?php foreach ($dateOptions as $d => $label): ?>
+                                <button type="button"
+                                    class="ca-date-btn<?= $d === $activeDate ? ' active' : '' ?>"
+                                    data-ca-date-btn="<?= h($d) ?>">
+                                    <?= h($label) ?>
+                                </button>
                             <?php endforeach; ?>
                         </div>
                     </div>
 
-                    <p class="movie-detail-kicker">
-                        Accessible movie information designed to help users confirm caption format before booking.
-                    </p>
+                    <button type="submit" class="ca-sidebar-apply">Apply Filters</button>
+                    <a href="<?= h($movieUrl) ?>" class="ca-sidebar-clear-all" data-ca-clear-all>Clear All Filters</a>
+                </form>
+            </aside>
 
-                    <p class="section-text movie-detail-summary">
-                        <?= h((string)$movie['summary']) ?>
-                    </p>
+            <!-- Session results -->
+            <main class="ca-main-content">
+                <?php if (!empty($dateOptions)): ?>
+                    <div class="ca-date-tabs" style="margin-bottom:20px;">
+                        <?php foreach ($dateOptions as $d => $label): ?>
+                            <?php
+                            $params = array_filter([
+                                'date'   => $d,
+                                'cinema' => $cinemaFilter,
+                                'state'  => $stateFilter,
+                            ]);
+                            foreach ($accessFilter as $a) {
+                                $params['accessibility[]'] = $a;
+                            }
+                            ?>
+                            <a href="<?= h($movieUrl . '?' . http_build_query($params)) ?>"
+                               class="ca-date-tab<?= $d === $activeDate ? ' active' : '' ?>">
+                                <?= h($label) ?>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
 
-                    <div class="movie-meta-list movie-meta-list--enhanced" aria-label="Movie information">
-                        <div class="movie-meta-item movie-meta-item--accent">
-                            <span class="movie-meta-label">Language</span>
-                            <span class="movie-meta-value"><?= h((string)$movie['language']) ?></span>
-                        </div>
+                <?php if (!empty($byCinema)): ?>
 
-                        <div class="movie-meta-item">
-                            <span class="movie-meta-label">Runtime</span>
-                            <span class="movie-meta-value"><?= h((string)$movie['runtime']) ?></span>
-                        </div>
-
-                        <div class="movie-meta-item">
-                            <span class="movie-meta-label">Caption format</span>
-                            <span class="movie-meta-value"><?= h(implode(', ', (array)$movie['caption_types'])) ?></span>
-                        </div>
-
-                        <div class="movie-meta-item">
-                            <span class="movie-meta-label">Cinema partners</span>
-                            <span class="movie-meta-value"><?= h((string)$cinemaCount) ?> locations</span>
-                        </div>
+                    <div class="ca-toolbar" style="margin-bottom:16px;">
+                        <span class="ca-toolbar-count">
+                            Showing <?= count($activeSessions) ?> session<?= count($activeSessions) !== 1 ? 's' : '' ?>
+                            at <?= count($byCinema) ?> cinema<?= count($byCinema) !== 1 ? 's' : '' ?>
+                        </span>
                     </div>
 
-                    <div class="movie-detail-sections">
-                        <section class="movie-detail-section-card">
-                            <div class="movie-detail-section-header">
-                                <span class="movie-info-eyebrow">Story</span>
-                                <h2>Synopsis</h2>
-                            </div>
-                            <p class="movie-detail-section-text">
-                                <?= h((string)$movie['synopsis']) ?>
-                            </p>
-                        </section>
-
-                        <div class="movie-detail-rich-grid">
-                            <section class="movie-detail-section-card">
-                                <div class="movie-detail-section-header">
-                                    <span class="movie-info-eyebrow">Where to watch</span>
-                                    <h2>Available at</h2>
-                                </div>
-
-                                <?php if (!empty($movie['cinemas'])) : ?>
-                                    <ul class="movie-cinema-chip-list">
-                                        <?php foreach ((array)$movie['cinemas'] as $cinema): ?>
-                                            <li class="movie-cinema-chip"><?= h((string)$cinema) ?></li>
-                                        <?php endforeach; ?>
-                                    </ul>
-                                <?php else : ?>
-                                    <p class="movie-detail-section-text">No active cinema locations available yet.</p>
+                    <?php foreach ($byCinema as $cinemaName => $slots): ?>
+                        <div class="mv-cinema-block">
+                            <div class="mv-cinema-name">
+                                <?= h($cinemaName) ?>
+                                <?php if (!empty($slots[0]['suburb'])): ?>
+                                    <span class="mv-cinema-location"><?= h($slots[0]['suburb']) ?></span>
                                 <?php endif; ?>
-                            </section>
+                            </div>
 
-                            <section class="movie-detail-section-card movie-detail-section-card--note">
-                                <div class="movie-detail-section-header">
-                                    <span class="movie-info-eyebrow">Accessibility</span>
-                                    <h2>Accessibility note</h2>
-                                </div>
-
-                                <div class="movie-detail-note movie-detail-note--block">
-                                    <span class="movie-detail-note-dot" aria-hidden="true"></span>
-                                    <span>
-                                        Caption formats are displayed as real text rather than icons alone, helping users
-                                        confirm the format before booking or checking session times.
-                                    </span>
-                                </div>
-                            </section>
+                            <div class="ca-session-time-slots">
+                                <?php foreach ($slots as $slot):
+                                    $bookUrl = !empty($slot['booking_url']) ? $slot['booking_url'] : ($movie['booking_url'] ?? '#');
+                                    $abbr    = $badgeAbbr((string)($slot['caption'] ?? ''));
+                                    $cls     = $badgeClass((string)($slot['caption'] ?? ''));
+                                ?>
+                                    <a href="<?= h($bookUrl) ?>" target="_blank" rel="noopener" class="ca-session-slot">
+                                        <span class="ca-session-slot-time"><?= h($slot['time']) ?></span>
+                                        <span class="ca-session-slot-badges">
+                                            <span class="<?= h($cls) ?>"><?= h($abbr) ?></span>
+                                        </span>
+                                    </a>
+                                <?php endforeach; ?>
+                            </div>
                         </div>
-                    </div>
+                    <?php endforeach; ?>
 
-                    <div class="hs-detail-actions hs-detail-actions--enhanced">
-                        <a class="button button-primary" href="#session-list">View sessions</a>
-                        <a class="button button-secondary" href="<?= h((string)$movie['booking_url']) ?>" target="_blank" rel="noopener">
-                            Check current listings
-                        </a>
-
-                        <?php if ($authUser) : ?>
-                            <?= $this->Form->create(null, [
-                                'url' => '/dashboard/save-movie',
-                                'class' => 'hs-detail-save-form',
-                            ]) ?>
-                            <?= $this->Form->hidden('slug', ['value' => (string)$movie['slug']]) ?>
-                            <?= $this->Form->hidden('redirect', ['value' => $saveRedirect]) ?>
-                            <?= $this->Form->button('Save', [
-                                'class' => 'button button-secondary',
-                                'type' => 'submit',
-                                'escapeTitle' => false,
-                            ]) ?>
-                            <?= $this->Form->end() ?>
-                        <?php else : ?>
-                            <a
-                                class="button button-secondary"
-                                href="<?= $this->Url->build(['controller' => 'Users', 'action' => 'auth', '?' => ['mode' => 'login']]) ?>"
-                            >Save</a>
+                <?php else: ?>
+                    <div class="ca-empty-state" style="padding:40px 0;">
+                        <h3>No sessions found</h3>
+                        <p>Try selecting a different date or clearing your filters.</p>
+                        <?php if (!empty($movie['booking_url'])): ?>
+                            <a href="<?= h($movie['booking_url']) ?>" target="_blank" rel="noopener"
+                               class="ca-btn ca-btn-primary" style="display:inline-flex;margin-top:16px;">
+                                Check cinema website
+                            </a>
                         <?php endif; ?>
                     </div>
-                </article>
-            </div>
-        </div>
-    </section>
+                <?php endif; ?>
+            </main>
+        </div><!-- end sidebar layout -->
+    </div>
+</div>
 
-    <section id="session-list" class="section hs-content-section hs-sessions-section hs-sessions-section--enhanced">
-        <div class="container">
-            <div class="section-heading section-heading--detail">
-                <p class="eyebrow">Available sessions</p>
-                <h2>Next available screenings</h2>
-                <p class="section-text">
-                    Choose a time, confirm the caption type, and jump directly to the partner cinema listing.
-                </p>
-            </div>
-
-            <?php if (!empty($upcomingSessions)) : ?>
-                <div class="hs-session-grid hs-session-grid--enhanced" aria-label="Available sessions">
-                    <?php foreach ($upcomingSessions as $session): ?>
-                        <?php
-                        $sessionBookingUrl = trim((string)($session['booking_url'] ?? ''));
-                        if ($sessionBookingUrl === '') {
-                            $sessionBookingUrl = (string)$movie['booking_url'];
-                        }
-                        ?>
-                        <article class="hs-session-card hs-session-card--enhanced">
-                            <div class="hs-session-card-inner">
-                                <div class="hs-session-top">
-                                    <span class="hs-session-date"><?= h((string)($session['date'] ?? '')) ?></span>
-                                    <span class="caption-badge"><?= h((string)($session['caption'] ?? '')) ?></span>
-                                </div>
-
-                                <div class="hs-session-time"><?= h((string)($session['time'] ?? '')) ?></div>
-
-                                <h3><?= h((string)$movie['title']) ?></h3>
-
-                                <div class="hs-session-meta hs-session-meta--enhanced">
-                                    <span class="hs-session-cinema"><?= h((string)($session['cinema'] ?? 'Unknown cinema')) ?></span>
-                                    <span class="hs-session-location"><?= h((string)($session['suburb'] ?? 'Available location')) ?></span>
-                                </div>
-
-                                <div class="hs-session-actions hs-session-actions--enhanced">
-                                    <a class="button button-secondary hs-session-button" href="<?= h($sessionBookingUrl) ?>" target="_blank" rel="noopener">
-                                        Go to listing
-                                    </a>
-                                    <?= $this->Html->link('Set alert', $setAlertHref, [
-                                        'class' => 'hs-session-inline-link',
-                                        'title' => $setAlertTitle,
-                                    ]) ?>
-                                </div>
-                            </div>
-                        </article>
-                    <?php endforeach; ?>
-                </div>
-            <?php else : ?>
-                <div class="movie-detail-section-card">
-                    <div class="movie-detail-section-header">
-                        <span class="movie-info-eyebrow">No live sessions</span>
-                        <h2>No upcoming screenings found</h2>
-                    </div>
-                    <p class="movie-detail-section-text">
-                        There are currently no future sessions for this title in the live database.
-                        Please check again later or open the current cinema listing.
-                    </p>
-
-                    <div class="hs-detail-actions hs-detail-actions--enhanced">
-                        <a class="button button-secondary" href="<?= h((string)$movie['booking_url']) ?>" target="_blank" rel="noopener">
-                            Check current listings
-                        </a>
-                        <?= $this->Html->link('Set alert', $setAlertHref, [
-                            'class' => 'button button-secondary',
-                            'title' => $setAlertTitle,
-                        ]) ?>
-                    </div>
-                </div>
-            <?php endif; ?>
-        </div>
-    </section>
-</main>
+<div class="ca-container" style="padding: 20px 0 48px;">
+    <a href="<?= $this->Url->build('/movies') ?>" class="mv-back-link">← Back to movies</a>
+</div>
