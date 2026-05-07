@@ -493,8 +493,27 @@ $currentContrastPreference = !empty($userPreferences['high_contrast']) ? 'High c
 
                 <div class="db-settings-card">
                     <h3 class="db-settings-card-title">Password</h3>
-                    <p class="db-settings-hint">To change your password, use the reset link below. A secure link will be generated for you.</p>
-                    <?= $this->Html->link('Reset my password', ['action' => 'auth', '?' => ['mode' => 'login']], ['class' => 'button button-secondary']) ?>
+                    <p class="db-settings-hint">
+                        Click the button below and we will email a secure password reset link to your account email address.
+                    </p>
+
+                    <?= $this->Form->create(null, [
+                        'url' => ['controller' => 'Users', 'action' => 'auth'],
+                        'class' => 'db-password-reset-form',
+                    ]) ?>
+                    <?= $this->Form->hidden('form_type', ['value' => 'forgot']) ?>
+                    <?= $this->Form->hidden('email', ['value' => (string)($authUser['email'] ?? '')]) ?>
+
+                    <?= $this->Form->button('Send reset link to my email', [
+                        'class' => 'button button-secondary',
+                        'type' => 'submit',
+                        'onclick' => "return confirm('We will send a password reset link to your registered email address. Continue?');",
+                    ]) ?>
+                    <?= $this->Form->end() ?>
+
+                    <p class="db-settings-note">
+                        For security, the link will expire after 1 hour.
+                    </p>
                 </div>
 
                 <div class="db-settings-card db-settings-card--danger">
