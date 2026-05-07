@@ -14,7 +14,7 @@ class ContactMailer extends Mailer
      */
     public function inquiry(array $data): void
     {
-        $adminTo = (string)($data['_admin_to'] ?? '');
+        $adminTo = trim((string)($data['_admin_to'] ?? ''));
         $viewData = $data;
 
         unset($viewData['_admin_to']);
@@ -26,8 +26,10 @@ class ContactMailer extends Mailer
         $this
             ->setEmailFormat('both')
             ->setTo($adminTo)
-            ->setReplyTo($viewData['email'], $viewData['name'])
-            ->setSubject('[Hear and See — Contact] ' . $viewData['subject'])
+            ->setReplyTo(
+                [(string)$viewData['email'] => (string)($viewData['name'] ?? $viewData['email'])]
+            )
+            ->setSubject('[Hear and See - Contact] ' . (string)$viewData['subject'])
             ->setViewVars($viewData);
     }
 }

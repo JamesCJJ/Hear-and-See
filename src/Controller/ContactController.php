@@ -55,27 +55,23 @@ class ContactController extends AppController
             $payload['_admin_to'] = $adminEmail;
 
             try {
-                $mailer = new ContactMailer('default');
-                $mailer->send('inquiry', [$payload]);
-
-                try {
-                    (new UserNotificationMailer('default'))->send('contactConfirmation', [$payload]);
-                } catch (\Throwable $confirmationError) {
-                    Log::warning('Contact confirmation email failed: ' . $confirmationError->getMessage(), [
-                        'scope' => ['contact', 'email'],
-                    ]);
-                }
-
-                $this->Flash->success(
-                    'Thank you. Your message has been sent. We will get back to you soon.'
-                );
+                (new ContactMailer('default'))->send('inquiry', [$payload]);
             } catch (\Throwable $e) {
-                Log::warning('Contact email failed: ' . $e->getMessage(), ['scope' => ['contact']]);
-                Log::info('Contact submission (logged): ' . json_encode($payload), ['scope' => ['contact']]);
-                $this->Flash->success(
-                    'Thank you. Your message has been received. We will get back to you soon.'
-                );
+                Log::error('CONTACT ADMIN MAIL ERROR: ' . $e->getMessage(), ['scope' => ['contact', 'email']]);
+                Log::info('Contact submission fallback log: ' . json_encode($payload), ['scope' => ['contact']]);
             }
+
+            try {
+                if ($payload['email'] !== '') {
+                    (new UserNotificationMailer('default'))->send('contactConfirmation', [$payload]);
+                }
+            } catch (\Throwable $e) {
+                Log::warning('CONTACT CUSTOMER MAIL ERROR: ' . $e->getMessage(), ['scope' => ['contact', 'email']]);
+            }
+
+            $this->Flash->success(
+                'Thank you. Your message has been sent. We will get back to you soon.'
+            );
 
             return $this->redirect(['action' => 'index']);
         }

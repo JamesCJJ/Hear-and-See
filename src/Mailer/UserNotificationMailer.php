@@ -19,10 +19,10 @@ class UserNotificationMailer extends Mailer
 
         $this->viewBuilder()
             ->setTemplate('password_reset')
-            ->setLayout('default')
-            ->setEmailFormat('both');
+            ->setLayout('default');
 
         $this
+            ->setEmailFormat('both')
             ->setTo([$email => ($name !== '' ? $name : $email)])
             ->setSubject('Reset your Hear and See password')
             ->setViewVars([
@@ -45,10 +45,10 @@ class UserNotificationMailer extends Mailer
 
         $this->viewBuilder()
             ->setTemplate('contact_confirmation')
-            ->setLayout('default')
-            ->setEmailFormat('both');
+            ->setLayout('default');
 
         $this
+            ->setEmailFormat('both')
             ->setTo([$email => ($name !== '' ? $name : $email)])
             ->setSubject('We received your Hear and See message')
             ->setViewVars([
@@ -74,10 +74,10 @@ class UserNotificationMailer extends Mailer
 
         $this->viewBuilder()
             ->setTemplate('weekly_digest')
-            ->setLayout('default')
-            ->setEmailFormat('both');
+            ->setLayout('default');
 
         $this
+            ->setEmailFormat('both')
             ->setTo([$email => ($name !== '' ? $name : $email)])
             ->setSubject('Your Hear and See weekly captioned sessions digest')
             ->setViewVars([
@@ -104,10 +104,10 @@ class UserNotificationMailer extends Mailer
 
         $this->viewBuilder()
             ->setTemplate('new_session_alerts')
-            ->setLayout('default')
-            ->setEmailFormat('both');
+            ->setLayout('default');
 
         $this
+            ->setEmailFormat('both')
             ->setTo([$email => ($name !== '' ? $name : $email)])
             ->setSubject($count . ' new Hear and See captioned ' . ($count === 1 ? 'session' : 'sessions'))
             ->setViewVars([
