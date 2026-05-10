@@ -41,6 +41,9 @@ $slotId = (string)$this->request->getQuery('slot_id', '');
 </div>
 
 <script>
+window.HS_EMBED_META = { count: <?= isset($embedResultCount) ? (int)$embedResultCount : 'null' ?> };
+</script>
+<script>
 (function () {
     var slotId = document.body.getAttribute('data-embed-slot-id');
     if (!slotId || !window.parent || window.parent === window) return;
@@ -55,7 +58,10 @@ $slotId = (string)$this->request->getQuery('slot_id', '');
         );
         if (h === lastHeight) return;
         lastHeight = h;
-        window.parent.postMessage({ type: 'hs-resize', id: slotId, height: h }, '*');
+        var meta = window.HS_EMBED_META || {};
+        var msg = { type: 'hs-resize', id: slotId, height: h };
+        if (typeof meta.count === 'number') msg.count = meta.count;
+        window.parent.postMessage(msg, '*');
     }
 
     // Initial measure once layout settles, then on every resize / DOM mutation.

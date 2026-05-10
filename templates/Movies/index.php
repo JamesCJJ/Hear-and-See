@@ -37,6 +37,14 @@ $currentUserSavedMovieSlugs = $currentUserSavedMovieSlugs ?? [];
 $movieSaveRedirect = $this->request->getRequestTarget();
 ?>
 
+<?php
+$gridonly = $this->request->getQuery('gridonly') === '1';
+$viewMode = $this->request->getQuery('view') === 'list' ? 'list' : 'grid';
+// Tell the embed layout the result count so it can postMessage it.
+$this->set('embedResultCount', count($movies));
+?>
+
+<?php if (!$gridonly): ?>
 <div class="ca-container">
     <div class="ca-page-header">
         <h1>All Movies</h1>
@@ -150,8 +158,9 @@ $movieSaveRedirect = $this->request->getRequestTarget();
         </aside>
 
         <!-- Main -->
+<?php endif; ?>
         <main class="ca-main-content">
-            <div class="ca-toolbar">
+<?php if (!$gridonly): ?>            <div class="ca-toolbar">
                 <span class="ca-toolbar-count">
                     Showing <?= count($movies) ?> movie<?= count($movies) !== 1 ? 's' : '' ?>
                 </span>
@@ -172,9 +181,10 @@ $movieSaveRedirect = $this->request->getRequestTarget();
                     </select>
                 </div>
             </div>
+<?php endif; ?>
 
             <?php if (!empty($movies)): ?>
-                <div class="ca-movie-grid" data-ca-movie-grid>
+                <div class="ca-movie-grid" data-ca-movie-grid data-view="<?= h($viewMode) ?>">
                     <?php foreach ($movies as $movie):
                         $movieUrl  = $this->Url->build('/movies/' . $movie['slug']);
                         $isPoster  = !empty($movie['poster']) && !str_contains((string)$movie['poster'], 'placeholder');
@@ -243,5 +253,7 @@ $movieSaveRedirect = $this->request->getRequestTarget();
                 </div>
             <?php endif; ?>
         </main>
+<?php if (!$gridonly): ?>
     </div>
 </div>
+<?php endif; ?>
