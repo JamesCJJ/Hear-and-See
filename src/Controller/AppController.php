@@ -98,19 +98,10 @@ class AppController extends Controller
             return false;
         }
 
-        // Cloudflare Turnstile siteverify (drop-in for reCAPTCHA — same
-        // request shape, same {success: bool} response). Swap the URL
-        // back when we move to Google reCAPTCHA proper.
-        $ctx = stream_context_create(['http' => [
-            'method'  => 'POST',
-            'header'  => 'Content-Type: application/x-www-form-urlencoded',
-            'content' => http_build_query(['secret' => $secret, 'response' => $token]),
-            'timeout' => 5,
-        ]]);
         $response = @file_get_contents(
-            'https://challenges.cloudflare.com/turnstile/v0/siteverify',
-            false,
-            $ctx
+            'https://www.google.com/recaptcha/api/siteverify?secret='
+            . urlencode($secret)
+            . '&response=' . urlencode($token)
         );
 
         if ($response === false) {
