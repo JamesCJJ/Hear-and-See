@@ -119,10 +119,17 @@ class SessionsController extends AppController
                 $dateFilter = array_key_first($dateOptions);
             }
 
-            // Session conditions
-            $sessionConditions = ['session_date' => $dateFilter];
-            if ($dateFilter === $today) {
+            // "Upcoming" mode: skip the per-date filter and just take the
+            // next N sessions chronologically. Used by the homepage strip.
+            $upcomingMode = $this->request->getQuery('upcoming') === '1';
+            $sessionConditions = [];
+            if ($upcomingMode) {
                 $sessionConditions['session_start >='] = $now;
+            } else {
+                $sessionConditions['session_date'] = $dateFilter;
+                if ($dateFilter === $today) {
+                    $sessionConditions['session_start >='] = $now;
+                }
             }
 
             if (!empty($captionFilter)) {
@@ -162,7 +169,8 @@ class SessionsController extends AppController
             }
 
             // Fetch sessions with movie + cinema eager-loaded
-            $sessions = $movieSessionsTable->find()
+            $sessionLimit = (int)$this->request->getQuery('limit', 0);
+            $sessionQuery = $movieSessionsTable->find()
                 ->contain(['Movies', 'CinemaSources'])
                 ->where($sessionConditions)
                 ->where(
@@ -170,9 +178,11 @@ class SessionsController extends AppController
                         ? []
                         : ['movie_id IN' => $moviesTable->find()->select(['id'])->where($movieConditions)]
                 )
-                ->orderByAsc('session_start')
-                ->all()
-                ->toList();
+                ->orderByAsc('session_start');
+            if ($sessionLimit > 0) {
+                $sessionQuery = $sessionQuery->limit($sessionLimit);
+            }
+            $sessions = $sessionQuery->all()->toList();
 
             // Group: movie_id → cinema_source_id → [sessions]
             $grouped = [];
