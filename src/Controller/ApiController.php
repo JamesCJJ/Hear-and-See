@@ -185,6 +185,175 @@ class ApiController extends AppController
         ]);
     }
 
+    public function customerDashboard(): ?Response
+    {
+        $auth = $this->request->getSession()->read('Auth.user');
+        if (empty($auth['id'])) return $this->json(401, ['error' => 'Login required']);
+
+        $uid = (int)$auth['id'];
+        $savedMovies   = FactoryLocator::get('Table')->get('UserSavedMovies');
+        $savedCinemas  = FactoryLocator::get('Table')->get('UserFavouriteCinemas');
+        $movieSessions = FactoryLocator::get('Table')->get('MovieSessions');
+
+        $savedMovieIds = $savedMovies->find()->select(['movie_id'])
+            ->where(['user_id' => $uid])->all()->extract('movie_id')->toList();
+
+        $savedCinemaRows = $savedCinemas->find()
+            ->contain(['CinemaSources'])
+            ->where(['UserFavouriteCinemas.user_id' => $uid])
+            ->orderByAsc('UserFavouriteCinemas.created')
+            ->all();
+
+        $cinemaList = [];
+        $cinemaIds  = [];
+        foreach ($savedCinemaRows as $r) {
+            if (!empty($r->cinema_source)) {
+                $loc = trim((string)$r->cinema_source->address);
+                if ((string)$r->cinema_source->state_code !== '') {
+                    $loc .= ' · ' . (string)$r->cinema_source->state_code;
+                }
+                $cinemaList[] = [
+                    'cinema_id' => (int)$r->cinema_source->id,
+                    'name'      => (string)$r->cinema_source->cinema_name,
+                    'location'  => $loc,
+                ];
+                $cinemaIds[] = (int)$r->cinema_source->id;
+            }
+        }
+
+        $conds = ['session_start >=' => date('Y-m-d H:i:s')];
+        if ($cinemaIds) {
+            $conds['cinema_source_id IN'] = $cinemaIds;
+        }
+        $rows = $movieSessions->find()
+            ->contain(['Movies', 'CinemaSources'])
+            ->where($conds)
+            ->orderByAsc('session_start')
+            ->limit(5)
+            ->all();
+        if (!$rows->count()) {
+            $rows = $movieSessions->find()
+                ->contain(['Movies', 'CinemaSources'])
+                ->where(['session_start >=' => date('Y-m-d H:i:s')])
+                ->orderByAsc('session_start')
+                ->limit(5)
+                ->all();
+        }
+
+        $upcoming = [];
+        $today    = date('Y-m-d');
+        $tomorrow = date('Y-m-d', strtotime('+1 day'));
+        foreach ($rows as $r) {
+            $cap = strtolower((string)$r->caption_type);
+            $badgeClass = 'hs-badge ' . (str_contains($cap, 'open')
+                ? 'hs-badge--oc'
+                : (str_contains($cap, 'closed') || str_contains($cap, 'subtitle')
+                    ? 'hs-badge--sub'
+                    : 'hs-badge--muted'));
+            $start = $r->session_start;
+            $startDate = $start ? $start->format('Y-m-d') : '';
+            $dayLabel = $startDate === $today
+                ? 'Today'
+                : ($startDate === $tomorrow ? 'Tomorrow' : ($start ? $start->format('D, j M') : ''));
+            $upcoming[] = [
+                'movie_title'         => (string)($r->movie->title ?? ''),
+                'cinema_name'         => (string)($r->cinema_source->cinema_name ?? ''),
+                'caption_label'       => (string)$r->caption_type,
+                'caption_badge_class' => $badgeClass,
+                'time'                => $start ? $start->format('g:i A') : '',
+                'day'                 => $dayLabel,
+            ];
+        }
+
+        $preferences = \App\Service\UserPreferenceService::read($uid);
+        $firstNameParts = preg_split('/\\s+/', trim((string)($auth['name'] ?? '')));
+        $firstName = !empty($firstNameParts[0]) ? $firstNameParts[0] : 'there';
+
+        return $this->json(200, [
+            'first_name' => $firstName,
+            'stats' => [
+                'saved_movies'    => count($savedMovieIds),
+                'saved_cinemas'   => count($cinemaIds),
+                'unread_alerts'   => 0,
+                'sessions_viewed' => 0,
+            ],
+            'upcoming_sessions' => $upcoming,
+            'alerts'            => [],
+            'saved_cinemas'     => $cinemaList,
+            'preferences'       => $preferences,
+        ]);
+    }
+
+    public function customerSaveMovie(): ?Response
+    {
+        if (!$this->request->is('post')) return $this->json(405, ['error' => 'POST required']);
+        $auth = $this->request->getSession()->read('Auth.user');
+        if (empty($auth['id'])) return $this->json(401, ['error' => 'Login required']);
+
+        $slug = trim((string)$this->request->getData('slug'));
+        if ($slug === '') return $this->json(400, ['error' => 'slug required']);
+
+        $movies = FactoryLocator::get('Table')->get('Movies');
+        $saved  = FactoryLocator::get('Table')->get('UserSavedMovies');
+
+        $movie = $movies->find()->select(['id'])->where(['slug' => $slug])->first();
+        if (!$movie) return $this->json(404, ['error' => 'Movie not found']);
+
+        $uid = (int)$auth['id'];
+        $existing = $saved->find()
+            ->where(['user_id' => $uid, 'movie_id' => (int)$movie->id])
+            ->first();
+        if ($existing) {
+            $saved->delete($existing);
+            $isSaved = false;
+        } else {
+            $saved->saveOrFail($saved->newEntity([
+                'user_id'  => $uid,
+                'movie_id' => (int)$movie->id,
+            ]));
+            $isSaved = true;
+        }
+        return $this->json(200, [
+            'saved' => $isSaved,
+            'count' => $saved->find()->where(['user_id' => $uid])->count(),
+            'slug'  => $slug,
+        ]);
+    }
+
+    public function customerSaveCinema(): ?Response
+    {
+        if (!$this->request->is('post')) return $this->json(405, ['error' => 'POST required']);
+        $auth = $this->request->getSession()->read('Auth.user');
+        if (empty($auth['id'])) return $this->json(401, ['error' => 'Login required']);
+
+        $cid = (int)$this->request->getData('cinema_id');
+        if ($cid <= 0) return $this->json(400, ['error' => 'cinema_id required']);
+
+        $cinemas = FactoryLocator::get('Table')->get('CinemaSources');
+        $fav     = FactoryLocator::get('Table')->get('UserFavouriteCinemas');
+        if (!$cinemas->exists(['id' => $cid])) return $this->json(404, ['error' => 'Cinema not found']);
+
+        $uid = (int)$auth['id'];
+        $existing = $fav->find()
+            ->where(['user_id' => $uid, 'cinema_source_id' => $cid])
+            ->first();
+        if ($existing) {
+            $fav->delete($existing);
+            $isSaved = false;
+        } else {
+            $fav->saveOrFail($fav->newEntity([
+                'user_id'          => $uid,
+                'cinema_source_id' => $cid,
+            ]));
+            $isSaved = true;
+        }
+        return $this->json(200, [
+            'saved'     => $isSaved,
+            'count'     => $fav->find()->where(['user_id' => $uid])->count(),
+            'cinema_id' => $cid,
+        ]);
+    }
+
     public function cinemasList(): ?Response
     {
         $rows = FactoryLocator::get('Table')->get('CinemaSources')
