@@ -104,7 +104,11 @@ $iconPin = '<svg width="12" height="12" viewBox="0 0 14 14" fill="none" xmlns="h
                                 $chainSlug = $chainSlug ?: 'unknown';
                             ?>
                             <div class="ca-cinema-photo-placeholder ca-cinema-chain ca-cinema-chain--<?= h($chainSlug) ?>">
-                                <span class="ca-cinema-chain__mark"><?= h($cinema['chain'] ?: 'Cinema') ?></span>
+                                <?php if ($chainSlug !== 'unknown' && file_exists(WWW_ROOT . 'img/chain/' . $chainSlug . '.svg')): ?>
+                                    <img class="ca-cinema-chain__logo" src="<?= $this->Url->image('chain/' . $chainSlug . '.svg') ?>" alt="<?= h($cinema['chain']) ?>">
+                                <?php else: ?>
+                                    <span class="ca-cinema-chain__mark"><?= h($cinema['chain'] ?: 'Cinema') ?></span>
+                                <?php endif; ?>
                             </div>
                             <?php if ($hasUrl): ?>
                         </a>
