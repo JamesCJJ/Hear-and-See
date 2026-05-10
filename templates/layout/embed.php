@@ -1,4 +1,10 @@
 <?php
+function hsAssetVersion(string $relPath): string {
+    $abs = WWW_ROOT . ltrim($relPath, '/');
+    return file_exists($abs) ? '?v=' . filemtime($abs) : '';
+}
+?>
+<?php
 /**
  * @var \App\View\AppView $this
  *
@@ -21,10 +27,11 @@ $slotId = (string)$this->request->getQuery('slot_id', '');
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= h($pageTitle) ?></title>
     <?= $this->Html->meta('icon') ?>
-    <?= $this->Html->css(['normalize.min', 'cinemaaccess']) ?>
+    <link rel="stylesheet" href="<?= $this->Url->build("/css/normalize.min.css") . hsAssetVersion("css/normalize.min.css") ?>">
+    <link rel="stylesheet" href="<?= $this->Url->build("/css/cinemaaccess.css") . hsAssetVersion("css/cinemaaccess.css") ?>">
     <?= $this->fetch('meta') ?>
     <?= $this->fetch('css') ?>
-    <?= $this->Html->css('accessibility') ?>
+    <link rel="stylesheet" href="<?= $this->Url->build("/css/accessibility.css") . hsAssetVersion("css/accessibility.css") ?>">
     <?= $this->fetch('script') ?>
     <style>
         /* Embed mode: zero out body chrome since the parent (WP) supplies it. */
@@ -95,6 +102,6 @@ window.HS_EMBED_META = { count: <?= isset($embedResultCount) ? (int)$embedResult
 }());
 </script>
 
-<?= $this->Html->script('cinemaaccess') ?>
+<script src="<?= $this->Url->build("/js/cinemaaccess.js") . hsAssetVersion("js/cinemaaccess.js") ?>"></script>
 </body>
 </html>

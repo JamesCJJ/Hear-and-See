@@ -1,4 +1,10 @@
 <?php
+function hsAssetVersion(string $relPath): string {
+    $abs = WWW_ROOT . ltrim($relPath, '/');
+    return file_exists($abs) ? '?v=' . filemtime($abs) : '';
+}
+?>
+<?php
 /**
  * @var \App\View\AppView $this
  * @var array<string, mixed> $layoutPreferences
@@ -52,11 +58,12 @@ $navLinks = [
     </script>
     <?= $this->Html->meta('icon') ?>
 
-    <?= $this->Html->css(['normalize.min', 'cinemaaccess']) ?>
+    <link rel="stylesheet" href="<?= $this->Url->build("/css/normalize.min.css") . hsAssetVersion("css/normalize.min.css") ?>">
+    <link rel="stylesheet" href="<?= $this->Url->build("/css/cinemaaccess.css") . hsAssetVersion("css/cinemaaccess.css") ?>">
 
     <?= $this->fetch('meta') ?>
     <?= $this->fetch('css') ?>
-    <?= $this->Html->css('accessibility') ?>
+    <link rel="stylesheet" href="<?= $this->Url->build("/css/accessibility.css") . hsAssetVersion("css/accessibility.css") ?>">
     <?= $this->fetch('script') ?>
 </head>
 <body
@@ -166,6 +173,6 @@ $navLinks = [
     </div>
 </footer>
 
-<?= $this->Html->script('cinemaaccess') ?>
+<script src="<?= $this->Url->build("/js/cinemaaccess.js") . hsAssetVersion("js/cinemaaccess.js") ?>"></script>
 </body>
 </html>
