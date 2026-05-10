@@ -39,6 +39,7 @@ foreach ($sessionGroups as $g) {
         $sessionCount += count($c['slots']);
     }
 }
+$this->set('embedResultCount', $sessionCount);
 ?>
 
 <?php if (!$gridonly): ?>

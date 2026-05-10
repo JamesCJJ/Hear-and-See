@@ -235,6 +235,14 @@ class SessionsController extends AppController
                 ];
             }
 
+            // Sort the grouped sessions by movie title (alpha-asc default,
+            // alpha-desc when ?sort=alpha-desc).
+            $sort = (string)$this->request->getQuery('sort', 'alpha');
+            usort($sessionGroups, function ($a, $b) use ($sort) {
+                $cmp = strcasecmp((string)$a['title'], (string)$b['title']);
+                return $sort === 'alpha-desc' ? -$cmp : $cmp;
+            });
+
             // States + cinemas for sidebar filters
             $states = [];
             foreach ($cinemaSourcesTable->find()
