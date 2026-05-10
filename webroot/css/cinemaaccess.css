@@ -1832,3 +1832,32 @@ html.ca-high-contrast .mv-poster-placeholder {
 .ca-cinema-chain--village     { background: #1d2533; color: #c8a858; }
 .ca-cinema-chain--palace      { background: #1a2a4a; color: #d4af37; }
 .ca-cinema-chain--movingstory { background: #5c2a8e; color: #ffd700; }
+
+/* Collapsed extra-cinemas block on /sessions. Top 3 cinemas show inline,
+   rest hidden behind a <details> toggle so long lists don't bury the page. */
+.ca-session-more {
+    margin-top: 4px;
+}
+.ca-session-more > summary {
+    list-style: none;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    margin: 8px 0 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: #1a3a8e;
+    background: #eaf1ff;
+    border: 1px solid #c7d6f5;
+    border-radius: 6px;
+}
+.ca-session-more > summary::-webkit-details-marker { display: none; }
+.ca-session-more > summary::before {
+    content: '▸';
+    font-size: 11px;
+    transition: transform 0.15s;
+}
+.ca-session-more[open] > summary::before { transform: rotate(90deg); }
+.ca-session-more > summary:hover { background: #dde8fb; }

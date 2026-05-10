@@ -219,8 +219,15 @@ $this->set('embedResultCount', $sessionCount);
                             </div>
                         </div>
 
-                        <!-- Cinema blocks -->
-                        <?php foreach ($group['cinemas'] as $cinemaBlock): ?>
+                        <!-- Cinema blocks: show top 3 inline, rest behind a
+                             <details> toggle so long lists don't dominate the page. -->
+                        <?php
+                        $INITIAL_CINEMAS = 3;
+                        $cinemaBlocks    = $group['cinemas'];
+                        $initialBlocks   = array_slice($cinemaBlocks, 0, $INITIAL_CINEMAS);
+                        $hiddenBlocks    = array_slice($cinemaBlocks, $INITIAL_CINEMAS);
+                        ?>
+                        <?php foreach ($initialBlocks as $cinemaBlock): ?>
                             <div class="ca-session-cinema-block">
                                 <div class="ca-session-cinema-name">
                                     <?= h($cinemaBlock['name']) ?>
@@ -246,6 +253,36 @@ $this->set('embedResultCount', $sessionCount);
                                 </div>
                             </div>
                         <?php endforeach; ?>
+                        <?php if (!empty($hiddenBlocks)): ?>
+                            <details class="ca-session-more">
+                                <summary>Show <?= count($hiddenBlocks) ?> more cinema<?= count($hiddenBlocks) !== 1 ? 's' : '' ?></summary>
+                                <?php foreach ($hiddenBlocks as $cinemaBlock): ?>
+                                    <div class="ca-session-cinema-block">
+                                        <div class="ca-session-cinema-name">
+                                            <?= h($cinemaBlock['name']) ?>
+                                            <?php if (!empty($cinemaBlock['location'])): ?>
+                                                <span class="ca-session-cinema-distance">(<?= h($cinemaBlock['location']) ?>)</span>
+                                            <?php endif; ?>
+                                        </div>
+                                        <div class="ca-session-time-slots">
+                                            <?php foreach ($cinemaBlock['slots'] as $slot):
+                                                $wrapper = !empty($slot['booking_url'])
+                                                    ? '<a href="' . h($slot['booking_url']) . '" target="_blank" rel="noopener" class="ca-session-slot">'
+                                                    : '<div class="ca-session-slot">';
+                                                $wrapperClose = !empty($slot['booking_url']) ? '</a>' : '</div>';
+                                            ?>
+                                                <?= $wrapper ?>
+                                                    <span class="ca-session-slot-time"><?= h($slot['time']) ?></span>
+                                                    <span class="ca-session-slot-badges">
+                                                        <span class="<?= h($slot['badge_class']) ?>"><?= h($slot['abbr']) ?></span>
+                                                    </span>
+                                                <?= $wrapperClose ?>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    </div>
+                                <?php endforeach; ?>
+                            </details>
+                        <?php endif; ?>
                     </div>
                 <?php endforeach; ?>
             <?php else: ?>
