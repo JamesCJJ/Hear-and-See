@@ -443,6 +443,42 @@ class MoviesController extends AppController
                 }
             }
 
+            // Dedupe by title across chains. The schema treats
+            // (source_chain, slug) as unique so the same movie gets a row
+            // per chain that screens it. For the public listing we collapse
+            // those into one "winner" — the row with the richest scraped
+            // metadata. Chain-filtered queries skip this since each chain
+            // has at most one row per title already.
+            //
+            // See memory: movies_data_debt.md.
+            $chainFilterActive = trim((string)$this->request->getQuery('chain')) !== '';
+            if (!$chainFilterActive && !empty($movies)) {
+                $score = function (array $m): int {
+                    $s = 0;
+                    $poster = (string)($m['poster'] ?? '');
+                    if ($poster !== '' && !str_contains($poster, 'placeholder')) $s += 5;
+                    if (!empty($m['rating'])) $s += 2;
+                    if (!empty($m['runtime'])) $s += 2;
+                    if (!empty($m['release_year'])) $s += 1;
+                    return $s;
+                };
+                $byTitle = [];
+                foreach ($movies as $m) {
+                    $key = strtolower(trim((string)($m['title'] ?? '')));
+                    if ($key === '') continue;
+                    if (!isset($byTitle[$key]) || $score($m) > $score($byTitle[$key])) {
+                        $byTitle[$key] = $m;
+                    }
+                }
+                $movies = array_values($byTitle);
+                // Re-sort by title to keep the grid alphabetical after the
+                // de-duplication may have shuffled positions.
+                usort($movies, fn($a, $b) => strcasecmp(
+                    (string)($a['title'] ?? ''),
+                    (string)($b['title'] ?? '')
+                ));
+            }
+
             // Optional ?limit=N for compact embeds (homepage now-showing).
             $limit = (int)$this->request->getQuery('limit', 0);
             if ($limit > 0) {
