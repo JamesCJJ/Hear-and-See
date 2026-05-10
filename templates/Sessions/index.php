@@ -185,15 +185,20 @@ $this->set('embedResultCount', $sessionCount);
             <?php if (!empty($sessionGroups)): ?>
                 <?php foreach ($sessionGroups as $group):
                     $movieUrl  = $this->Url->build('/movies/' . $group['slug']);
-                    $isPoster  = !empty($group['poster']) && !str_contains((string)$group['poster'], 'placeholder');
-                    $metaParts = array_filter([$group['rating'], $group['runtime'], $group['release_year']]);
+                    // Real URL → use as-is. Relative posters/* path → SVG
+                    // placeholder shipped under webroot/img/.
+                    $posterPath = (string)($group['poster'] ?? '');
+                    $isAbsolute = preg_match('#^https?://#', $posterPath) === 1;
+                    $posterSrc  = $isAbsolute ? $posterPath : ($posterPath !== '' ? '/img/' . ltrim($posterPath, '/') : '');
+                    $isPoster   = $posterSrc !== '';
+                    $metaParts  = array_filter([$group['rating'], $group['runtime'], $group['release_year']]);
                 ?>
                     <div class="ca-session-group">
                         <!-- Movie header -->
                         <div class="ca-session-movie-header">
                             <div class="ca-session-movie-poster">
                                 <?php if ($isPoster): ?>
-                                    <img src="<?= h($group['poster']) ?>" alt="Poster for <?= h($group['title']) ?>" loading="lazy">
+                                    <img src="<?= h($posterSrc) ?>" alt="Poster for <?= h($group['title']) ?>" loading="lazy">
                                 <?php else: ?>
                                     <div class="ca-session-movie-poster-ph">
                                         <?= $iconMovie ?>

@@ -187,8 +187,14 @@ $this->set('embedResultCount', count($movies));
                 <div class="ca-movie-grid<?= $viewMode === "list" ? " list-view" : "" ?>" data-ca-movie-grid data-view="<?= h($viewMode) ?>">
                     <?php foreach ($movies as $movie):
                         $movieUrl  = $this->Url->build('/movies/' . $movie['slug']);
-                        $isPoster  = !empty($movie['poster']) && !str_contains((string)$movie['poster'], 'placeholder');
-                        $metaParts = array_filter([$movie['rating'] ?? '', $movie['runtime'] ?? '', $movie['release_year'] ?? '']);
+                        // Real URL → use as-is. Relative posters/* path → SVG
+                        // placeholder shipped under webroot/img/ (festival, live
+                        // broadcast, generic missing).
+                        $posterPath = (string)($movie['poster'] ?? '');
+                        $isAbsolute = preg_match('#^https?://#', $posterPath) === 1;
+                        $posterSrc  = $isAbsolute ? $posterPath : ($posterPath !== '' ? '/img/' . ltrim($posterPath, '/') : '');
+                        $isPoster   = $posterSrc !== '';
+                        $metaParts  = array_filter([$movie['rating'] ?? '', $movie['runtime'] ?? '', $movie['release_year'] ?? '']);
                         ?>
                         <article
                             class="ca-movie-card"
@@ -198,7 +204,7 @@ $this->set('embedResultCount', count($movies));
                             <a href="<?= h($movieUrl) ?>" tabindex="-1" aria-hidden="true">
                                 <div class="ca-movie-poster">
                                     <?php if ($isPoster): ?>
-                                        <img src="<?= h($movie['poster']) ?>" alt="<?= h($movie['poster_alt'] ?? $movie['title']) ?>" loading="lazy">
+                                        <img src="<?= h($posterSrc) ?>" alt="<?= h($movie['poster_alt'] ?? $movie['title']) ?>" loading="lazy">
                                     <?php else: ?>
                                         <div class="ca-movie-poster-placeholder">
                                             <?= $iconMovie ?>

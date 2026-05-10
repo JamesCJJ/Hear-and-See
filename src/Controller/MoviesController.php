@@ -593,7 +593,17 @@ class MoviesController extends AppController
             'id'           => $movie['id'] ?? null,
             'title'        => $movie['title'] ?? '',
             'slug'         => $movie['slug'] ?? '',
-            'poster_url'   => $movie['poster'] ?? '',
+            // For relative placeholder paths (posters/...), build an
+            // absolute URL from the current request (so the WP iframe loads
+            // them from the public host, not Cake's internal fullBaseUrl).
+            'poster_url'   => (function($p, $req){
+                if (!$p) return '';
+                if (preg_match('#^https?://#', $p)) return $p;
+                $uri = $req->getUri();
+                $host = $req->getHeaderLine('X-Forwarded-Host') ?: $uri->getHost();
+                $scheme = $req->getHeaderLine('X-Forwarded-Proto') ?: $uri->getScheme();
+                return $scheme . '://' . $host . '/img/' . ltrim($p, '/');
+            })($movie['poster'] ?? '', $this->request),
             'rating'       => $movie['rating'] ?? '',
             'runtime_min'  => $movie['runtime'] ?? '',
             'release_year' => $movie['release_year'] ?? '',
