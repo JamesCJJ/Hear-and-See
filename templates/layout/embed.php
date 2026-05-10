@@ -73,6 +73,26 @@ window.HS_EMBED_META = { count: <?= isset($embedResultCount) ? (int)$embedResult
         setInterval(postHeight, 500);
     }
 }());
+
+// Intercept clicks on internal-app links so they navigate the WP shell
+// (the top window), not the iframe. Anything that goes to a different
+// origin or has target=_blank is left alone.
+(function () {
+    if (!window.parent || window.parent === window) return;
+    document.addEventListener('click', function (ev) {
+        var a = ev.target.closest && ev.target.closest('a[href]');
+        if (!a) return;
+        if (a.target && a.target !== '_self' && a.target !== '') return;
+        var href = a.getAttribute('href');
+        if (!href || href.charAt(0) === '#') return;
+        // Only same-origin (relative or matching this host) links.
+        var u;
+        try { u = new URL(href, window.location.href); } catch (e) { return; }
+        if (u.origin !== window.location.origin) return;
+        ev.preventDefault();
+        window.parent.postMessage({ type: 'hs-navigate', path: u.pathname + u.search + u.hash }, '*');
+    });
+}());
 </script>
 
 <?= $this->Html->script('cinemaaccess') ?>
