@@ -443,6 +443,12 @@ class MoviesController extends AppController
                 }
             }
 
+            // Optional ?limit=N for compact embeds (homepage now-showing).
+            $limit = (int)$this->request->getQuery('limit', 0);
+            if ($limit > 0) {
+                $movies = array_slice($movies, 0, $limit);
+            }
+
             $this->set(compact(
                 'movies', 'states', 'cinemasList', 'dateOptions',
                 'q', 'sort',
