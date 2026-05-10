@@ -129,6 +129,62 @@ class ApiController extends AppController
         ]);
     }
 
+    public function adminOverview(): ?Response
+    {
+        $auth = $this->request->getSession()->read('Auth.user');
+        if (empty($auth['id']) || ($auth['role'] ?? '') !== 'admin') {
+            return $this->json(403, ['error' => 'Admin only']);
+        }
+
+        $ms    = FactoryLocator::get('Table')->get('MovieSessions');
+        $mov   = FactoryLocator::get('Table')->get('Movies');
+        $cs    = FactoryLocator::get('Table')->get('CinemaSources');
+        $users = FactoryLocator::get('Table')->get('Users');
+        $now   = date('Y-m-d H:i:s');
+        $today = date('Y-m-d');
+
+        $totalSessions   = $ms->find()->count();
+        $totalMovies     = $mov->find()->count();
+        $totalCinemas    = $cs->find()->where(['is_active' => true])->count();
+        $totalUsers      = $users->find()->count();
+        $sessionsToday   = $ms->find()->where(['session_date' => $today])->count();
+        $upcomingSession = $ms->find()
+            ->select(['session_start'])
+            ->where(['session_start >=' => $now])
+            ->orderByAsc('session_start')
+            ->first();
+        $nextSessionAt = $upcomingSession && $upcomingSession->session_start
+            ? $upcomingSession->session_start->format('D, j M, g:i A')
+            : null;
+
+        $recentMovies = [];
+        foreach ($mov->find()
+            ->select(['id', 'title', 'slug', 'release_year', 'poster_url'])
+            ->orderByDesc('id')->limit(5)->disableHydration() as $r) {
+            $recentMovies[] = $r;
+        }
+
+        $recentMembers = [];
+        foreach ($users->find()
+            ->select(['id', 'name', 'email', 'role', 'created'])
+            ->orderByDesc('created')->limit(5)->disableHydration() as $r) {
+            $c = $r['created'];
+            $r['created'] = $c instanceof \DateTimeInterface ? $c->format('Y-m-d') : (string)$c;
+            $recentMembers[] = $r;
+        }
+
+        return $this->json(200, [
+            'total_sessions'  => $totalSessions,
+            'total_movies'    => $totalMovies,
+            'total_cinemas'   => $totalCinemas,
+            'total_users'     => $totalUsers,
+            'sessions_today'  => $sessionsToday,
+            'next_session_at' => $nextSessionAt,
+            'recent_movies'   => $recentMovies,
+            'recent_members'  => $recentMembers,
+        ]);
+    }
+
     public function cinemasList(): ?Response
     {
         $rows = FactoryLocator::get('Table')->get('CinemaSources')

@@ -73,6 +73,7 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/api/logout', ['controller' => 'Api', 'action' => 'logout']);
         $builder->connect('/api/movies/{slug}', ['controller' => 'Movies', 'action' => 'apiDetail'])->setPass(['slug']);
         $builder->connect('/api/stats/strip', ['controller' => 'Api', 'action' => 'stats']);
+        $builder->connect('/api/admin/overview', ['controller' => 'Api', 'action' => 'adminOverview']);
         $builder->connect('/api/cinemas/list', ['controller' => 'Api', 'action' => 'cinemasList']);
 
         // Static pages
