@@ -36,6 +36,12 @@ class AppController extends Controller
     {
         parent::beforeRender($event);
 
+        // Switch to the bare layout when this request was loaded
+        // inside a WP iframe slot (?embed=1).
+        if ($this->request->getQuery('embed') === '1') {
+            $this->viewBuilder()->setLayout('embed');
+        }
+
         $authUser = $this->request->getSession()->read('Auth.user');
         $layoutPreferences = UserPreferenceService::defaults();
 

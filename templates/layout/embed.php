@@ -1,0 +1,74 @@
+<?php
+/**
+ * @var \App\View\AppView $this
+ *
+ * Bare layout for content embedded in WP iframe slots. Drops nav and
+ * footer from the default layout. Posts ResizeObserver-driven height
+ * updates back to the parent so the iframe can grow with content.
+ *
+ * Activated via ?embed=1 (handled in AppController::beforeRender).
+ * The slot id is passed via ?slot_id=<id> so the postMessage tags
+ * the right slot when multiple iframes share a page.
+ */
+
+$pageTitle = $this->fetch('title') ?: 'Hear and See';
+$slotId = (string)$this->request->getQuery('slot_id', '');
+?>
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+    <?= $this->Html->charset() ?>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><?= h($pageTitle) ?></title>
+    <?= $this->Html->meta('icon') ?>
+    <?= $this->Html->css(['normalize.min', 'cinemaaccess']) ?>
+    <?= $this->fetch('meta') ?>
+    <?= $this->fetch('css') ?>
+    <?= $this->Html->css('accessibility') ?>
+    <?= $this->fetch('script') ?>
+    <style>
+        /* Embed mode: zero out body chrome since the parent (WP) supplies it. */
+        html, body { margin: 0; padding: 0; background: transparent; }
+        .ca-page { padding: 0; }
+    </style>
+</head>
+<body class="ca-embed" data-embed-slot-id="<?= h($slotId) ?>">
+
+<?= $this->Flash->render() ?>
+
+<div class="ca-page">
+    <?= $this->fetch('content') ?>
+</div>
+
+<script>
+(function () {
+    var slotId = document.body.getAttribute('data-embed-slot-id');
+    if (!slotId || !window.parent || window.parent === window) return;
+
+    var lastHeight = 0;
+    function postHeight() {
+        var h = Math.max(
+            document.body.scrollHeight,
+            document.documentElement.scrollHeight,
+            document.body.offsetHeight,
+            document.documentElement.offsetHeight
+        );
+        if (h === lastHeight) return;
+        lastHeight = h;
+        window.parent.postMessage({ type: 'hs-resize', id: slotId, height: h }, '*');
+    }
+
+    // Initial measure once layout settles, then on every resize / DOM mutation.
+    window.addEventListener('load', postHeight);
+    window.addEventListener('resize', postHeight);
+    if (typeof ResizeObserver === 'function') {
+        new ResizeObserver(postHeight).observe(document.documentElement);
+    } else {
+        setInterval(postHeight, 500);
+    }
+}());
+</script>
+
+<?= $this->Html->script('cinemaaccess') ?>
+</body>
+</html>
