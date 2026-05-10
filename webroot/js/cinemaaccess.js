@@ -382,3 +382,39 @@
             .finally(function () { btn.disabled = false; });
     });
 }());
+
+/* Save-movie button on /movies grid — same pattern as save-cinema. */
+(function () {
+    document.addEventListener('click', function (ev) {
+        var btn = ev.target.closest && ev.target.closest('[data-action="toggle-movie-card"]');
+        if (!btn) return;
+        ev.preventDefault();
+
+        var slug = btn.getAttribute('data-movie-slug');
+        if (!slug || btn.disabled) return;
+
+        btn.disabled = true;
+        fetch('/api/customer/save-movie', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ slug: slug }),
+        })
+            .then(function (r) {
+                if (r.status === 401) {
+                    var top = window.parent && window.parent !== window ? window.parent : window;
+                    top.location.assign('/login/');
+                    return null;
+                }
+                return r.json().catch(function () { return null; });
+            })
+            .then(function (res) {
+                if (!res) return;
+                var label = btn.querySelector('.ca-save-movie-btn__label');
+                if (label) label.textContent = res.saved ? '✓ Saved' : '♡ Save movie';
+                btn.classList.toggle('is-saved', !!res.saved);
+                btn.setAttribute('aria-pressed', res.saved ? 'true' : 'false');
+            })
+            .finally(function () { btn.disabled = false; });
+    });
+}());

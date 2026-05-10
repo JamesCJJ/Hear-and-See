@@ -228,25 +228,20 @@ $this->set('embedResultCount', count($movies));
                                     </div>
                                 <?php endif; ?>
 
+                                <?php $isSaved = in_array((string)$movie['slug'], $currentUserSavedMovieSlugs, true); ?>
                                 <div class="ca-movie-card-actions">
-                                    <?php if (in_array((string)$movie['slug'], $currentUserSavedMovieSlugs, true)): ?>
-                                        <button type="button" class="ca-save-movie-btn is-saved" disabled aria-label="<?= h($movie['title']) ?> is already saved">
-                                            ✓ Saved
-                                        </button>
-                                    <?php else: ?>
-                                        <?= $this->Form->create(null, [
-                                            'url' => '/dashboard/save-movie',
-                                            'class' => 'ca-save-movie-form',
-                                        ]) ?>
-                                        <?= $this->Form->hidden('slug', ['value' => (string)$movie['slug']]) ?>
-                                        <?= $this->Form->hidden('redirect', ['value' => $movieSaveRedirect]) ?>
-                                        <?= $this->Form->button('♡ Save movie', [
-                                            'class' => 'ca-save-movie-btn',
-                                            'type' => 'submit',
-                                            'aria-label' => 'Save ' . (string)$movie['title'] . ' to saved movies',
-                                        ]) ?>
-                                        <?= $this->Form->end() ?>
-                                    <?php endif; ?>
+                                    <!-- JS button: hits /api/customer/save-movie via fetch (cookie auth).
+                                         Works the same whether served direct or inside the WP iframe.
+                                         Click handler lives in cinemaaccess.js. -->
+                                    <button type="button"
+                                            class="ca-save-movie-btn<?= $isSaved ? ' is-saved' : '' ?>"
+                                            data-action="toggle-movie-card"
+                                            data-movie-slug="<?= h($movie['slug']) ?>"
+                                            data-saved="<?= $isSaved ? '1' : '0' ?>"
+                                            aria-pressed="<?= $isSaved ? 'true' : 'false' ?>"
+                                            aria-label="<?= h($movie['title']) ?>">
+                                        <span class="ca-save-movie-btn__label"><?= $isSaved ? '✓ Saved' : '♡ Save movie' ?></span>
+                                    </button>
                                 </div>
                             </div>
                         </article>
