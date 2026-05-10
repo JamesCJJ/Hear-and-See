@@ -49,7 +49,7 @@ $this->assign('title', 'Sessions Table');
 
 <div class="ca-table-toolbar">
     <h2>Sessions table (read-only view)</h2>
-    <a href="<?= $this->Url->build('/admin/sessions-table/export') ?>" class="ca-btn ca-btn--primary">⬇ Export to Excel</a>
+    <a href="<?= $this->Url->build('/admin/sessions-table/export') ?>" target="_blank" rel="noopener" class="ca-btn ca-btn--primary">⬇ Export to Excel</a>
     <button type="button" class="ca-btn ca-btn--secondary" id="ca-import-btn">⬆ Import from Excel/CSV</button>
     <input type="file" id="ca-import-file" accept=".xlsx,.csv" style="display:none">
 </div>
