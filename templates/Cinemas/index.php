@@ -107,7 +107,7 @@ $iconPin = '<svg width="12" height="12" viewBox="0 0 14 14" fill="none" xmlns="h
                                 // First match wins. Real upload (png/jpg/etc)
                                 // takes priority over our fallback svg.
                                 $logoExt = null;
-                                foreach (['png', 'webp', 'jpg', 'jpeg', 'svg'] as $ext) {
+                                foreach (['png', 'avif', 'webp', 'jpg', 'jpeg', 'svg'] as $ext) {
                                     if ($chainSlug !== 'unknown' && file_exists(WWW_ROOT . 'img/chain/' . $chainSlug . '.' . $ext)) {
                                         $logoExt = $ext;
                                         break;
