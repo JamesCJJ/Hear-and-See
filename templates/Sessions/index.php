@@ -33,6 +33,7 @@ $iconMovie = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns=
 
 $movieCount   = count($sessionGroups);
 $sessionCount = 0;
+$gridonly = $this->request->getQuery('gridonly') === '1';
 foreach ($sessionGroups as $g) {
     foreach ($g['cinemas'] as $c) {
         $sessionCount += count($c['slots']);
@@ -40,6 +41,7 @@ foreach ($sessionGroups as $g) {
 }
 ?>
 
+<?php if (!$gridonly): ?>
 <div class="ca-container">
     <div class="ca-page-header">
         <h1>All Sessions</h1>
@@ -151,8 +153,9 @@ foreach ($sessionGroups as $g) {
         </aside>
 
         <!-- Main -->
+<?php endif; ?>
         <main class="ca-main-content">
-            <!-- Date tabs (top of main) -->
+<?php if (!$gridonly): ?>            <!-- Date tabs (top of main) -->
             <?php if (!empty($dateOptions)): ?>
                 <div class="ca-date-tabs">
                     <?php foreach ($dateOptions as $val => $label): ?>
@@ -176,6 +179,7 @@ foreach ($sessionGroups as $g) {
                     </select>
                 </div>
             </div>
+<?php endif; ?>
 
             <?php if (!empty($sessionGroups)): ?>
                 <?php foreach ($sessionGroups as $group):
@@ -250,5 +254,7 @@ foreach ($sessionGroups as $g) {
                 </div>
             <?php endif; ?>
         </main>
+<?php if (!$gridonly): ?>
     </div>
 </div>
+<?php endif; ?>
