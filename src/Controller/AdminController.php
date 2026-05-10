@@ -232,6 +232,194 @@ class AdminController extends AppController
         return $this->redirect(['action' => 'sessions']);
     }
 
+    /**
+     * Sessions table — read-only Tabulator view + xlsx round-trip.
+     * Embedded into the WP admin shell via ?embed=1.
+     */
+    public function sessionsTable(): void
+    {
+        $this->requireAdmin();
+    }
+
+    public function sessionsTableData(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+        ini_set('memory_limit', '512M');
+        set_time_limit(120);
+        // Stream through SQL with explicit joins, no entity hydration.
+        $rows = FactoryLocator::get('Table')->get('MovieSessions')
+            ->find()
+            ->select([
+                'id'                   => 'MovieSessions.id',
+                'movie_id'             => 'MovieSessions.movie_id',
+                'movie_title'          => 'Movies.title',
+                'cinema_source_id'     => 'MovieSessions.cinema_source_id',
+                'cinema_name'          => 'CinemaSources.cinema_name',
+                'chain'                => 'MovieSessions.chain',
+                'caption_type'         => 'MovieSessions.caption_type',
+                'session_date'         => 'MovieSessions.session_date',
+                'session_time_display' => 'MovieSessions.session_time_display',
+                'session_start'        => 'MovieSessions.session_start',
+                'booking_url'          => 'MovieSessions.booking_url',
+                'is_accessible'        => 'MovieSessions.is_accessible',
+            ])
+            ->leftJoinWith('Movies')
+            ->leftJoinWith('CinemaSources')
+            ->orderByAsc('MovieSessions.session_start')
+            ->disableHydration();
+
+        $out = [];
+        foreach ($rows as $r) {
+            $r['session_date']  = $r['session_date'] instanceof \DateTimeInterface ? $r['session_date']->format('Y-m-d') : (string)$r['session_date'];
+            $r['session_start'] = $r['session_start'] instanceof \DateTimeInterface ? $r['session_start']->format('Y-m-d H:i') : (string)$r['session_start'];
+            $r['is_accessible'] = (int)$r['is_accessible'];
+            $out[] = $r;
+        }
+
+        return $this->response
+            ->withType('application/json')
+            ->withStringBody(json_encode($out, JSON_UNESCAPED_SLASHES));
+    }
+
+    public function sessionsTableExport(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+        ini_set('memory_limit', '512M');
+        set_time_limit(180);
+        $rows = FactoryLocator::get('Table')->get('MovieSessions')
+            ->find()
+            ->contain(['Movies', 'CinemaSources'])
+            ->orderByAsc('session_start')
+            ->all();
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Sessions');
+
+        $headers = [
+            'id', 'movie_id', 'movie_title', 'cinema_source_id', 'cinema_name',
+            'chain', 'caption_type', 'session_date', 'session_time_display',
+            'session_start', 'booking_url', 'is_accessible',
+        ];
+        $sheet->fromArray($headers, null, 'A1');
+
+        $rowIdx = 2;
+        foreach ($rows as $r) {
+            $sheet->fromArray([[
+                (int)$r->id,
+                (int)$r->movie_id,
+                (string)($r->movie->title ?? ''),
+                (int)$r->cinema_source_id,
+                (string)($r->cinema_source->cinema_name ?? ''),
+                (string)$r->chain,
+                (string)$r->caption_type,
+                $r->session_date ? $r->session_date->format('Y-m-d') : '',
+                (string)$r->session_time_display,
+                $r->session_start ? $r->session_start->format('Y-m-d H:i') : '',
+                (string)$r->booking_url,
+                (int)$r->is_accessible,
+            ]], null, 'A' . $rowIdx);
+            $rowIdx++;
+        }
+
+        $sheet->freezePane('A2');
+        foreach (range('A', 'L') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $filename = 'sessions-' . date('Y-m-d') . '.xlsx';
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        ob_start();
+        $writer->save('php://output');
+        $body = ob_get_clean();
+
+        return $this->response
+            ->withType('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->withHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
+            ->withStringBody($body);
+    }
+
+    public function sessionsTableImport(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+        $this->request->allowMethod(['post']);
+
+        $file = $this->request->getUploadedFile('file');
+        if (!$file || $file->getError() !== UPLOAD_ERR_OK) {
+            return $this->response->withType('application/json')->withStatus(400)
+                ->withStringBody(json_encode(['error' => 'No file uploaded']));
+        }
+
+        $tmp = $file->getStream()->getMetadata('uri');
+        $ext = strtolower(pathinfo($file->getClientFilename(), PATHINFO_EXTENSION));
+
+        try {
+            if ($ext === 'csv') {
+                $reader = new \PhpOffice\PhpSpreadsheet\Reader\Csv();
+            } else {
+                $reader = new \PhpOffice\PhpSpreadsheet\Reader\Xlsx();
+            }
+            $spreadsheet = $reader->load($tmp);
+            $rowsRead = $spreadsheet->getActiveSheet()->toArray();
+        } catch (\Throwable $e) {
+            return $this->response->withType('application/json')->withStatus(400)
+                ->withStringBody(json_encode(['error' => 'Could not parse file: ' . $e->getMessage()]));
+        }
+
+        if (count($rowsRead) < 2) {
+            return $this->response->withType('application/json')
+                ->withStringBody(json_encode(['updated' => 0, 'created' => 0, 'errors' => ['File has no data rows']]));
+        }
+
+        $header = array_map(fn($h) => trim((string)$h), $rowsRead[0]);
+        $idx = array_flip($header);
+
+        $editable = ['caption_type', 'session_date', 'session_time_display', 'booking_url', 'is_accessible'];
+        $tbl      = FactoryLocator::get('Table')->get('MovieSessions');
+
+        $updated = 0; $created = 0; $errors = [];
+        for ($i = 1; $i < count($rowsRead); $i++) {
+            $row = $rowsRead[$i];
+            if (!array_filter($row, fn($v) => $v !== null && $v !== '')) continue;
+
+            $id = isset($idx['id']) ? (int)$row[$idx['id']] : 0;
+            $payload = [];
+            foreach ($editable as $field) {
+                if (!isset($idx[$field])) continue;
+                $v = $row[$idx[$field]];
+                if ($field === 'is_accessible') $v = (int)!empty($v);
+                if ($field === 'session_date' && $v instanceof \DateTimeInterface) {
+                    $v = $v->format('Y-m-d');
+                }
+                $payload[$field] = $v;
+            }
+
+            try {
+                if ($id > 0) {
+                    $entity = $tbl->find()->where(['id' => $id])->first();
+                    if (!$entity) {
+                        $errors[] = "Row $i: id $id not found, skipped";
+                        continue;
+                    }
+                    $tbl->patchEntity($entity, $payload);
+                    $tbl->saveOrFail($entity);
+                    $updated++;
+                } else {
+                    $errors[] = "Row $i: rows without an id are skipped";
+                }
+            } catch (\Throwable $e) {
+                $errors[] = "Row $i: " . $e->getMessage();
+            }
+        }
+
+        return $this->response->withType('application/json')
+            ->withStringBody(json_encode([
+                'updated' => $updated,
+                'created' => $created,
+                'errors'  => $errors,
+            ]));
+    }
+
     private function normaliseSessionInput(array $data): array
     {
         $date = (string)($data['session_date'] ?? '');

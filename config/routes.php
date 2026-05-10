@@ -45,6 +45,10 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/admin/sessions/add', ['controller' => 'Admin', 'action' => 'addSession']);
         $builder->connect('/admin/sessions/edit/{id}', ['controller' => 'Admin', 'action' => 'editSession'])->setPass(['id']);
         $builder->connect('/admin/sessions/delete/{id}', ['controller' => 'Admin', 'action' => 'deleteSession'])->setPass(['id']);
+        $builder->connect('/admin/sessions-table',         ['controller' => 'Admin', 'action' => 'sessionsTable']);
+        $builder->connect('/admin/sessions-table.json',    ['controller' => 'Admin', 'action' => 'sessionsTableData']);
+        $builder->connect('/admin/sessions-table/export',  ['controller' => 'Admin', 'action' => 'sessionsTableExport']);
+        $builder->connect('/admin/sessions-table/import',  ['controller' => 'Admin', 'action' => 'sessionsTableImport']);
         $builder->connect('/dashboard/save-alerts', ['controller' => 'Users', 'action' => 'saveAlerts']);
         $builder->connect('/dashboard/save-preferences', ['controller' => 'Users', 'action' => 'savePreferences']);
         $builder->connect('/dashboard/save-cinema', ['controller' => 'Users', 'action' => 'saveCinema']);
