@@ -450,6 +450,72 @@ class AdminController extends AppController
             ]));
     }
 
+    /**
+     * Read-only Tabulator views over selected tables. Embedded into the
+     * WP admin shell. Each view has an HTML page (admin/<kind>-table)
+     * and a JSON sidekick (admin/<kind>-table.json).
+     */
+    public function moviesTable(): void { $this->requireAdmin(); }
+    public function cinemasTable(): void { $this->requireAdmin(); }
+    public function membersTable(): void { $this->requireAdmin(); }
+
+    public function moviesTableData(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+        ini_set('memory_limit', '256M');
+
+        $rows = FactoryLocator::get('Table')->get('Movies')
+            ->find()
+            ->select(['id', 'source_chain', 'title', 'slug', 'release_year', 'release_date', 'poster_url'])
+            ->orderByAsc('title')
+            ->disableHydration();
+
+        $out = [];
+        foreach ($rows as $r) {
+            $rd = $r['release_date'];
+            $r['release_date'] = $rd instanceof \DateTimeInterface ? $rd->format('Y-m-d') : (string)$rd;
+            $r['has_poster']   = !empty($r['poster_url']) ? 1 : 0;
+            $out[] = $r;
+        }
+
+        return $this->response
+            ->withType('application/json')
+            ->withStringBody(json_encode($out, JSON_UNESCAPED_SLASHES));
+    }
+
+    public function cinemasTableData(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+        $rows = FactoryLocator::get('Table')->get('CinemaSources')
+            ->find()
+            ->select(['id', 'chain', 'state_code', 'cinema_name', 'address', 'is_active', 'cinema_url'])
+            ->orderByAsc('chain')
+            ->orderByAsc('cinema_name')
+            ->disableHydration();
+        return $this->response
+            ->withType('application/json')
+            ->withStringBody(json_encode($rows->toArray(), JSON_UNESCAPED_SLASHES));
+    }
+
+    public function membersTableData(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+        $rows = FactoryLocator::get('Table')->get('Users')
+            ->find()
+            ->select(['id', 'name', 'email', 'role', 'created'])
+            ->orderByDesc('created')
+            ->disableHydration();
+        $out = [];
+        foreach ($rows as $r) {
+            $c = $r['created'];
+            $r['created'] = $c instanceof \DateTimeInterface ? $c->format('Y-m-d') : (string)$c;
+            $out[] = $r;
+        }
+        return $this->response
+            ->withType('application/json')
+            ->withStringBody(json_encode($out, JSON_UNESCAPED_SLASHES));
+    }
+
     private function normaliseSessionInput(array $data): array
     {
         $date = (string)($data['session_date'] ?? '');

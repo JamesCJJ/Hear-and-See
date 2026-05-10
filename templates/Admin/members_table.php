@@ -1,0 +1,82 @@
+<?php
+/** @var \App\View\AppView $this */
+$this->assign('title', ucfirst(str_replace('_', ' ', 'members_table')));
+?>
+<link href="https://cdn.jsdelivr.net/npm/tabulator-tables@5.5.2/dist/css/tabulator.min.css" rel="stylesheet">
+<style>
+    .ca-table-toolbar { display:flex; align-items:center; gap:12px; padding:12px 16px; background:#fafaf7; border:1px solid #e0ddd6; border-radius:6px; margin:0 0 12px; }
+    .ca-table-toolbar h2 { font-size:15px; margin:0; flex:1; }
+    #ca-status { font-size:13px; color:#666; margin:8px 16px 0; min-height:1.4em; }
+    #ca-status.is-error { color:#A32D2D; }
+    #ca-status.is-ok { color:#1D9E75; }
+    #ca-grid { margin:0 16px 16px; }
+</style>
+<div class="ca-table-toolbar"><h2 data-table-title>Loading…</h2></div>
+<p id="ca-status">Loading…</p>
+<div id="ca-grid"></div>
+<script src="https://cdn.jsdelivr.net/npm/tabulator-tables@5.5.2/dist/js/tabulator.min.js"></script>
+<script id="ca-table-config">
+window.HS_TABLE_CONFIG = '__members_table__';
+</script>
+<script>
+(function () {
+    var status = document.getElementById('ca-status');
+    function set(msg, kind) { status.textContent = msg; status.className = kind ? 'is-'+kind : ''; }
+    var configs = {
+        'movies_table': {
+            title: 'Movies',
+            url:   '<?= $this->Url->build('/admin/movies-table.json') ?>',
+            cols:  [
+                { title:'id', field:'id', width:70, sorter:'number', frozen:true },
+                { title:'Chain', field:'source_chain', width:110, headerFilter:'list', headerFilterParams:{values:true} },
+                { title:'Title', field:'title', width:280, headerFilter:'input' },
+                { title:'Slug', field:'slug', width:240, headerFilter:'input' },
+                { title:'Year', field:'release_year', width:80, sorter:'number' },
+                { title:'Release date', field:'release_date', width:120, sorter:'date' },
+                { title:'Has poster', field:'has_poster', width:100, hozAlign:'center', formatter:'tickCross', sorter:'number' },
+            ],
+        },
+        'cinemas_table': {
+            title: 'Cinema sources',
+            url:   '<?= $this->Url->build('/admin/cinemas-table.json') ?>',
+            cols:  [
+                { title:'id', field:'id', width:70, sorter:'number', frozen:true },
+                { title:'Chain', field:'chain', width:110, headerFilter:'list', headerFilterParams:{values:true} },
+                { title:'State', field:'state_code', width:80, headerFilter:'list', headerFilterParams:{values:true} },
+                { title:'Cinema name', field:'cinema_name', width:240, headerFilter:'input' },
+                { title:'Address', field:'address', width:300, headerFilter:'input' },
+                { title:'Active', field:'is_active', width:90, hozAlign:'center', formatter:'tickCross', sorter:'number' },
+                { title:'URL', field:'cinema_url', width:240, formatter:'link', formatterParams:{target:'_blank'} },
+            ],
+        },
+        'members_table': {
+            title: 'Members',
+            url:   '<?= $this->Url->build('/admin/members-table.json') ?>',
+            cols:  [
+                { title:'id', field:'id', width:70, sorter:'number', frozen:true },
+                { title:'Name', field:'name', width:200, headerFilter:'input' },
+                { title:'Email', field:'email', width:240, headerFilter:'input' },
+                { title:'Role', field:'role', width:120, headerFilter:'list', headerFilterParams:{values:true} },
+                { title:'Joined', field:'created', width:120, sorter:'date' },
+            ],
+        },
+    };
+    var key = (window.HS_TABLE_CONFIG || '').replace(/^__|__$/g, '');
+    var cfg = configs[key];
+    if (!cfg) { set('Misconfigured', 'error'); return; }
+    document.querySelector('[data-table-title]').textContent = cfg.title;
+
+    var table = new Tabulator('#ca-grid', {
+        ajaxURL: cfg.url,
+        layout: 'fitDataStretch',
+        height: '70vh',
+        pagination: true,
+        paginationSize: 50,
+        paginationSizeSelector: [25, 50, 100, 200],
+        movableColumns: true,
+        columns: cfg.cols,
+    });
+    table.on('dataLoaded', function (d) { set('Loaded ' + d.length + ' rows.', 'ok'); });
+    table.on('ajaxError', function () { set('Failed to load.', 'error'); });
+}());
+</script>

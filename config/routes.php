@@ -49,6 +49,12 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/admin/sessions-table.json',    ['controller' => 'Admin', 'action' => 'sessionsTableData']);
         $builder->connect('/admin/sessions-table/export',  ['controller' => 'Admin', 'action' => 'sessionsTableExport']);
         $builder->connect('/admin/sessions-table/import',  ['controller' => 'Admin', 'action' => 'sessionsTableImport']);
+        $builder->connect('/admin/movies-table',         ['controller' => 'Admin', 'action' => 'moviesTable']);
+        $builder->connect('/admin/movies-table.json',    ['controller' => 'Admin', 'action' => 'moviesTableData']);
+        $builder->connect('/admin/cinemas-table',        ['controller' => 'Admin', 'action' => 'cinemasTable']);
+        $builder->connect('/admin/cinemas-table.json',   ['controller' => 'Admin', 'action' => 'cinemasTableData']);
+        $builder->connect('/admin/members-table',        ['controller' => 'Admin', 'action' => 'membersTable']);
+        $builder->connect('/admin/members-table.json',   ['controller' => 'Admin', 'action' => 'membersTableData']);
         $builder->connect('/dashboard/save-alerts', ['controller' => 'Users', 'action' => 'saveAlerts']);
         $builder->connect('/dashboard/save-preferences', ['controller' => 'Users', 'action' => 'savePreferences']);
         $builder->connect('/dashboard/save-cinema', ['controller' => 'Users', 'action' => 'saveCinema']);
