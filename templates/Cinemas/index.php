@@ -146,24 +146,16 @@ $iconPin = '<svg width="12" height="12" viewBox="0 0 14 14" fill="none" xmlns="h
                         </div>
 
                         <div class="ca-cinema-card-actions">
-                            <?php if ($isLoggedIn): ?>
-                                <?= $this->Form->create(null, [
-                                    'url' => $isFavourite
-                                        ? ['controller' => 'Users', 'action' => 'removeCinema']
-                                        : ['controller' => 'Users', 'action' => 'saveCinema'],
-                                    'class' => 'ca-cinema-favourite-form',
-                                ]) ?>
-                                <?= $this->Form->hidden('cinema_source_id', ['value' => $cinemaId]) ?>
-                                <?= $this->Form->hidden('redirect', ['value' => $redirectTarget]) ?>
-                                <?= $this->Form->button($isFavourite ? '♥ Favourite' : '♡ Add favourite', [
-                                    'type' => 'submit',
-                                    'class' => 'ca-cinema-fav-btn' . ($isFavourite ? ' is-saved' : ''),
-                                    'aria-pressed' => $isFavourite ? 'true' : 'false',
-                                ]) ?>
-                                <?= $this->Form->end() ?>
-                            <?php else: ?>
-                                <?= $this->Html->link('Log in to save', ['controller' => 'Users', 'action' => 'auth', '?' => ['mode' => 'login']], ['class' => 'ca-cinema-fav-btn']) ?>
-                            <?php endif; ?>
+                            <!-- JS button: hits /api/customer/save-cinema via fetch (cookie auth).
+                                 Works the same whether served direct or inside the WP iframe. -->
+                            <button type="button"
+                                    class="ca-cinema-fav-btn<?= $isFavourite ? ' is-saved' : '' ?>"
+                                    data-action="toggle-cinema-card"
+                                    data-cinema-id="<?= h($cinemaId) ?>"
+                                    data-saved="<?= $isFavourite ? '1' : '0' ?>"
+                                    aria-pressed="<?= $isFavourite ? 'true' : 'false' ?>">
+                                <span class="ca-cinema-fav-label"><?= $isFavourite ? '♥ Saved' : '♡ Save cinema' ?></span>
+                            </button>
 
                             <?php if ($hasUrl): ?>
                                 <a href="<?= h($cinema['url']) ?>" target="_blank" rel="noopener" class="ca-cinema-site-link">Website</a>

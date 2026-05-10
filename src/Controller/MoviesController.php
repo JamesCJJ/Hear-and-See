@@ -649,6 +649,15 @@ class MoviesController extends AppController
             'genres'       => $movie['genres'] ?? [],
             'language'     => $movie['language'] ?? '',
             'trailer_url'  => $movie['trailer_url'] ?? '',
+            // is_saved: true if the logged-in user has this movie in
+            // their saved list. Lets the WP detail page show "Saved"
+            // instead of "Save to my movies" on revisit.
+            'is_saved'     => (function ($mid) {
+                $auth = $this->request->getSession()->read('Auth.user');
+                if (empty($auth['id']) || !$mid) return false;
+                return FactoryLocator::get('Table')->get('UserSavedMovies')
+                    ->exists(['user_id' => (int)$auth['id'], 'movie_id' => (int)$mid]);
+            })($movie['id'] ?? 0),
         ];
 
         return $this->response

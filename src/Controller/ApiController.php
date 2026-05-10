@@ -291,6 +291,73 @@ class ApiController extends AppController
         ]);
     }
 
+    public function customerSavedMovies(): ?Response
+    {
+        $auth = $this->request->getSession()->read('Auth.user');
+        if (empty($auth['id'])) return $this->json(401, ['error' => 'Login required']);
+
+        $uid = (int)$auth['id'];
+        $saved = FactoryLocator::get('Table')->get('UserSavedMovies');
+
+        $rows = $saved->find()
+            ->contain(['Movies'])
+            ->where(['UserSavedMovies.user_id' => $uid])
+            ->orderByDesc('UserSavedMovies.created')
+            ->all();
+
+        $tmdb = new \App\Service\TmdbPosterService();
+        $movies = [];
+        $req = $this->request;
+        $publicHost = function () use ($req) {
+            $uri = $req->getUri();
+            $host = $req->getHeaderLine('X-Forwarded-Host') ?: $uri->getHost();
+            $scheme = $req->getHeaderLine('X-Forwarded-Proto') ?: $uri->getScheme();
+            return $scheme . '://' . $host;
+        };
+
+        foreach ($rows as $r) {
+            if (empty($r->movie)) continue;
+            $m = $r->movie;
+            $rawPayload = json_decode((string)($m->raw_payload ?? ''), true) ?: [];
+            $rating  = '';
+            $runtime = '';
+            foreach (['Rating', 'RatingCode', 'classification', 'Classification', 'rating'] as $k) {
+                if (!empty($rawPayload[$k]) && is_string($rawPayload[$k])) { $rating = $rawPayload[$k]; break; }
+            }
+            foreach (['RunningTime', 'runtime', 'Runtime', 'duration'] as $k) {
+                if (!empty($rawPayload[$k])) { $runtime = (string)(int)$rawPayload[$k]; break; }
+            }
+
+            $posterRaw = (new \App\Service\TmdbPosterService())->posterUrlOrPlaceholder(
+                (string)$m->title, (string)($m->poster_url ?? '')
+            );
+            $isAbs = preg_match('#^https?://#', $posterRaw) === 1;
+            $posterUrl = $isAbs ? $posterRaw : $publicHost() . '/img/' . ltrim($posterRaw, '/');
+
+            $createdAt = $r->created;
+            $savedLabel = $createdAt instanceof \DateTimeInterface
+                ? 'Saved ' . $createdAt->format('j M')
+                : '';
+
+            $movies[] = [
+                'slug'            => (string)$m->slug,
+                'title'           => (string)$m->title,
+                'poster_url'      => $posterUrl,
+                'rating'          => $rating,
+                'runtime_min'     => $runtime,
+                'release_year'    => !empty($m->release_year) ? (string)$m->release_year : '',
+                'caption_label'   => 'Captioned',
+                'saved_at_label'  => $savedLabel,
+                'detail_url'      => '/movies/' . $m->slug . '/',
+            ];
+        }
+
+        return $this->json(200, [
+            'total_count' => count($movies),
+            'movies'      => $movies,
+        ]);
+    }
+
     public function customerSaveMovie(): ?Response
     {
         if (!$this->request->is('post')) return $this->json(405, ['error' => 'POST required']);
@@ -325,6 +392,30 @@ class ApiController extends AppController
             'count' => $saved->find()->where(['user_id' => $uid])->count(),
             'slug'  => $slug,
         ]);
+    }
+
+    public function customerPreferences(): ?Response
+    {
+        if (!$this->request->is('post')) return $this->json(405, ['error' => 'POST required']);
+        $auth = $this->request->getSession()->read('Auth.user');
+        if (empty($auth['id'])) return $this->json(401, ['error' => 'Login required']);
+
+        $allowed = array_keys(\App\Service\UserPreferenceService::defaults());
+        $patch = [];
+        foreach ($this->request->getData() as $k => $v) {
+            if (!in_array($k, $allowed, true)) continue;
+            // Booleans come from JS as true/false; numbers/strings pass through.
+            if (is_bool($v)) {
+                $patch[$k] = $v ? 1 : 0;
+            } else {
+                $patch[$k] = $v;
+            }
+        }
+        if (!$patch) return $this->json(400, ['error' => 'No recognised preference keys']);
+
+        \App\Service\UserPreferenceService::save((int)$auth['id'], $patch);
+        $prefs = \App\Service\UserPreferenceService::read((int)$auth['id']);
+        return $this->json(200, ['ok' => true, 'preferences' => $prefs]);
     }
 
     public function customerSaveCinema(): ?Response

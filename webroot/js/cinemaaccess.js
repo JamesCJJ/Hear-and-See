@@ -344,3 +344,41 @@
     });
 
 }());
+
+/* Save-cinema button — fetches /api/customer/save-cinema with cookies.
+   Works inside the WP iframe and on direct /cinemas visits.
+   On 401 (not logged in) redirects the top window to /login. */
+(function () {
+    document.addEventListener('click', function (ev) {
+        var btn = ev.target.closest && ev.target.closest('[data-action="toggle-cinema-card"]');
+        if (!btn) return;
+        ev.preventDefault();
+
+        var cid = parseInt(btn.getAttribute('data-cinema-id'), 10);
+        if (!cid || btn.disabled) return;
+
+        btn.disabled = true;
+        fetch('/api/customer/save-cinema', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ cinema_id: cid }),
+        })
+            .then(function (r) {
+                if (r.status === 401) {
+                    var top = window.parent && window.parent !== window ? window.parent : window;
+                    top.location.assign('/login/');
+                    return null;
+                }
+                return r.json().catch(function () { return null; });
+            })
+            .then(function (res) {
+                if (!res) return;
+                var label = btn.querySelector('.ca-cinema-fav-label');
+                if (label) label.textContent = res.saved ? '♥ Saved' : '♡ Save cinema';
+                btn.classList.toggle('is-saved', !!res.saved);
+                btn.setAttribute('aria-pressed', res.saved ? 'true' : 'false');
+            })
+            .finally(function () { btn.disabled = false; });
+    });
+}());

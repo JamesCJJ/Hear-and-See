@@ -75,7 +75,9 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/api/stats/strip', ['controller' => 'Api', 'action' => 'stats']);
         $builder->connect('/api/admin/overview', ['controller' => 'Api', 'action' => 'adminOverview']);
         $builder->connect('/api/customer/dashboard',    ['controller' => 'Api', 'action' => 'customerDashboard']);
+        $builder->connect('/api/customer/saved-movies', ['controller' => 'Api', 'action' => 'customerSavedMovies']);
         $builder->connect('/api/customer/save-movie',   ['controller' => 'Api', 'action' => 'customerSaveMovie']);
+        $builder->connect('/api/customer/preferences', ['controller' => 'Api', 'action' => 'customerPreferences']);
         $builder->connect('/api/customer/save-cinema',  ['controller' => 'Api', 'action' => 'customerSaveCinema']);
         $builder->connect('/api/cinemas/list', ['controller' => 'Api', 'action' => 'cinemasList']);
 
