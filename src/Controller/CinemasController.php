@@ -14,8 +14,12 @@ class CinemasController extends AppController
 
             $q = trim((string)$this->request->getQuery('q'));
             $stateFilter = trim((string)$this->request->getQuery('state'));
+            $chainFilter = trim((string)$this->request->getQuery('chain'));
 
             $conditions = ['is_active' => true];
+            if ($chainFilter !== '') {
+                $conditions['chain'] = $chainFilter;
+            }
             if ($q !== '') {
                 $conditions['OR'] = [
                     'cinema_name LIKE' => '%' . $q . '%',
