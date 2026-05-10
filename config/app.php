@@ -439,7 +439,8 @@ return [
         'ini' => [
             // Keep the session cookie across browser restarts (seconds). Should be >= timeout * 60.
             'session.cookie_lifetime' => 60 * 60 * 24 * 14,
-            'session.cookie_samesite' => 'Lax',
+            'session.cookie_samesite' => 'None',
+            'session.cookie_secure' => true,
         ],
     ],
 

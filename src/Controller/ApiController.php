@@ -1,0 +1,108 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controller;
+
+use Cake\Datasource\FactoryLocator;
+use Cake\Http\Response;
+
+/**
+ * JSON auth endpoints consumed by the WordPress shell.
+ *
+ * Cookie auth: login writes Auth.user into the PHP session, browser
+ * keeps the PHPSESSID cookie scoped to this host (hearandsee.oogabooga.cloud).
+ * Subsequent calls (with credentials: include) carry it.
+ *
+ * CSRF protection is disabled for /api/* via Application::middleware().
+ * Origin is allowlisted in CorsMiddleware.
+ */
+class ApiController extends AppController
+{
+    public function initialize(): void
+    {
+        parent::initialize();
+        $this->viewBuilder()->setClassName('Json');
+    }
+
+    public function beforeRender(\Cake\Event\EventInterface $event): void
+    {
+        // Skip the AppController layout-prep hook: it writes view vars
+        // (savedMovieSlugs etc.) that pollute the JSON serialize set.
+    }
+
+    public function login(): ?Response
+    {
+        if (!$this->request->is('post')) {
+            return $this->json(405, ['ok' => false, 'error' => 'Method not allowed']);
+        }
+
+        $email    = trim((string)$this->request->getData('email', ''));
+        $password = (string)$this->request->getData('password', '');
+
+        if ($email === '' || $password === '') {
+            return $this->json(400, ['ok' => false, 'error' => 'email and password required']);
+        }
+
+        $user = FactoryLocator::get('Table')->get('Users')
+            ->find()->where(['email' => $email])->first();
+
+        if (!$user || !password_verify($password, (string)$user->password)) {
+            return $this->json(401, ['ok' => false, 'error' => 'Invalid email or password']);
+        }
+
+        $role = (string)($user->role ?? 'user');
+        $session = $this->request->getSession();
+        $session->renew();
+        $session->write('Auth.user', [
+            'id'      => $user->id,
+            'email'   => $user->email,
+            'name'    => $user->name,
+            'role'    => $role,
+            'created' => $user->created,
+        ]);
+
+        $redirect = match ($role) {
+            'admin'  => '/admin-dashboard/',
+            'cinema' => '/b2b/',
+            default  => '/dashboard/',
+        };
+
+        return $this->json(200, [
+            'ok'       => true,
+            'role'     => $role,
+            'redirect' => $redirect,
+            'name'     => $user->name,
+        ]);
+    }
+
+    public function me(): ?Response
+    {
+        $auth = $this->request->getSession()->read('Auth.user');
+        $payload = empty($auth['id'])
+            ? ['authenticated' => false]
+            : [
+                'authenticated' => true,
+                'role'          => (string)($auth['role'] ?? 'user'),
+                'email'         => (string)($auth['email'] ?? ''),
+                'name'          => (string)($auth['name'] ?? ''),
+            ];
+        return $this->json(200, $payload);
+    }
+
+    public function logout(): ?Response
+    {
+        if (!$this->request->is('post')) {
+            return $this->json(405, ['ok' => false, 'error' => 'Method not allowed']);
+        }
+        $this->request->getSession()->destroy();
+        return $this->json(200, ['ok' => true]);
+    }
+
+    private function json(int $status, array $body): Response
+    {
+        return $this->response
+            ->withType('application/json')
+            ->withStatus($status)
+            ->withStringBody(json_encode($body, JSON_UNESCAPED_SLASHES));
+    }
+}

@@ -43,7 +43,7 @@ class UsersTable extends Table
             ->scalar('role')
             ->maxLength('role', 20)
             ->allowEmptyString('role')
-            ->inList('role', ['user', 'admin'], 'Role must be either user or admin');
+            ->inList('role', ['user', 'admin', 'cinema'], 'Role must be user, admin or cinema');
 
         return $validator;
     }

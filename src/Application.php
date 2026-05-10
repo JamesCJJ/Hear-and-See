@@ -22,6 +22,7 @@ use Cake\Datasource\FactoryLocator;
 use Cake\Error\Middleware\ErrorHandlerMiddleware;
 use Cake\Event\EventManagerInterface;
 use Cake\Http\BaseApplication;
+use App\Middleware\CorsMiddleware;
 use Cake\Http\Middleware\BodyParserMiddleware;
 use Cake\Http\Middleware\CsrfProtectionMiddleware;
 use Cake\Http\MiddlewareQueue;
@@ -84,9 +85,16 @@ class Application extends BaseApplication
 
             // Cross Site Request Forgery (CSRF) Protection Middleware
             // https://book.cakephp.org/5/en/security/csrf.html#cross-site-request-forgery-csrf-middleware
-            ->add(new CsrfProtectionMiddleware([
+            ->add((new CsrfProtectionMiddleware([
                 'httponly' => true,
-            ]));
+            ]))->skipCheckCallback(static function ($request): bool {
+                // /api/* uses cookie-only auth from the WP shell; CSRF is
+                // covered by Origin allowlist in CorsMiddleware.
+                return str_starts_with($request->getUri()->getPath(), '/api/');
+            }))
+
+            // Cross-origin: allow the WP shell to call us with credentials.
+            ->add(new CorsMiddleware());
 
         return $middlewareQueue;
     }

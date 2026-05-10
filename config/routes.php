@@ -56,6 +56,12 @@ return function (RouteBuilder $routes): void {
         // Contact
         $builder->connect('/contact', ['controller' => 'Contact', 'action' => 'index']);
 
+        // JSON auth API consumed by the WP shell. CORS + skip-CSRF
+        // are configured in Application::middleware().
+        $builder->connect('/api/login',  ['controller' => 'Api', 'action' => 'login']);
+        $builder->connect('/api/me',     ['controller' => 'Api', 'action' => 'me']);
+        $builder->connect('/api/logout', ['controller' => 'Api', 'action' => 'logout']);
+
         // Static pages
         $builder->connect('/pages/*', 'Pages::display');
 
