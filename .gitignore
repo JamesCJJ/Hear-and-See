@@ -54,3 +54,14 @@ yarn-error.log
 # Local-only dev scripts (scraper dry-run harness etc.)
 /scripts/
 /setup_server.sh
+
+# AI assistant / Claude Code artefacts
+.claude/
+MEMORY.md
+DEV_VM_README.md
+*.claude_session
+.anthropic/
+.cursor/
+.continue/
+.aider*
+.github/copilot-*
