@@ -98,6 +98,37 @@ class ApiController extends AppController
         return $this->json(200, ['ok' => true]);
     }
 
+    public function stats(): ?Response
+    {
+        $ms = FactoryLocator::get('Table')->get('MovieSessions');
+        $cs = FactoryLocator::get('Table')->get('CinemaSources');
+
+        $today      = date('Y-m-d');
+        $weekEnd    = date('Y-m-d', strtotime('+7 days'));
+        $monthEnd   = date('Y-m-d', strtotime('+30 days'));
+
+        $weekCount = $ms->find()
+            ->where(['session_date >=' => $today, 'session_date <=' => $weekEnd])
+            ->count();
+
+        $todayCount = $ms->find()->where(['session_date' => $today])->count();
+
+        $titlesCount = $ms->find()
+            ->where(['session_date >=' => $today, 'session_date <=' => $monthEnd])
+            ->select(['movie_id'])
+            ->distinct(['movie_id'])
+            ->count();
+
+        $cinemasCount = $cs->find()->where(['is_active' => true])->count();
+
+        return $this->json(200, [
+            'sessions-this-week'  => $weekCount,
+            'titles-now-showing'  => $titlesCount,
+            'cinemas-tracked'     => $cinemasCount,
+            'new-sessions-today'  => $todayCount,
+        ]);
+    }
+
     public function cinemasList(): ?Response
     {
         $rows = FactoryLocator::get('Table')->get('CinemaSources')
