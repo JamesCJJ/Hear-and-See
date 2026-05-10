@@ -103,9 +103,20 @@ $iconPin = '<svg width="12" height="12" viewBox="0 0 14 14" fill="none" xmlns="h
                                 $chainSlug = strtolower(preg_replace('/[^a-z0-9]/i', '', (string)$cinema['chain']));
                                 $chainSlug = $chainSlug ?: 'unknown';
                             ?>
-                            <div class="ca-cinema-photo-placeholder ca-cinema-chain ca-cinema-chain--<?= h($chainSlug) ?>">
-                                <?php if ($chainSlug !== 'unknown' && file_exists(WWW_ROOT . 'img/chain/' . $chainSlug . '.svg')): ?>
-                                    <img class="ca-cinema-chain__logo" src="<?= $this->Url->image('chain/' . $chainSlug . '.svg') ?>" alt="<?= h($cinema['chain']) ?>">
+                            <?php
+                                // First match wins. Real upload (png/jpg/etc)
+                                // takes priority over our fallback svg.
+                                $logoExt = null;
+                                foreach (['png', 'webp', 'jpg', 'jpeg', 'svg'] as $ext) {
+                                    if ($chainSlug !== 'unknown' && file_exists(WWW_ROOT . 'img/chain/' . $chainSlug . '.' . $ext)) {
+                                        $logoExt = $ext;
+                                        break;
+                                    }
+                                }
+                            ?>
+                            <div class="ca-cinema-photo-placeholder ca-cinema-chain ca-cinema-chain--<?= h($chainSlug) ?><?= $logoExt ? ' ca-cinema-chain--has-logo' : '' ?>">
+                                <?php if ($logoExt): ?>
+                                    <img class="ca-cinema-chain__logo" src="<?= $this->Url->image('chain/' . $chainSlug . '.' . $logoExt) ?>" alt="<?= h($cinema['chain']) ?>">
                                 <?php else: ?>
                                     <span class="ca-cinema-chain__mark"><?= h($cinema['chain'] ?: 'Cinema') ?></span>
                                 <?php endif; ?>
