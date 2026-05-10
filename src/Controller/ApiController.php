@@ -43,6 +43,13 @@ class ApiController extends AppController
             return $this->json(400, ['ok' => false, 'error' => 'email and password required']);
         }
 
+        // reCAPTCHA v2 — only enforced when secretKey is configured (the
+        // verifier returns true on empty secret so dev envs still work).
+        $rcToken = (string)$this->request->getData('recaptcha_token', '');
+        if (!$this->verifyRecaptchaResponse($rcToken)) {
+            return $this->json(400, ['ok' => false, 'error' => 'Please complete the reCAPTCHA.']);
+        }
+
         $user = FactoryLocator::get('Table')->get('Users')
             ->find()->where(['email' => $email])->first();
 
