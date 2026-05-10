@@ -122,8 +122,17 @@ class SessionsController extends AppController
             // "Upcoming" mode: skip the per-date filter and just take the
             // next N sessions chronologically. Used by the homepage strip.
             $upcomingMode = $this->request->getQuery('upcoming') === '1';
+            $dateFrom = trim((string)$this->request->getQuery('date_from'));
+            $dateTo   = trim((string)$this->request->getQuery('date_to'));
+            $rangeMode = preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)
+                && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo);
+
             $sessionConditions = [];
-            if ($upcomingMode) {
+            if ($rangeMode) {
+                $sessionConditions['session_date >='] = $dateFrom;
+                $sessionConditions['session_date <='] = $dateTo;
+                $sessionConditions['session_start >='] = $now;
+            } elseif ($upcomingMode) {
                 $sessionConditions['session_start >='] = $now;
             } else {
                 $sessionConditions['session_date'] = $dateFilter;
@@ -170,6 +179,11 @@ class SessionsController extends AppController
 
             // Fetch sessions with movie + cinema eager-loaded
             $sessionLimit = (int)$this->request->getQuery('limit', 0);
+            // Range / upcoming queries can pull thousands of sessions; cap
+            // unless a smaller explicit limit was set.
+            if (($rangeMode || $upcomingMode) && $sessionLimit === 0) {
+                $sessionLimit = 500;
+            }
             $sessionQuery = $movieSessionsTable->find()
                 ->contain(['Movies', 'CinemaSources'])
                 ->where($sessionConditions)
