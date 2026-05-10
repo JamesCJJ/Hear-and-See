@@ -20,10 +20,14 @@ $isLoggedIn = !empty($isLoggedIn);
 $favouriteCinemaIds = array_map('intval', $favouriteCinemaIds ?? []);
 $redirectTarget = $this->request->getRequestTarget();
 
+$gridonly = $this->request->getQuery('gridonly') === '1';
+$this->set('embedResultCount', count($cinemas));
+
 $iconBuilding = '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="7" width="18" height="14" rx="1" stroke="currentColor" stroke-width="1.5"/><path d="M9 21V13h6v8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M3 11V7a1 1 0 011-1h16a1 1 0 011 1v4" stroke="currentColor" stroke-width="1.5"/><path d="M12 3v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M8 5l4-2 4 2" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 $iconPin = '<svg width="12" height="12" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7 1a4 4 0 014 4c0 3-4 8-4 8S3 8 3 5a4 4 0 014-4z" stroke="currentColor" stroke-width="1.3"/><circle cx="7" cy="5" r="1.5" fill="currentColor"/></svg>';
 ?>
 
+<?php if (!$gridonly): ?>
 <div class="ca-container">
     <div class="ca-page-header">
         <h1>All Cinemas</h1>
@@ -77,6 +81,7 @@ $iconPin = '<svg width="12" height="12" viewBox="0 0 14 14" fill="none" xmlns="h
         <?php endif; ?>
     </div>
 
+<?php endif; ?>
     <?php if (!empty($cinemas)): ?>
         <div class="ca-cinema-grid">
             <?php foreach ($cinemas as $cinema):
@@ -91,9 +96,15 @@ $iconPin = '<svg width="12" height="12" viewBox="0 0 14 14" fill="none" xmlns="h
                         <?php if ($hasUrl): ?>
                         <a href="<?= h($cinema['url']) ?>" target="_blank" rel="noopener" aria-label="Open <?= h($cinema['name']) ?> website">
                             <?php endif; ?>
-                            <div class="ca-cinema-photo-placeholder">
-                                <?= $iconBuilding ?>
-                                <span>Cinema Photo</span>
+                            <?php
+                                // Chain badge: brand-coloured tile + wordmark.
+                                // Real per-cinema photos / official chain logos
+                                // can replace this when sourced (see memory).
+                                $chainSlug = strtolower(preg_replace('/[^a-z0-9]/i', '', (string)$cinema['chain']));
+                                $chainSlug = $chainSlug ?: 'unknown';
+                            ?>
+                            <div class="ca-cinema-photo-placeholder ca-cinema-chain ca-cinema-chain--<?= h($chainSlug) ?>">
+                                <span class="ca-cinema-chain__mark"><?= h($cinema['chain'] ?: 'Cinema') ?></span>
                             </div>
                             <?php if ($hasUrl): ?>
                         </a>
@@ -153,7 +164,9 @@ $iconPin = '<svg width="12" height="12" viewBox="0 0 14 14" fill="none" xmlns="h
             <p>Try adjusting your search or clearing the location filter.</p>
         </div>
     <?php endif; ?>
+<?php if (!$gridonly): ?>
 </div>
+<?php endif; ?>
 
 <script>
     var nearMeBtn = document.getElementById('ca-near-me-btn');
