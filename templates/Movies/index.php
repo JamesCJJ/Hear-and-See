@@ -184,7 +184,7 @@ $this->set('embedResultCount', count($movies));
 <?php endif; ?>
 
             <?php if (!empty($movies)): ?>
-                <div class="ca-movie-grid" data-ca-movie-grid data-view="<?= h($viewMode) ?>">
+                <div class="ca-movie-grid<?= $viewMode === "list" ? " list-view" : "" ?>" data-ca-movie-grid data-view="<?= h($viewMode) ?>">
                     <?php foreach ($movies as $movie):
                         $movieUrl  = $this->Url->build('/movies/' . $movie['slug']);
                         $isPoster  = !empty($movie['poster']) && !str_contains((string)$movie['poster'], 'placeholder');

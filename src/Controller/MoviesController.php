@@ -357,9 +357,10 @@ class MoviesController extends AppController
 
             $sort       = trim((string)$this->request->getQuery('sort', 'alpha'));
             $orderField = match($sort) {
-                'year_desc' => ['release_year' => 'DESC'],
-                'year_asc'  => ['release_year' => 'ASC'],
-                default     => ['title' => 'ASC'],
+                'year_desc'  => ['release_year' => 'DESC'],
+                'year_asc'   => ['release_year' => 'ASC'],
+                'alpha-desc' => ['title' => 'DESC'],
+                default      => ['title' => 'ASC'],
             };
 
             // Show all movies; only apply session filter when filters are actively set
