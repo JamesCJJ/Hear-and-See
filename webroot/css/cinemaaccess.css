@@ -1878,4 +1878,11 @@ html.ca-high-contrast .mv-poster-placeholder {
 /* Logos arrive pre-framed at 4:3 with a transparent background, so
    the brand-colour fallback bg only shows through to fill any remaining
    transparent pixels — keep it but let the logo breathe edge-to-edge. */
-.ca-cinema-chain.ca-cinema-chain--has-logo { padding: 0; }
+/* Real logo present: drop the per-chain brand colour and let the
+   transparent PNG sit on a neutral white tile. The branded bg only
+   plays nicely with text-only wordmarks (the fallback path). */
+.ca-cinema-chain.ca-cinema-chain--has-logo {
+    padding: 0;
+    background: #ffffff !important;
+    color: inherit;
+}
