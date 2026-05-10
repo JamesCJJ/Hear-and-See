@@ -286,11 +286,27 @@ class AdminController extends AppController
         $this->requireAdmin();
         ini_set('memory_limit', '512M');
         set_time_limit(180);
+        // Lightweight query: explicit columns, JOINs, no entity hydration.
         $rows = FactoryLocator::get('Table')->get('MovieSessions')
             ->find()
-            ->contain(['Movies', 'CinemaSources'])
-            ->orderByAsc('session_start')
-            ->all();
+            ->select([
+                'id'                   => 'MovieSessions.id',
+                'movie_id'             => 'MovieSessions.movie_id',
+                'movie_title'          => 'Movies.title',
+                'cinema_source_id'     => 'MovieSessions.cinema_source_id',
+                'cinema_name'          => 'CinemaSources.cinema_name',
+                'chain'                => 'MovieSessions.chain',
+                'caption_type'         => 'MovieSessions.caption_type',
+                'session_date'         => 'MovieSessions.session_date',
+                'session_time_display' => 'MovieSessions.session_time_display',
+                'session_start'        => 'MovieSessions.session_start',
+                'booking_url'          => 'MovieSessions.booking_url',
+                'is_accessible'        => 'MovieSessions.is_accessible',
+            ])
+            ->leftJoinWith('Movies')
+            ->leftJoinWith('CinemaSources')
+            ->orderByAsc('MovieSessions.session_start')
+            ->disableHydration();
 
         $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
@@ -301,30 +317,44 @@ class AdminController extends AppController
             'chain', 'caption_type', 'session_date', 'session_time_display',
             'session_start', 'booking_url', 'is_accessible',
         ];
-        $sheet->fromArray($headers, null, 'A1');
+
+        // setCellValue is lower-overhead than fromArray on huge sheets.
+        foreach ($headers as $ci => $h) {
+            $sheet->setCellValue([$ci + 1, 1], $h);
+        }
 
         $rowIdx = 2;
         foreach ($rows as $r) {
-            $sheet->fromArray([[
-                (int)$r->id,
-                (int)$r->movie_id,
-                (string)($r->movie->title ?? ''),
-                (int)$r->cinema_source_id,
-                (string)($r->cinema_source->cinema_name ?? ''),
-                (string)$r->chain,
-                (string)$r->caption_type,
-                $r->session_date ? $r->session_date->format('Y-m-d') : '',
-                (string)$r->session_time_display,
-                $r->session_start ? $r->session_start->format('Y-m-d H:i') : '',
-                (string)$r->booking_url,
-                (int)$r->is_accessible,
-            ]], null, 'A' . $rowIdx);
+            $sd = $r['session_date']  instanceof \DateTimeInterface ? $r['session_date']->format('Y-m-d')      : (string)$r['session_date'];
+            $ss = $r['session_start'] instanceof \DateTimeInterface ? $r['session_start']->format('Y-m-d H:i') : (string)$r['session_start'];
+            $cells = [
+                (int)$r['id'],
+                (int)$r['movie_id'],
+                (string)$r['movie_title'],
+                (int)$r['cinema_source_id'],
+                (string)$r['cinema_name'],
+                (string)$r['chain'],
+                (string)$r['caption_type'],
+                $sd,
+                (string)$r['session_time_display'],
+                $ss,
+                (string)$r['booking_url'],
+                (int)$r['is_accessible'],
+            ];
+            foreach ($cells as $ci => $v) {
+                $sheet->setCellValue([$ci + 1, $rowIdx], $v);
+            }
             $rowIdx++;
         }
 
         $sheet->freezePane('A2');
-        foreach (range('A', 'L') as $col) {
-            $sheet->getColumnDimension($col)->setAutoSize(true);
+        // Fixed widths instead of setAutoSize — autosize is O(rows*cols)
+        // and blows the memory budget on 10k+ rows.
+        $widths = ['A' => 7, 'B' => 9, 'C' => 30, 'D' => 13, 'E' => 25,
+                   'F' => 10, 'G' => 18, 'H' => 12, 'I' => 13, 'J' => 18,
+                   'K' => 50, 'L' => 11];
+        foreach ($widths as $col => $w) {
+            $sheet->getColumnDimension($col)->setWidth($w);
         }
 
         $filename = 'sessions-' . date('Y-m-d') . '.xlsx';
