@@ -61,6 +61,7 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/api/login',  ['controller' => 'Api', 'action' => 'login']);
         $builder->connect('/api/me',     ['controller' => 'Api', 'action' => 'me']);
         $builder->connect('/api/logout', ['controller' => 'Api', 'action' => 'logout']);
+        $builder->connect('/api/cinemas/list', ['controller' => 'Api', 'action' => 'cinemasList']);
 
         // Static pages
         $builder->connect('/pages/*', 'Pages::display');

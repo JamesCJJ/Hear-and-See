@@ -98,6 +98,25 @@ class ApiController extends AppController
         return $this->json(200, ['ok' => true]);
     }
 
+    public function cinemasList(): ?Response
+    {
+        $rows = FactoryLocator::get('Table')->get('CinemaSources')
+            ->find()
+            ->where(['is_active' => true])
+            ->select(['id', 'chain', 'cinema_name'])
+            ->orderByAsc('cinema_name')
+            ->all();
+
+        $out = [];
+        foreach ($rows as $r) {
+            $out[] = [
+                'value' => (string)$r->id,
+                'label' => (string)$r->cinema_name,
+            ];
+        }
+        return $this->json(200, $out);
+    }
+
     private function json(int $status, array $body): Response
     {
         return $this->response
