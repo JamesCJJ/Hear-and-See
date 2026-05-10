@@ -570,6 +570,40 @@ class MoviesController extends AppController
      *                         `bin/cake backfill_tmdb_posters` run
      *   - "poster"          - movie has a usable poster, ignore placeholder
      */
+    public function apiDetail(string $slug): \Cake\Http\Response
+    {
+        $movie = $this->getMovieFromDatabase($slug);
+        if (!$movie) {
+            return $this->response
+                ->withType('application/json')
+                ->withStatus(404)
+                ->withStringBody(json_encode(['error' => 'Movie not found']));
+        }
+
+        // Whitelist what the WP shell needs. Skip raw_payload (huge,
+        // chain-specific) and session details (those come from /sessions
+        // filtered by ?movie=slug).
+        $payload = [
+            'id'           => $movie['id'] ?? null,
+            'title'        => $movie['title'] ?? '',
+            'slug'         => $movie['slug'] ?? '',
+            'poster_url'   => $movie['poster'] ?? '',
+            'rating'       => $movie['rating'] ?? '',
+            'runtime_min'  => $movie['runtime'] ?? '',
+            'release_year' => $movie['release_year'] ?? '',
+            'description'  => $movie['synopsis'] ?? $movie['summary'] ?? '',
+            'director'     => $movie['director'] ?? '',
+            'stars'        => $movie['main_cast'] ?? $movie['stars'] ?? '',
+            'genres'       => $movie['genres'] ?? [],
+            'language'     => $movie['language'] ?? '',
+            'trailer_url'  => $movie['trailer_url'] ?? '',
+        ];
+
+        return $this->response
+            ->withType('application/json')
+            ->withStringBody(json_encode($payload, JSON_UNESCAPED_SLASHES));
+    }
+
     public function poster(int $id): void
     {
         $this->request->allowMethod(['get']);

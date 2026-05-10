@@ -145,10 +145,20 @@ class SessionsController extends AppController
             $cinemaIds = $cinemaSourcesTable->find()->select(['id'])->where($cinemaConditions);
             $sessionConditions['cinema_source_id IN'] = $cinemaIds;
 
-            // Movie filter
+            // Movie filter (search by title OR exact slug match for /movie-detail iframe)
             $movieConditions = [];
             if ($q !== '') {
                 $movieConditions['title LIKE'] = '%' . $q . '%';
+            }
+            $movieSlugFilter = trim((string)$this->request->getQuery('movie'));
+            if ($movieSlugFilter !== '') {
+                // Resolve slug → title so we collect sessions across every
+                // chain row for the same movie (Event/Hoyts/Village all
+                // get their own row per movie — see movies_data_debt).
+                $movieRow = $moviesTable->find()->where(['slug' => $movieSlugFilter])->first();
+                if ($movieRow) {
+                    $movieConditions['title'] = $movieRow->title;
+                }
             }
 
             // Fetch sessions with movie + cinema eager-loaded
