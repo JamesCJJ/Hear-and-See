@@ -18,6 +18,6 @@
 
 <p>This link expires in <?= h($expiresText) ?>.</p>
 
-<p>If you did not request this, you can safely ignore this email.</p>
+<p>Not seeing this email? Check your spam folder. If you did not request this, you can safely ignore it.</p>
 
 <p>Hear and See</p>

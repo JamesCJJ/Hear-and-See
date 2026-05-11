@@ -197,6 +197,49 @@ class ApiController extends AppController
         ]);
     }
 
+    /**
+     * POST /api/forgot-password  body: { email }
+     * Public endpoint. Always returns 200 to avoid leaking which emails
+     * are registered (account-enumeration defence). Sends a reset link
+     * if the email matches a user.
+     */
+    public function forgotPassword(): ?Response
+    {
+        if (!$this->request->is('post')) return $this->json(405, ['error' => 'POST required']);
+
+        $email = trim((string)$this->request->getData('email', ''));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return $this->json(400, ['error' => 'Provide a valid email address.']);
+        }
+
+        $user = FactoryLocator::get('Table')->get('Users')
+            ->find()->where(['email' => $email])->first();
+
+        if ($user) {
+            $token = bin2hex(random_bytes(32));
+            $user->password_reset_token   = $token;
+            $user->password_reset_expires = \Cake\I18n\FrozenTime::now()->addHours(1);
+            FactoryLocator::get('Table')->get('Users')->saveOrFail($user);
+
+            $req = $this->request;
+            $uri = $req->getUri();
+            $publicHost = $req->getHeaderLine('X-Forwarded-Host') ?: $uri->getHost();
+            $publicScheme = $req->getHeaderLine('X-Forwarded-Proto') ?: $uri->getScheme();
+            $resetUrl = $publicScheme . '://' . $publicHost . '/reset-password/' . $token;
+
+            try {
+                (new \App\Mailer\UserNotificationMailer('default'))->send('passwordReset', [$user, $resetUrl]);
+            } catch (\Throwable $e) {
+                // Silent: never surface to caller (no account enumeration).
+            }
+        }
+
+        return $this->json(200, [
+            'ok'      => true,
+            'message' => "If that address is registered, we've sent a reset link. Don't see it? Check your spam folder.",
+        ]);
+    }
+
     public function customerDashboard(): ?Response
     {
         $auth = $this->request->getSession()->read('Auth.user');

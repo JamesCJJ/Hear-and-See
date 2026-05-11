@@ -126,7 +126,7 @@ $this->assign('title', 'User manager');
                     btn.disabled = false;
                     if (res.error) { set('Reset failed: ' + res.error, 'error'); return; }
                     if (res.sent) {
-                        set('Reset link sent to ' + email + ' (expires in ' + res.expires_in + ').', 'ok');
+                        set('Reset link sent to ' + email + ' (expires in ' + res.expires_in + '). Ask them to check spam if its not in their inbox.', 'ok');
                     } else {
                         prompt('Mail failed: ' + (res.mail_error || 'unknown') + '. Copy this link manually:', res.reset_url);
                         set('Reset link generated but mail failed. Copied to clipboard prompt above.', 'error');

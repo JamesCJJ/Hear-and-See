@@ -15,6 +15,6 @@ Reset your password here:
 
 This link expires in <?= h($expiresText) ?>.
 
-If you did not request this, you can safely ignore this email.
+Not seeing this email? Check your spam folder. If you did not request this, you can safely ignore it.
 
 Hear and See
