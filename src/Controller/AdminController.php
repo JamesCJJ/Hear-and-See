@@ -541,6 +541,63 @@ class AdminController extends AppController
             ->withStringBody(json_encode($out, JSON_UNESCAPED_SLASHES));
     }
 
+    public function cinemasTableExport(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+        ini_set('memory_limit', '256M');
+        set_time_limit(120);
+
+        $rows = FactoryLocator::get('Table')->get('CinemaSources')
+            ->find()
+            ->select(['id', 'chain', 'state_code', 'cinema_name', 'address', 'cinema_url', 'is_active'])
+            ->orderByAsc('chain')
+            ->orderByAsc('cinema_name')
+            ->disableHydration();
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Cinemas');
+
+        $headers = ['id', 'chain', 'state_code', 'cinema_name', 'address', 'cinema_url', 'is_active'];
+        foreach ($headers as $ci => $h) {
+            $sheet->setCellValue([$ci + 1, 1], $h);
+        }
+
+        $rowIdx = 2;
+        foreach ($rows as $r) {
+            $cells = [
+                (int)$r['id'],
+                (string)$r['chain'],
+                (string)$r['state_code'],
+                (string)$r['cinema_name'],
+                (string)$r['address'],
+                (string)$r['cinema_url'],
+                (int)$r['is_active'],
+            ];
+            foreach ($cells as $ci => $v) {
+                $sheet->setCellValue([$ci + 1, $rowIdx], $v);
+            }
+            $rowIdx++;
+        }
+
+        $sheet->freezePane('A2');
+        $widths = ['A' => 7, 'B' => 14, 'C' => 10, 'D' => 30, 'E' => 50, 'F' => 50, 'G' => 10];
+        foreach ($widths as $col => $w) {
+            $sheet->getColumnDimension($col)->setWidth($w);
+        }
+
+        $filename = 'cinemas-' . date('Y-m-d') . '.xlsx';
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        ob_start();
+        $writer->save('php://output');
+        $body = ob_get_clean();
+
+        return $this->response
+            ->withType('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->withHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
+            ->withStringBody($body);
+    }
+
     public function cinemasTableData(): \Cake\Http\Response
     {
         $this->requireAdmin();
