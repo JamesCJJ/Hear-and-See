@@ -120,11 +120,16 @@ class ApiController extends AppController
 
         $todayCount = $ms->find()->where(['session_date' => $today])->count();
 
-        $titlesCount = $ms->find()
-            ->where(['session_date >=' => $today, 'session_date <=' => $monthEnd])
-            ->select(['movie_id'])
-            ->distinct(['movie_id'])
-            ->count();
+        // Count distinct movie titles (not movie ids) — each chain has its
+        // own row per title, so counting movie_id overcounts. See
+        // movies_data_debt.md.
+        $titlesQuery = $ms->find()
+            ->innerJoinWith('Movies')
+            ->where(['MovieSessions.session_date >=' => $today, 'MovieSessions.session_date <=' => $monthEnd])
+            ->select(['title' => 'Movies.title'])
+            ->distinct(['Movies.title'])
+            ->disableHydration();
+        $titlesCount = count($titlesQuery->toArray());
 
         $cinemasCount = $cs->find()->where(['is_active' => true])->count();
 
