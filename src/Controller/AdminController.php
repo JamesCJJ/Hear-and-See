@@ -803,6 +803,135 @@ class AdminController extends AppController
         ]);
     }
 
+    /**
+     * Pending cinema applications — admin review queue.
+     */
+    public function cinemaApplications(): void { $this->requireAdmin(); }
+
+    public function cinemaApplicationsData(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+        $rows = FactoryLocator::get('Table')->get('Users')
+            ->find()
+            ->contain(['CinemaSources'])
+            ->where(['Users.role' => 'cinema', 'Users.status' => 'pending'])
+            ->orderByDesc('Users.created')
+            ->all();
+
+        $out = [];
+        foreach ($rows as $r) {
+            $cs = $r->cinema_source ?? null;
+            $created = $r->created;
+            $out[] = [
+                'user_id'        => (int)$r->id,
+                'name'           => (string)$r->name,
+                'email'          => (string)$r->email,
+                'abn'            => (string)$r->abn,
+                'cinema_name'    => $cs ? (string)$cs->cinema_name : '',
+                'address'        => $cs ? (string)$cs->address : '',
+                'state_code'     => $cs ? (string)$cs->state_code : '',
+                'cinema_source_id' => $cs ? (int)$cs->id : null,
+                'applied'        => $created instanceof \DateTimeInterface ? $created->format('Y-m-d H:i') : (string)$created,
+            ];
+        }
+        return $this->response
+            ->withType('application/json')
+            ->withStringBody(json_encode($out, JSON_UNESCAPED_SLASHES));
+    }
+
+    /**
+     * POST /admin/cinema-applications/approve  body: { user_id }
+     * Flips the user to status=active and the linked cinema_sources row
+     * to is_active=1 so it shows up on /cinemas.
+     */
+    public function cinemaApplicationsApprove(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+        $this->request->allowMethod(['post']);
+        $uid = (int)$this->request->getData('user_id');
+        if ($uid <= 0) return $this->jsonResponse(400, ['error' => 'user_id required']);
+
+        $users = FactoryLocator::get('Table')->get('Users');
+        $user  = $users->find()->where(['id' => $uid, 'role' => 'cinema', 'status' => 'pending'])->first();
+        if (!$user) return $this->jsonResponse(404, ['error' => 'Pending application not found']);
+
+        $user->set('status', 'active', ['guard' => false]);
+        $users->saveOrFail($user);
+
+        if ($user->cinema_source_id) {
+            $cs = FactoryLocator::get('Table')->get('CinemaSources');
+            $row = $cs->find()->where(['id' => $user->cinema_source_id])->first();
+            if ($row) {
+                $row->is_active = 1;
+                $cs->saveOrFail($row);
+            }
+        }
+
+        // Best-effort email. Failures don't roll back the approval.
+        try {
+            $body = "Hi " . $user->name . ","
+                  . "\n\nYour Hear and See B2B application has been approved. "
+                  . "You can sign in at https://staging.hearandsee.com.au/login/ to manage your cinema's data."
+                  . "\n\nHear and See";
+            $mailer = new \Cake\Mailer\Mailer('default');
+            $mailer->setTo($user->email, $user->name)
+                   ->setSubject('Your Hear and See application is approved')
+                   ->deliver($body);
+        } catch (\Throwable $e) { /* swallow */ }
+
+        return $this->jsonResponse(200, ['ok' => true, 'user_id' => $uid]);
+    }
+
+    /**
+     * POST /admin/cinema-applications/reject  body: { user_id, reason? }
+     * Per spec: delete the account entirely so the applicant can re-apply.
+     * The associated pending cinema_sources row is also removed.
+     */
+    public function cinemaApplicationsReject(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+        $this->request->allowMethod(['post']);
+        $uid = (int)$this->request->getData('user_id');
+        $reason = trim((string)$this->request->getData('reason', ''));
+        if ($uid <= 0) return $this->jsonResponse(400, ['error' => 'user_id required']);
+
+        $users = FactoryLocator::get('Table')->get('Users');
+        $user  = $users->find()->where(['id' => $uid, 'role' => 'cinema', 'status' => 'pending'])->first();
+        if (!$user) return $this->jsonResponse(404, ['error' => 'Pending application not found']);
+
+        $email = (string)$user->email;
+        $name  = (string)$user->name;
+        $csid  = $user->cinema_source_id;
+
+        // Snapshot for email before delete.
+        $conn = $users->getConnection();
+        $conn->begin();
+        try {
+            if ($csid) {
+                $conn->execute('DELETE FROM cinema_sources WHERE id = ? AND is_active = 0', [$csid]);
+            }
+            $users->delete($user);
+            $conn->commit();
+        } catch (\Throwable $e) {
+            $conn->rollback();
+            return $this->jsonResponse(500, ['error' => $e->getMessage()]);
+        }
+
+        try {
+            $body = "Hi " . $name . ","
+                  . "\n\nWe were not able to approve your Hear and See B2B application this time."
+                  . ($reason !== '' ? "\n\nReason: " . $reason : '')
+                  . "\n\nYou are welcome to re-apply with updated information at any time."
+                  . "\n\nHear and See";
+            $mailer = new \Cake\Mailer\Mailer('default');
+            $mailer->setTo($email, $name)
+                   ->setSubject('Your Hear and See application')
+                   ->deliver($body);
+        } catch (\Throwable $e) { /* swallow */ }
+
+        return $this->jsonResponse(200, ['ok' => true, 'deleted_user_id' => $uid]);
+    }
+
     private function jsonResponse(int $status, array $body): \Cake\Http\Response
     {
         return $this->response

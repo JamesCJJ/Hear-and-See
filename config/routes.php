@@ -60,7 +60,11 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/admin/user-manager/export', ['controller' => 'Admin', 'action' => 'userManagerExport']);
         $builder->connect('/admin/user-manager/reset-link', ['controller' => 'Admin', 'action' => 'userManagerResetLink']);
         $builder->connect('/admin/user-manager/delete', ['controller' => 'Admin', 'action' => 'userManagerDelete']);
-        $builder->connect('/admin/user-manager/create', ['controller' => 'Admin', 'action' => 'userManagerCreate']);
+        $builder->connect('/admin/cinema-applications',         ['controller' => 'Admin', 'action' => 'cinemaApplications']);
+        $builder->connect('/admin/cinema-applications.json',    ['controller' => 'Admin', 'action' => 'cinemaApplicationsData']);
+        $builder->connect('/admin/cinema-applications/approve', ['controller' => 'Admin', 'action' => 'cinemaApplicationsApprove']);
+        $builder->connect('/admin/cinema-applications/reject',  ['controller' => 'Admin', 'action' => 'cinemaApplicationsReject']);
+                $builder->connect('/admin/user-manager/create', ['controller' => 'Admin', 'action' => 'userManagerCreate']);
         $builder->connect('/admin/members-table',        ['controller' => 'Admin', 'action' => 'membersTable']);
         $builder->connect('/admin/members-table.json',   ['controller' => 'Admin', 'action' => 'membersTableData']);
         $builder->connect('/dashboard/save-alerts', ['controller' => 'Users', 'action' => 'saveAlerts']);

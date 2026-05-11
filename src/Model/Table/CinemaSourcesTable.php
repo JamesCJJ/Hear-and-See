@@ -46,7 +46,7 @@ class CinemaSourcesTable extends Table
             ->scalar('source_mode')
             ->maxLength('source_mode', 20)
             ->allowEmptyString('source_mode')
-            ->inList('source_mode', ['client_api', 'public_page']);
+            ->inList('source_mode', ['client_api', 'public_page', 'manual']);
 
         $validator
             ->scalar('cinema_sessions_url')

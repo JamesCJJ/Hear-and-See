@@ -18,6 +18,8 @@ class UsersTable extends Table
         $this->setPrimaryKey('id');
 
         $this->addBehavior('Timestamp');
+
+        $this->belongsTo('CinemaSources', ['foreignKey' => 'cinema_source_id']);
     }
 
     public function validationDefault(Validator $validator): Validator

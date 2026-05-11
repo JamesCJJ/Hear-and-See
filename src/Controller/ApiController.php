@@ -88,6 +88,15 @@ class ApiController extends AppController
             return $this->json(401, ['ok' => false, 'error' => 'Invalid email or password']);
         }
 
+        // B2B applicants stay pending until an admin approves them.
+        $status = (string)($user->status ?? 'active');
+        if ($status === 'pending') {
+            return $this->json(403, ['ok' => false, 'error' => "Your cinema application is being reviewed. We'll email you as soon as it's approved."]);
+        }
+        if ($status === 'rejected') {
+            return $this->json(403, ['ok' => false, 'error' => 'This account is not active.']);
+        }
+
         $role = (string)($user->role ?? 'user');
         $session = $this->request->getSession();
         $session->renew();
