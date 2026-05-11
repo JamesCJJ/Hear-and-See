@@ -459,6 +459,64 @@ class AdminController extends AppController
     public function cinemasTable(): void { $this->requireAdmin(); }
     public function membersTable(): void { $this->requireAdmin(); }
 
+    public function moviesTableExport(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+        ini_set('memory_limit', '512M');
+        set_time_limit(180);
+
+        $rows = FactoryLocator::get('Table')->get('Movies')
+            ->find()
+            ->select(['id', 'source_chain', 'title', 'slug', 'release_year', 'release_date', 'poster_url'])
+            ->orderByAsc('title')
+            ->disableHydration();
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Movies');
+
+        $headers = ['id', 'source_chain', 'title', 'slug', 'release_year', 'release_date', 'poster_url'];
+        foreach ($headers as $ci => $h) {
+            $sheet->setCellValue([$ci + 1, 1], $h);
+        }
+
+        $rowIdx = 2;
+        foreach ($rows as $r) {
+            $rd = $r['release_date'];
+            $rdStr = $rd instanceof \DateTimeInterface ? $rd->format('Y-m-d') : (string)$rd;
+            $cells = [
+                (int)$r['id'],
+                (string)$r['source_chain'],
+                (string)$r['title'],
+                (string)$r['slug'],
+                $r['release_year'] !== null ? (int)$r['release_year'] : '',
+                $rdStr,
+                (string)$r['poster_url'],
+            ];
+            foreach ($cells as $ci => $v) {
+                $sheet->setCellValue([$ci + 1, $rowIdx], $v);
+            }
+            $rowIdx++;
+        }
+
+        $sheet->freezePane('A2');
+        $widths = ['A' => 7, 'B' => 14, 'C' => 36, 'D' => 30, 'E' => 13, 'F' => 14, 'G' => 60];
+        foreach ($widths as $col => $w) {
+            $sheet->getColumnDimension($col)->setWidth($w);
+        }
+
+        $filename = 'movies-' . date('Y-m-d') . '.xlsx';
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        ob_start();
+        $writer->save('php://output');
+        $body = ob_get_clean();
+
+        return $this->response
+            ->withType('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->withHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
+            ->withStringBody($body);
+    }
+
     public function moviesTableData(): \Cake\Http\Response
     {
         $this->requireAdmin();

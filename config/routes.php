@@ -50,6 +50,7 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/admin/sessions-table/export',  ['controller' => 'Admin', 'action' => 'sessionsTableExport']);
         $builder->connect('/admin/sessions-table/import',  ['controller' => 'Admin', 'action' => 'sessionsTableImport']);
         $builder->connect('/admin/movies-table',         ['controller' => 'Admin', 'action' => 'moviesTable']);
+        $builder->connect('/admin/movies-table/export', ['controller' => 'Admin', 'action' => 'moviesTableExport']);
         $builder->connect('/admin/movies-table.json',    ['controller' => 'Admin', 'action' => 'moviesTableData']);
         $builder->connect('/admin/cinemas-table',        ['controller' => 'Admin', 'action' => 'cinemasTable']);
         $builder->connect('/admin/cinemas-table.json',   ['controller' => 'Admin', 'action' => 'cinemasTableData']);

@@ -11,7 +11,33 @@ $this->assign('title', ucfirst(str_replace('_', ' ', 'movies_table')));
     #ca-status.is-ok { color:#1D9E75; }
     #ca-grid { margin:0 16px 16px; }
 </style>
-<div class="ca-table-toolbar"><h2 data-table-title>Loading…</h2></div>
+<style>
+    .ca-table-toolbar .ca-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 14px;
+        font-size: 13px;
+        font-weight: 600;
+        border-radius: 4px;
+        border: 1px solid #ccc;
+        cursor: pointer;
+        text-decoration: none;
+    }
+    .ca-table-toolbar .ca-btn--primary { background: #f5c400; border-color: #f5c400; color: #1a1a1a; }
+    .ca-table-toolbar .ca-btn--secondary { background: #fff; color: #1a1a1a; }
+    .ca-table-toolbar .ca-btn[disabled],
+    .ca-table-toolbar .ca-btn--disabled { opacity: 0.55; cursor: not-allowed; }
+</style>
+<div class="ca-table-toolbar">
+    <h2 data-table-title>Loading…</h2>
+    <a href="<?= $this->Url->build('/admin/movies-table/export') ?>"
+       target="_blank" rel="noopener"
+       class="ca-btn ca-btn--primary">⬇ Export to Excel</a>
+    <!-- Import path not wired yet; button rendered for parity with Session manager. -->
+    <button type="button" class="ca-btn ca-btn--secondary ca-btn--disabled" disabled
+            title="Import path not wired yet.">⬆ Import from Excel/CSV</button>
+</div>
 <p id="ca-status">Loading…</p>
 <div id="ca-grid"></div>
 <script src="https://cdn.jsdelivr.net/npm/tabulator-tables@5.5.2/dist/js/tabulator.min.js"></script>
