@@ -28,7 +28,7 @@ return [
      *   You should treat it as extremely sensitive data.
      */
     'Security' => [
-        'salt' => env('SECURITY_SALT', '__SALT__'),
+        'salt' => env('SECURITY_SALT', 'CHANGEME_RANDOM_SALT'),
     ],
 
     /*
@@ -36,15 +36,15 @@ return [
      * For `bin/cake server` the default port is 8765.
      */
     'App' => [
-        'fullBaseUrl' => env('APP_FULL_BASE_URL', 'http://localhost:8765'),
+        'fullBaseUrl' => env('APP_FULL_BASE_URL', 'http://100.121.74.28'),
     ],
 
     /*
      * Google reCAPTCHA v2 (login, register, contact). Use your own keys in production.
      */
     'Recaptcha' => [
-        'siteKey'   => env('RECAPTCHA_SITE_KEY', ''),
-        'secretKey' => env('RECAPTCHA_SECRET_KEY', ''),
+        'siteKey'   => 'CHANGEME_RECAPTCHA_SITEKEY',
+        'secretKey' => 'CHANGEME_RECAPTCHA_SECRET',
     ],
 
     /*
@@ -63,10 +63,10 @@ return [
              */
             //'port' => 'non_standard_port_number',
 
-            'username' => 'my_app',
-            'password' => 'secret',
+            'username' => 'fsix',
+            'password' => 'CHANGEME_DB_PASSWORD',
 
-            'database' => 'my_app',
+            'database' => 'fantasticsix',
             /*
              * If not using the default 'public' schema with the PostgreSQL driver
              * set it here.
@@ -102,12 +102,31 @@ return [
      */
     'EmailTransport' => [
         'default' => [
-            'host' => 'localhost',
-            'port' => 25,
-            'username' => null,
-            'password' => null,
+            // emailit.com SMTP. Same creds as FluentSMTP on the WP host.
+            // Credentials live in this gitignored file; never commit.
+            'className' => Cake\Mailer\Transport\SmtpTransport::class,
+            'host' => 'smtp.emailit.com',
+            'port' => 587,
+            'timeout' => 10,
+            'username' => 'CHANGEME_SMTP_USERNAME',
+            'password' => 'CHANGEME_SMTP_PASSWORD',
+            'tls' => true,
             'client' => null,
             'url' => env('EMAIL_TRANSPORT_DEFAULT_URL', null),
+        ],
+    ],
+
+    /*
+     * Default From identity for all outbound Cake mail (password resets,
+     * weekly digests, contact replies). Must match a verified sender on
+     * the SMTP provider.
+     */
+    'Email' => [
+        'default' => [
+            'transport' => 'default',
+            'from'      => ['admin@hearandsee.com.au' => 'Hear and See'],
+            'charset'        => 'utf-8',
+            'headerCharset'  => 'utf-8',
         ],
     ],
 
