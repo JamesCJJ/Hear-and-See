@@ -77,6 +77,7 @@ return function (RouteBuilder $routes): void {
         // JSON auth API consumed by the WP shell. CORS + skip-CSRF
         // are configured in Application::middleware().
         $builder->connect('/api/forgot-password', ['controller' => 'Api', 'action' => 'forgotPassword']);
+        $builder->connect('/api/register', ['controller' => 'Api', 'action' => 'register']);
         $builder->connect('/api/login',  ['controller' => 'Api', 'action' => 'login']);
         $builder->connect('/api/me',     ['controller' => 'Api', 'action' => 'me']);
         $builder->connect('/api/logout', ['controller' => 'Api', 'action' => 'logout']);

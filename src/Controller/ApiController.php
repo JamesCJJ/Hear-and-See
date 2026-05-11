@@ -30,6 +30,34 @@ class ApiController extends AppController
         // (savedMovieSlugs etc.) that pollute the JSON serialize set.
     }
 
+    /**
+     * Shared validation primitives used across /api/login, /api/register
+     * and /api/forgot-password. Centralised so client + server agree on
+     * what counts as valid.
+     */
+    private function validateEmail(string $email): ?string
+    {
+        if ($email === '')                                  return 'Email is required.';
+        if (mb_strlen($email) > 255)                        return 'Email is too long.';
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL))     return 'Enter a valid email address.';
+        return null;
+    }
+    private function validatePassword(string $pwd): ?string
+    {
+        if ($pwd === '')                 return 'Password is required.';
+        if (mb_strlen($pwd) < 8)         return 'Password must be at least 8 characters.';
+        if (mb_strlen($pwd) > 200)       return 'Password is too long.';
+        return null;
+    }
+    private function validateName(string $name): ?string
+    {
+        $name = trim($name);
+        if ($name === '')                return 'Name is required.';
+        if (mb_strlen($name) < 2)        return 'Name is too short.';
+        if (mb_strlen($name) > 80)       return 'Name is too long.';
+        return null;
+    }
+
     public function login(): ?Response
     {
         if (!$this->request->is('post')) {
@@ -39,8 +67,11 @@ class ApiController extends AppController
         $email    = trim((string)$this->request->getData('email', ''));
         $password = (string)$this->request->getData('password', '');
 
-        if ($email === '' || $password === '') {
-            return $this->json(400, ['ok' => false, 'error' => 'email and password required']);
+        if ($err = $this->validateEmail($email)) {
+            return $this->json(400, ['ok' => false, 'error' => $err, 'field' => 'email']);
+        }
+        if ($err = $this->validatePassword($password)) {
+            return $this->json(400, ['ok' => false, 'error' => $err, 'field' => 'password']);
         }
 
         // reCAPTCHA v2 — only enforced when secretKey is configured (the
@@ -94,6 +125,59 @@ class ApiController extends AppController
                 'name'          => (string)($auth['name'] ?? ''),
             ];
         return $this->json(200, $payload);
+    }
+
+    public function register(): ?Response
+    {
+        if (!$this->request->is('post')) return $this->json(405, ['ok' => false, 'error' => 'POST required']);
+
+        $name     = trim((string)$this->request->getData('name', ''));
+        $email    = trim((string)$this->request->getData('email', ''));
+        $password = (string)$this->request->getData('password', '');
+        $rcToken  = (string)$this->request->getData('recaptcha_token', '');
+
+        if ($err = $this->validateName($name))     return $this->json(400, ['ok' => false, 'error' => $err, 'field' => 'name']);
+        if ($err = $this->validateEmail($email))   return $this->json(400, ['ok' => false, 'error' => $err, 'field' => 'email']);
+        if ($err = $this->validatePassword($password)) return $this->json(400, ['ok' => false, 'error' => $err, 'field' => 'password']);
+
+        if (!$this->verifyRecaptchaResponse($rcToken)) {
+            return $this->json(400, ['ok' => false, 'error' => 'Please complete the reCAPTCHA.']);
+        }
+
+        $usersTable = FactoryLocator::get('Table')->get('Users');
+        if ($usersTable->exists(['email' => $email])) {
+            return $this->json(409, ['ok' => false, 'error' => 'An account with that email already exists.', 'field' => 'email']);
+        }
+
+        try {
+            $user = $usersTable->newEntity([
+                'name'     => $name,
+                'email'    => $email,
+                'password' => $password, // bcrypted in beforeSave
+            ], ['validate' => true]);
+            $user->set('role', 'user', ['guard' => false]);
+            $usersTable->saveOrFail($user);
+        } catch (\Throwable $e) {
+            return $this->json(400, ['ok' => false, 'error' => $e->getMessage()]);
+        }
+
+        // Auto-login after register: customers go straight to their dashboard.
+        $session = $this->request->getSession();
+        $session->renew();
+        $session->write('Auth.user', [
+            'id'      => $user->id,
+            'email'   => $user->email,
+            'name'    => $user->name,
+            'role'    => 'user',
+            'created' => $user->created,
+        ]);
+
+        return $this->json(201, [
+            'ok'       => true,
+            'role'     => 'user',
+            'redirect' => '/dashboard/',
+            'name'     => $user->name,
+        ]);
     }
 
     public function logout(): ?Response
