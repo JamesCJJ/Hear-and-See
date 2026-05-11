@@ -15,10 +15,19 @@ class CinemasController extends AppController
             $q = trim((string)$this->request->getQuery('q'));
             $stateFilter = trim((string)$this->request->getQuery('state'));
             $chainFilter = trim((string)$this->request->getQuery('chain'));
+            // Near me — sort by Haversine distance when valid lat+lng present.
+            $userLat = (string)$this->request->getQuery('lat');
+            $userLng = (string)$this->request->getQuery('lng');
+            $hasUserGeo = is_numeric($userLat) && is_numeric($userLng);
 
             $conditions = ['is_active' => true];
             if ($chainFilter !== '') {
                 $conditions['chain'] = $chainFilter;
+            }
+            // For near-me sort we need rows that actually have coordinates.
+            if ($hasUserGeo) {
+                $conditions[] = 'latitude IS NOT NULL';
+                $conditions[] = 'longitude IS NOT NULL';
             }
             if ($q !== '') {
                 $conditions['OR'] = [
@@ -31,11 +40,21 @@ class CinemasController extends AppController
                 $conditions['state_code'] = $stateFilter;
             }
 
-            $cinemaRows = $cinemaSourcesTable->find()
-                ->where($conditions)
-                ->orderBy(['chain' => 'ASC', 'cinema_name' => 'ASC'])
-                ->all()
-                ->toList();
+            $query = $cinemaSourcesTable->find()->where($conditions);
+            if ($hasUserGeo) {
+                // Haversine in km (6371 = Earth radius in km). Computed in
+                // SQL so we can ORDER BY without hydrating everything.
+                $lat = (float)$userLat;
+                $lng = (float)$userLng;
+                $haversine = "(6371 * acos(cos(radians({$lat})) * cos(radians(latitude))"
+                           . " * cos(radians(longitude) - radians({$lng}))"
+                           . " + sin(radians({$lat})) * sin(radians(latitude))))";
+                $query->select(['distance_km' => $haversine])->enableAutoFields(true)
+                      ->orderByAsc('distance_km');
+            } else {
+                $query->orderBy(['chain' => 'ASC', 'cinema_name' => 'ASC']);
+            }
+            $cinemaRows = $query->all()->toList();
 
             $cinemas = [];
             foreach ($cinemaRows as $row) {
@@ -46,6 +65,7 @@ class CinemasController extends AppController
                     'address' => (string)($row->address ?? ''),
                     'state_code' => (string)($row->state_code ?? ''),
                     'url' => (string)($row->cinema_url ?? ''),
+                    'distance_km' => isset($row->distance_km) ? round((float)$row->distance_km, 1) : null,
                 ];
             }
 

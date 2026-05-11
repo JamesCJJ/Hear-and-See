@@ -136,6 +136,9 @@ $iconPin = '<svg width="12" height="12" viewBox="0 0 14 14" fill="none" xmlns="h
                             <div class="ca-cinema-card-location">
                                 <?= $iconPin ?>
                                 <?= h($location) ?>
+                                <?php if ($cinema['distance_km'] !== null): ?>
+                                    <span class="ca-cinema-card-distance">&middot; <?= h($cinema['distance_km']) ?> km away</span>
+                                <?php endif; ?>
                             </div>
                         <?php endif; ?>
 
