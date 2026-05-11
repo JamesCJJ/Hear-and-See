@@ -612,6 +612,205 @@ class AdminController extends AppController
             ->withStringBody(json_encode($rows->toArray(), JSON_UNESCAPED_SLASHES));
     }
 
+    /**
+     * User manager (renamed from members; new endpoints layered on).
+     */
+    public function userManager(): void { $this->requireAdmin(); }
+
+    public function userManagerExport(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+        $rows = FactoryLocator::get('Table')->get('Users')
+            ->find()
+            ->select(['id', 'name', 'email', 'role', 'created'])
+            ->orderByDesc('created')
+            ->disableHydration();
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Users');
+
+        $headers = ['id', 'name', 'email', 'role', 'created'];
+        foreach ($headers as $ci => $h) {
+            $sheet->setCellValue([$ci + 1, 1], $h);
+        }
+        $rowIdx = 2;
+        foreach ($rows as $r) {
+            $c = $r['created'];
+            $cStr = $c instanceof \DateTimeInterface ? $c->format('Y-m-d') : (string)$c;
+            $cells = [(int)$r['id'], (string)$r['name'], (string)$r['email'], (string)$r['role'], $cStr];
+            foreach ($cells as $ci => $v) {
+                $sheet->setCellValue([$ci + 1, $rowIdx], $v);
+            }
+            $rowIdx++;
+        }
+        $sheet->freezePane('A2');
+        foreach (['A' => 7, 'B' => 26, 'C' => 32, 'D' => 12, 'E' => 14] as $col => $w) {
+            $sheet->getColumnDimension($col)->setWidth($w);
+        }
+        $filename = 'users-' . date('Y-m-d') . '.xlsx';
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        ob_start();
+        $writer->save('php://output');
+        $body = ob_get_clean();
+        return $this->response
+            ->withType('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->withHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
+            ->withStringBody($body);
+    }
+
+    /**
+     * POST /admin/user-manager/reset-link  body: { user_id }
+     * Generates a fresh password_reset_token + 1h expiry and emails the
+     * user a /reset-password/<token> link via UserNotificationMailer.
+     */
+    public function userManagerResetLink(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+        $this->request->allowMethod(['post']);
+
+        $uid = (int)$this->request->getData('user_id');
+        if ($uid <= 0) return $this->jsonResponse(400, ['error' => 'user_id required']);
+
+        $users = FactoryLocator::get('Table')->get('Users');
+        $user  = $users->find()->where(['id' => $uid])->first();
+        if (!$user) return $this->jsonResponse(404, ['error' => 'User not found']);
+
+        $token = bin2hex(random_bytes(32));
+        $user->password_reset_token   = $token;
+        $user->password_reset_expires = \Cake\I18n\FrozenTime::now()->addHours(1);
+        $users->saveOrFail($user);
+
+        // Build the reset URL against the public host. Cake's fullBaseUrl
+        // points at the internal IP (Apache vhost is LAN-bound).
+        $req = $this->request;
+        $uri = $req->getUri();
+        $publicHost = $req->getHeaderLine('X-Forwarded-Host') ?: $uri->getHost();
+        $publicScheme = $req->getHeaderLine('X-Forwarded-Proto') ?: $uri->getScheme();
+        $resetUrl = $publicScheme . '://' . $publicHost . '/reset-password/' . $token;
+
+        $sent = false;
+        $error = null;
+        try {
+            (new \App\Mailer\UserNotificationMailer('default'))->send('passwordReset', [$user, $resetUrl]);
+            $sent = true;
+        } catch (\Throwable $e) {
+            $error = $e->getMessage();
+        }
+
+        return $this->jsonResponse(200, [
+            'ok'         => true,
+            'sent'       => $sent,
+            'reset_url'  => $resetUrl,
+            'mail_error' => $error,
+            'expires_in' => '1 hour',
+        ]);
+    }
+
+    /**
+     * POST /admin/user-manager/delete  body: { user_id }
+     * Hard-deletes user + cascades to user_saved_movies, user_favourite_cinemas, user_preferences.
+     * Refuses self-delete and last-admin delete.
+     */
+    public function userManagerDelete(): \Cake\Http\Response
+    {
+        $authUser = $this->requireAdmin();
+        $this->request->allowMethod(['post']);
+
+        $uid = (int)$this->request->getData('user_id');
+        if ($uid <= 0) return $this->jsonResponse(400, ['error' => 'user_id required']);
+        if ($uid === (int)($authUser['id'] ?? 0)) {
+            return $this->jsonResponse(400, ['error' => 'Cannot delete your own account.']);
+        }
+
+        $users = FactoryLocator::get('Table')->get('Users');
+        $user  = $users->find()->where(['id' => $uid])->first();
+        if (!$user) return $this->jsonResponse(404, ['error' => 'User not found']);
+
+        if ((string)$user->role === 'admin') {
+            $adminCount = $users->find()->where(['role' => 'admin'])->count();
+            if ($adminCount <= 1) {
+                return $this->jsonResponse(400, ['error' => 'Cannot delete the last admin.']);
+            }
+        }
+
+        $conn = $users->getConnection();
+        $conn->begin();
+        try {
+            $conn->execute('DELETE FROM user_saved_movies WHERE user_id = ?', [$uid]);
+            $conn->execute('DELETE FROM user_favourite_cinemas WHERE user_id = ?', [$uid]);
+            $conn->execute('DELETE FROM user_preferences WHERE user_id = ?', [$uid]);
+            $users->delete($user);
+            $conn->commit();
+        } catch (\Throwable $e) {
+            $conn->rollback();
+            return $this->jsonResponse(500, ['error' => $e->getMessage()]);
+        }
+
+        return $this->jsonResponse(200, ['ok' => true, 'deleted' => $uid]);
+    }
+
+    /**
+     * POST /admin/user-manager/create  body: { name, email, role, password? }
+     * Creates a new account. If password is omitted, generates a random 12-char one
+     * and returns it (admin hands it over IRL or uses the reset-link flow).
+     */
+    public function userManagerCreate(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+        $this->request->allowMethod(['post']);
+
+        $name  = trim((string)$this->request->getData('name'));
+        $email = trim((string)$this->request->getData('email'));
+        $role  = trim((string)$this->request->getData('role'));
+        $password = (string)$this->request->getData('password', '');
+
+        if ($name === '' || $email === '' || $role === '') {
+            return $this->jsonResponse(400, ['error' => 'name, email, role required']);
+        }
+        if (!in_array($role, ['user', 'admin', 'cinema'], true)) {
+            return $this->jsonResponse(400, ['error' => 'role must be user, admin or cinema']);
+        }
+
+        $users = FactoryLocator::get('Table')->get('Users');
+        if ($users->exists(['email' => $email])) {
+            return $this->jsonResponse(409, ['error' => 'An account with that email already exists.']);
+        }
+
+        $generated = false;
+        if ($password === '') {
+            $password = bin2hex(random_bytes(6)); // 12 hex chars
+            $generated = true;
+        }
+
+        try {
+            $user = $users->newEntity([
+                'name'     => $name,
+                'email'    => $email,
+                'password' => $password, // UsersTable::beforeSave bcrypts
+            ], ['validate' => true]);
+            $user->set('role', $role, ['guard' => false]);
+            $users->saveOrFail($user);
+        } catch (\Throwable $e) {
+            return $this->jsonResponse(400, ['error' => $e->getMessage()]);
+        }
+
+        return $this->jsonResponse(200, [
+            'ok'        => true,
+            'user_id'   => (int)$user->id,
+            'password'  => $generated ? $password : null,
+            'generated' => $generated,
+        ]);
+    }
+
+    private function jsonResponse(int $status, array $body): \Cake\Http\Response
+    {
+        return $this->response
+            ->withType('application/json')
+            ->withStatus($status)
+            ->withStringBody(json_encode($body, JSON_UNESCAPED_SLASHES));
+    }
+
     public function membersTableData(): \Cake\Http\Response
     {
         $this->requireAdmin();

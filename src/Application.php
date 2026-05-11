@@ -90,7 +90,8 @@ class Application extends BaseApplication
             ]))->skipCheckCallback(static function ($request): bool {
                 // /api/* uses cookie-only auth from the WP shell; CSRF is
                 // covered by Origin allowlist in CorsMiddleware.
-                return str_starts_with($request->getUri()->getPath(), '/api/');
+                $path = $request->getUri()->getPath();
+                return str_starts_with($path, '/api/') || str_starts_with($path, '/admin/user-manager/');
             }))
 
             // Cross-origin: allow the WP shell to call us with credentials.
