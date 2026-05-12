@@ -376,78 +376,82 @@ class AdminController extends AppController
 
         $file = $this->request->getUploadedFile('file');
         if (!$file || $file->getError() !== UPLOAD_ERR_OK) {
-            return $this->response->withType('application/json')->withStatus(400)
-                ->withStringBody(json_encode(['error' => 'No file uploaded']));
+            return $this->jsonResponse(400, ['error' => 'No file uploaded']);
         }
 
         $tmp = $file->getStream()->getMetadata('uri');
-        $ext = strtolower(pathinfo($file->getClientFilename(), PATHINFO_EXTENSION));
+        $ext = strtolower(pathinfo((string)$file->getClientFilename(), PATHINFO_EXTENSION));
 
         try {
-            if ($ext === 'csv') {
-                $reader = new \PhpOffice\PhpSpreadsheet\Reader\Csv();
-            } else {
-                $reader = new \PhpOffice\PhpSpreadsheet\Reader\Xlsx();
-            }
-            $spreadsheet = $reader->load($tmp);
-            $rowsRead = $spreadsheet->getActiveSheet()->toArray();
+            $reader = $ext === 'csv'
+                ? new \PhpOffice\PhpSpreadsheet\Reader\Csv()
+                : new \PhpOffice\PhpSpreadsheet\Reader\Xlsx();
+            $rowsRead = $reader->load($tmp)->getActiveSheet()->toArray();
         } catch (\Throwable $e) {
-            return $this->response->withType('application/json')->withStatus(400)
-                ->withStringBody(json_encode(['error' => 'Could not parse file: ' . $e->getMessage()]));
+            return $this->jsonResponse(400, ['error' => 'Could not parse file: ' . $e->getMessage()]);
         }
 
-        if (count($rowsRead) < 2) {
-            return $this->response->withType('application/json')
-                ->withStringBody(json_encode(['updated' => 0, 'created' => 0, 'errors' => ['File has no data rows']]));
+        // Phase 4: same validator the B2B path uses. Admin path passes
+        // null pinnedCinemaId so the spreadsheet's own cinema_source_id
+        // is honoured (admins can edit any cinema's data).
+        $validator = new \App\Service\SessionsImportValidator(null);
+        $result    = $validator->validate($rowsRead);
+        if (!$result['ok']) {
+            return $this->jsonResponse(400, [
+                'error'  => 'Validation failed. Fix the highlighted rows and resubmit.',
+                'errors' => $result['errors'],
+            ]);
         }
 
-        $header = array_map(fn($h) => trim((string)$h), $rowsRead[0]);
-        $idx = array_flip($header);
+        $tbl = FactoryLocator::get('Table')->get('MovieSessions');
+        $created = 0; $updated = 0; $errors = [];
+        $conn = $tbl->getConnection();
 
-        $editable = ['caption_type', 'session_date', 'session_time_display', 'booking_url', 'is_accessible'];
-        $tbl      = FactoryLocator::get('Table')->get('MovieSessions');
-
-        $updated = 0; $created = 0; $errors = [];
-        for ($i = 1; $i < count($rowsRead); $i++) {
-            $row = $rowsRead[$i];
-            if (!array_filter($row, fn($v) => $v !== null && $v !== '')) continue;
-
-            $id = isset($idx['id']) ? (int)$row[$idx['id']] : 0;
-            $payload = [];
-            foreach ($editable as $field) {
-                if (!isset($idx[$field])) continue;
-                $v = $row[$idx[$field]];
-                if ($field === 'is_accessible') $v = (int)!empty($v);
-                if ($field === 'session_date' && $v instanceof \DateTimeInterface) {
-                    $v = $v->format('Y-m-d');
-                }
-                $payload[$field] = $v;
-            }
-
-            try {
+        try {
+            $conn->begin();
+            foreach ($result['rows'] as $i => $rec) {
+                $id = (int)($rec['id'] ?? 0);
                 if ($id > 0) {
                     $entity = $tbl->find()->where(['id' => $id])->first();
                     if (!$entity) {
-                        $errors[] = "Row $i: id $id not found, skipped";
+                        $errors[] = "Row " . ($i + 2) . ": id $id not found, skipped";
                         continue;
                     }
-                    $tbl->patchEntity($entity, $payload);
+                    $tbl->patchEntity($entity, $rec, ['accessibleFields' => [
+                        'movie_id' => true, 'cinema_source_id' => true, 'caption_type' => true,
+                        'session_date' => true, 'session_time_display' => true,
+                        'session_start' => true, 'session_day' => true, 'iso_date_t' => true,
+                        'booking_url' => true, 'is_accessible' => true,
+                    ]]);
                     $tbl->saveOrFail($entity);
                     $updated++;
                 } else {
-                    $errors[] = "Row $i: rows without an id are skipped";
+                    $entity = $tbl->newEntity($rec, ['accessibleFields' => [
+                        'movie_id' => true, 'cinema_source_id' => true, 'caption_type' => true,
+                        'session_date' => true, 'session_time_display' => true,
+                        'session_start' => true, 'session_day' => true, 'iso_date_t' => true,
+                        'booking_url' => true, 'is_accessible' => true, 'chain' => true,
+                    ]]);
+                    if (empty($entity->chain)) {
+                        $cs = FactoryLocator::get('Table')->get('CinemaSources')
+                            ->find()->where(['id' => (int)$rec['cinema_source_id']])->first();
+                        if ($cs) $entity->chain = $cs->chain;
+                    }
+                    $tbl->saveOrFail($entity);
+                    $created++;
                 }
-            } catch (\Throwable $e) {
-                $errors[] = "Row $i: " . $e->getMessage();
             }
+            $conn->commit();
+        } catch (\Throwable $e) {
+            $conn->rollback();
+            return $this->jsonResponse(500, ['error' => 'Apply failed: ' . $e->getMessage()]);
         }
 
-        return $this->response->withType('application/json')
-            ->withStringBody(json_encode([
-                'updated' => $updated,
-                'created' => $created,
-                'errors'  => $errors,
-            ]));
+        return $this->jsonResponse(200, [
+            'updated' => $updated,
+            'created' => $created,
+            'errors'  => $errors,
+        ]);
     }
 
     /**

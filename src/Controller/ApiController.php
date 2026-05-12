@@ -974,68 +974,31 @@ class ApiController extends AppController
             return $this->json(400, ['error' => 'File has no data rows']);
         }
 
-        $header = array_map(fn($h) => trim((string)$h), $rowsRead[0]);
-        $idx    = array_flip($header);
-        $needed = ['caption_type', 'session_date', 'session_time_display', 'booking_url', 'is_accessible'];
-        foreach ($needed as $col) {
-            if (!isset($idx[$col])) {
-                return $this->json(400, ['error' => "Missing required column: $col"]);
-            }
+        // Phase 4: structured validation. Strict by design - any row error
+        // aborts the upload so the operator can fix the file and resubmit.
+        // pinnedCinemaId forces every row to the operator's own cinema and
+        // flags mismatches.
+        $cinemaId  = (int)$auth['cinema_source_id'];
+        $validator = new \App\Service\SessionsImportValidator($cinemaId);
+        $result    = $validator->validate($rowsRead);
+        if (!$result['ok']) {
+            return $this->json(400, [
+                'error'  => 'Validation failed. Fix the highlighted rows and resubmit.',
+                'errors' => $result['errors'],
+            ]);
         }
 
-        $cinemaId = (int)$auth['cinema_source_id'];
-        $proposed = [];
-        $errors   = [];
-        $updates  = 0;
-        $inserts  = 0;
-
-        for ($i = 1; $i < count($rowsRead); $i++) {
-            $row = $rowsRead[$i];
-            // Skip completely empty rows (xlsx often pads trailing blanks).
-            if (!array_filter($row, fn($v) => $v !== null && $v !== '')) continue;
-
-            $id  = isset($idx['id'])       ? (int)$row[$idx['id']]       : 0;
-            $mid = isset($idx['movie_id']) ? (int)$row[$idx['movie_id']] : 0;
-
-            $rec = [
-                'id'                   => $id ?: null,
-                'movie_id'             => $mid ?: null,
-                'cinema_source_id'     => $cinemaId,
-                'caption_type'         => trim((string)$row[$idx['caption_type']]),
-                'session_date'         => $this->normaliseDate($row[$idx['session_date']]),
-                'session_time_display' => trim((string)$row[$idx['session_time_display']]),
-                'session_start'        => isset($idx['session_start'])
-                                            ? $this->normaliseDateTime($row[$idx['session_start']])
-                                            : null,
-                'booking_url'          => trim((string)$row[$idx['booking_url']]),
-                'is_accessible'        => (int)!empty($row[$idx['is_accessible']]),
-            ];
-
-            // Basic field-presence check. Phase 4 hardens this.
-            if ($rec['caption_type'] === '' || $rec['session_date'] === null) {
-                $errors[] = "Row " . ($i + 1) . ": caption_type and session_date are required";
-                continue;
-            }
-            if ($id <= 0 && $mid <= 0) {
-                $errors[] = "Row " . ($i + 1) . ": new rows must include a movie_id";
-                continue;
-            }
-
-            if ($id > 0)  { $updates++; }
-            else          { $inserts++; }
-            $proposed[] = $rec;
-        }
-
-        if (!$proposed) {
-            return $this->json(400, ['error' => 'No valid rows to submit', 'details' => $errors]);
+        $proposed = $result['rows'];
+        $inserts  = 0; $updates = 0;
+        foreach ($proposed as $r) {
+            if (!empty($r['id'])) $updates++; else $inserts++;
         }
 
         $summary = trim(
-            ($inserts > 0 ? $inserts . ' new'    : '')
-            . (($inserts > 0 && $updates > 0) ? ', '              : '')
+            ($inserts > 0 ? $inserts . ' new'      : '')
+            . (($inserts > 0 && $updates > 0) ? ', ' : '')
             . ($updates > 0 ? $updates . ' updated' : '')
         );
-        if ($errors) $summary .= ' (' . count($errors) . ' skipped)';
 
         $cr  = FactoryLocator::get('Table')->get('B2bChangeRequests');
         $row = $cr->newEntity([
@@ -1090,38 +1053,6 @@ class ApiController extends AppController
             $out[] = $r;
         }
         return $this->json(200, ['rows' => $out]);
-    }
-
-    /**
-     * Tolerant date / datetime coercion. Excel might hand us a serial
-     * number, a string, or already a DateTime — handle all three.
-     */
-    private function normaliseDate($v): ?string
-    {
-        if ($v === null || $v === '') return null;
-        if ($v instanceof \DateTimeInterface) return $v->format('Y-m-d');
-        if (is_numeric($v)) {
-            try { return \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject((float)$v)->format('Y-m-d'); }
-            catch (\Throwable $e) { /* fall through */ }
-        }
-        $s = trim((string)$v);
-        // Already iso-ish.
-        if (preg_match('/^\d{4}-\d{2}-\d{2}/', $s)) return substr($s, 0, 10);
-        $ts = strtotime($s);
-        return $ts ? date('Y-m-d', $ts) : null;
-    }
-
-    private function normaliseDateTime($v): ?string
-    {
-        if ($v === null || $v === '') return null;
-        if ($v instanceof \DateTimeInterface) return $v->format('Y-m-d H:i:s');
-        if (is_numeric($v)) {
-            try { return \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject((float)$v)->format('Y-m-d H:i:s'); }
-            catch (\Throwable $e) { /* fall through */ }
-        }
-        $s = trim((string)$v);
-        $ts = strtotime($s);
-        return $ts ? date('Y-m-d H:i:s', $ts) : null;
     }
 
 }
