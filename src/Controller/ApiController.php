@@ -101,11 +101,13 @@ class ApiController extends AppController
         $session = $this->request->getSession();
         $session->renew();
         $session->write('Auth.user', [
-            'id'      => $user->id,
-            'email'   => $user->email,
-            'name'    => $user->name,
-            'role'    => $role,
-            'created' => $user->created,
+            'id'               => $user->id,
+            'email'            => $user->email,
+            'name'             => $user->name,
+            'role'             => $role,
+            'status'           => $status,
+            'cinema_source_id' => $user->cinema_source_id ?? null,
+            'created'          => $user->created,
         ]);
 
         $redirect = match ($role) {
@@ -619,4 +621,312 @@ class ApiController extends AppController
             ->withStatus($status)
             ->withStringBody(json_encode($body, JSON_UNESCAPED_SLASHES));
     }
+
+    /**
+     * Shared auth guard for /api/b2b/*. Returns the session user array if
+     * they're an approved cinema operator with a cinema assigned, otherwise
+     * returns a Response that the caller should pass back.
+     *
+     * Three things have to be true:
+     *   - logged in
+     *   - role = cinema (set when their application was approved)
+     *   - status = active (admin actually clicked approve)
+     *   - cinema_source_id is set (every approved cinema operator has one)
+     */
+    private function requireB2b()
+    {
+        $a = (array)$this->request->getSession()->read('Auth.user');
+        if (empty($a['id'])) {
+            return $this->json(401, ['error' => 'Not logged in']);
+        }
+        if (($a['role'] ?? '') !== 'cinema') {
+            return $this->json(403, ['error' => 'Cinema operator access only']);
+        }
+        if (($a['status'] ?? '') !== 'active') {
+            return $this->json(403, ['error' => 'Your application is still pending approval']);
+        }
+        if (empty($a['cinema_source_id'])) {
+            return $this->json(403, ['error' => 'No cinema linked to this account']);
+        }
+        return $a;
+    }
+
+    /**
+     * GET /api/b2b/overview
+     * Tiny dashboard payload: counts + the cinema's own profile bits.
+     * We compute sessions split by past/future so the portal can show
+     * "X upcoming, Y in last 30 days" without a second call.
+     */
+    public function b2bOverview(): ?Response
+    {
+        $auth = $this->requireB2b();
+        if ($auth instanceof Response) return $auth;
+
+        $cs   = FactoryLocator::get('Table')->get('CinemaSources');
+        $ms   = FactoryLocator::get('Table')->get('MovieSessions');
+        $cid  = (int)$auth['cinema_source_id'];
+        $now  = date('Y-m-d H:i:s');
+        $cut  = date('Y-m-d', strtotime('-30 days'));
+
+        $cinema = $cs->find()
+            ->where(['id' => $cid])
+            ->select(['id', 'chain', 'cinema_name', 'state_code', 'address', 'cinema_url', 'is_active'])
+            ->disableHydration()
+            ->first();
+
+        if (!$cinema) {
+            return $this->json(404, ['error' => 'Cinema not found']);
+        }
+
+        $totalSessions   = $ms->find()->where(['cinema_source_id' => $cid])->count();
+        $upcoming        = $ms->find()->where([
+            'cinema_source_id' => $cid,
+            'session_start >=' => $now,
+        ])->count();
+        $recent30        = $ms->find()->where([
+            'cinema_source_id' => $cid,
+            'session_date >='  => $cut,
+            'session_start <'  => $now,
+        ])->count();
+
+        $nextRow = $ms->find()
+            ->select(['session_start'])
+            ->where([
+                'cinema_source_id' => $cid,
+                'session_start >=' => $now,
+            ])
+            ->orderByAsc('session_start')
+            ->disableHydration()
+            ->first();
+        $nextAt = $nextRow && !empty($nextRow['session_start'])
+            ? (is_string($nextRow['session_start'])
+                ? $nextRow['session_start']
+                : $nextRow['session_start']->format('D, j M, g:i A'))
+            : null;
+
+        return $this->json(200, [
+            'cinema'           => $cinema,
+            'total_sessions'   => $totalSessions,
+            'upcoming'         => $upcoming,
+            'recent_30_days'   => $recent30,
+            'next_session_at'  => $nextAt,
+            'pending_changes'  => 0,   // Phase 3 fills this in
+        ]);
+    }
+
+    /**
+     * GET /api/b2b/cinemas
+     * Returns the operator's own cinema row(s). Today that's a single row,
+     * but the schema allows for an operator owning multiple chains down the
+     * line so we return an array, not an object.
+     */
+    public function b2bCinemasData(): ?Response
+    {
+        $auth = $this->requireB2b();
+        if ($auth instanceof Response) return $auth;
+
+        $rows = FactoryLocator::get('Table')->get('CinemaSources')
+            ->find()
+            ->where(['id' => (int)$auth['cinema_source_id']])
+            ->select(['id', 'chain', 'state_code', 'cinema_name', 'address', 'cinema_url', 'is_active'])
+            ->orderByAsc('cinema_name')
+            ->disableHydration();
+
+        return $this->json(200, ['rows' => $rows->toArray()]);
+    }
+
+    /**
+     * GET /api/b2b/sessions
+     * Sessions table scoped to the operator's cinema_source_id. Mirrors
+     * the admin sessions-table.json shape so the portal can reuse the
+     * same Tabulator config.
+     */
+    public function b2bSessionsData(): ?Response
+    {
+        $auth = $this->requireB2b();
+        if ($auth instanceof Response) return $auth;
+
+        ini_set('memory_limit', '256M');
+        set_time_limit(60);
+
+        $rows = FactoryLocator::get('Table')->get('MovieSessions')
+            ->find()
+            ->select([
+                'id'                   => 'MovieSessions.id',
+                'movie_id'             => 'MovieSessions.movie_id',
+                'movie_title'          => 'Movies.title',
+                'cinema_source_id'     => 'MovieSessions.cinema_source_id',
+                'cinema_name'          => 'CinemaSources.cinema_name',
+                'chain'                => 'MovieSessions.chain',
+                'caption_type'         => 'MovieSessions.caption_type',
+                'session_date'         => 'MovieSessions.session_date',
+                'session_time_display' => 'MovieSessions.session_time_display',
+                'session_start'        => 'MovieSessions.session_start',
+                'booking_url'          => 'MovieSessions.booking_url',
+                'is_accessible'        => 'MovieSessions.is_accessible',
+            ])
+            ->leftJoinWith('Movies')
+            ->leftJoinWith('CinemaSources')
+            ->where(['MovieSessions.cinema_source_id' => (int)$auth['cinema_source_id']])
+            ->orderByAsc('MovieSessions.session_start')
+            ->disableHydration();
+
+        $out = [];
+        foreach ($rows as $r) {
+            $r['session_date']  = $r['session_date']  instanceof \DateTimeInterface ? $r['session_date']->format('Y-m-d')      : (string)$r['session_date'];
+            $r['session_start'] = $r['session_start'] instanceof \DateTimeInterface ? $r['session_start']->format('Y-m-d H:i') : (string)$r['session_start'];
+            $r['is_accessible'] = (int)$r['is_accessible'];
+            $out[] = $r;
+        }
+
+        return $this->json(200, ['rows' => $out]);
+    }
+
+    /**
+     * GET /api/b2b/cinemas.xlsx — operator-scoped export. Re-uses the same
+     * column order as the admin export so admins can copy/paste between
+     * sheets without column shuffling.
+     */
+    public function b2bCinemasExport(): ?Response
+    {
+        $auth = $this->requireB2b();
+        if ($auth instanceof Response) return $auth;
+        ini_set('memory_limit', '256M');
+        set_time_limit(60);
+
+        $rows = FactoryLocator::get('Table')->get('CinemaSources')
+            ->find()
+            ->where(['id' => (int)$auth['cinema_source_id']])
+            ->select(['id', 'chain', 'state_code', 'cinema_name', 'address', 'cinema_url', 'is_active'])
+            ->orderByAsc('cinema_name')
+            ->disableHydration();
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Cinemas');
+
+        $headers = ['id', 'chain', 'state_code', 'cinema_name', 'address', 'cinema_url', 'is_active'];
+        foreach ($headers as $ci => $h) {
+            $sheet->setCellValue([$ci + 1, 1], $h);
+        }
+
+        $rowIdx = 2;
+        foreach ($rows as $r) {
+            $cells = [
+                (int)$r['id'],
+                (string)$r['chain'],
+                (string)$r['state_code'],
+                (string)$r['cinema_name'],
+                (string)$r['address'],
+                (string)$r['cinema_url'],
+                (int)$r['is_active'],
+            ];
+            foreach ($cells as $ci => $v) {
+                $sheet->setCellValue([$ci + 1, $rowIdx], $v);
+            }
+            $rowIdx++;
+        }
+        $sheet->freezePane('A2');
+        $widths = ['A'=>7,'B'=>14,'C'=>10,'D'=>30,'E'=>50,'F'=>50,'G'=>10];
+        foreach ($widths as $col => $w) $sheet->getColumnDimension($col)->setWidth($w);
+
+        $filename = 'my-cinema-' . date('Y-m-d') . '.xlsx';
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        ob_start();
+        $writer->save('php://output');
+        $body = ob_get_clean();
+
+        return $this->response
+            ->withType('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->withHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
+            ->withStringBody($body);
+    }
+
+    /**
+     * GET /api/b2b/sessions.xlsx — operator-scoped sessions export. Same
+     * columns as admin sessionsTableExport so the operator can edit and
+     * upload it back later (Phase 3 import side).
+     */
+    public function b2bSessionsExport(): ?Response
+    {
+        $auth = $this->requireB2b();
+        if ($auth instanceof Response) return $auth;
+        ini_set('memory_limit', '512M');
+        set_time_limit(180);
+
+        $rows = FactoryLocator::get('Table')->get('MovieSessions')
+            ->find()
+            ->select([
+                'id'                   => 'MovieSessions.id',
+                'movie_id'             => 'MovieSessions.movie_id',
+                'movie_title'          => 'Movies.title',
+                'cinema_source_id'     => 'MovieSessions.cinema_source_id',
+                'cinema_name'          => 'CinemaSources.cinema_name',
+                'chain'                => 'MovieSessions.chain',
+                'caption_type'         => 'MovieSessions.caption_type',
+                'session_date'         => 'MovieSessions.session_date',
+                'session_time_display' => 'MovieSessions.session_time_display',
+                'session_start'        => 'MovieSessions.session_start',
+                'booking_url'          => 'MovieSessions.booking_url',
+                'is_accessible'        => 'MovieSessions.is_accessible',
+            ])
+            ->leftJoinWith('Movies')
+            ->leftJoinWith('CinemaSources')
+            ->where(['MovieSessions.cinema_source_id' => (int)$auth['cinema_source_id']])
+            ->orderByAsc('MovieSessions.session_start')
+            ->disableHydration();
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Sessions');
+
+        $headers = [
+            'id', 'movie_id', 'movie_title', 'cinema_source_id', 'cinema_name',
+            'chain', 'caption_type', 'session_date', 'session_time_display',
+            'session_start', 'booking_url', 'is_accessible',
+        ];
+        foreach ($headers as $ci => $h) {
+            $sheet->setCellValue([$ci + 1, 1], $h);
+        }
+
+        $rowIdx = 2;
+        foreach ($rows as $r) {
+            $sd = $r['session_date']  instanceof \DateTimeInterface ? $r['session_date']->format('Y-m-d')      : (string)$r['session_date'];
+            $ss = $r['session_start'] instanceof \DateTimeInterface ? $r['session_start']->format('Y-m-d H:i') : (string)$r['session_start'];
+            $cells = [
+                (int)$r['id'],
+                (int)$r['movie_id'],
+                (string)$r['movie_title'],
+                (int)$r['cinema_source_id'],
+                (string)$r['cinema_name'],
+                (string)$r['chain'],
+                (string)$r['caption_type'],
+                $sd,
+                (string)$r['session_time_display'],
+                $ss,
+                (string)$r['booking_url'],
+                (int)$r['is_accessible'],
+            ];
+            foreach ($cells as $ci => $v) {
+                $sheet->setCellValue([$ci + 1, $rowIdx], $v);
+            }
+            $rowIdx++;
+        }
+        $sheet->freezePane('A2');
+        $widths = ['A'=>7,'B'=>9,'C'=>30,'D'=>13,'E'=>25,'F'=>10,'G'=>18,
+                   'H'=>12,'I'=>13,'J'=>18,'K'=>50,'L'=>11];
+        foreach ($widths as $col => $w) $sheet->getColumnDimension($col)->setWidth($w);
+
+        $filename = 'my-sessions-' . date('Y-m-d') . '.xlsx';
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        ob_start();
+        $writer->save('php://output');
+        $body = ob_get_clean();
+
+        return $this->response
+            ->withType('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->withHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
+            ->withStringBody($body);
+    }
+
 }

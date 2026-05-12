@@ -94,6 +94,13 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/api/customer/preferences', ['controller' => 'Api', 'action' => 'customerPreferences']);
         $builder->connect('/api/customer/save-cinema',  ['controller' => 'Api', 'action' => 'customerSaveCinema']);
         $builder->connect('/api/cinemas/list', ['controller' => 'Api', 'action' => 'cinemasList']);
+        // B2B portal endpoints. All scoped to the logged-in cinema operator;
+        // see ApiController::requireB2b for the auth guard.
+        $builder->connect('/api/b2b/overview',      ['controller' => 'Api', 'action' => 'b2bOverview']);
+        $builder->connect('/api/b2b/cinemas',       ['controller' => 'Api', 'action' => 'b2bCinemasData']);
+        $builder->connect('/api/b2b/cinemas.xlsx',  ['controller' => 'Api', 'action' => 'b2bCinemasExport']);
+        $builder->connect('/api/b2b/sessions',      ['controller' => 'Api', 'action' => 'b2bSessionsData']);
+        $builder->connect('/api/b2b/sessions.xlsx', ['controller' => 'Api', 'action' => 'b2bSessionsExport']);
 
         // Static pages
         $builder->connect('/pages/*', 'Pages::display');
