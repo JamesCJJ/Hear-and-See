@@ -929,4 +929,199 @@ class ApiController extends AppController
             ->withStringBody($body);
     }
 
+
+    /**
+     * POST /api/b2b/sessions/import  (multipart, field name "file")
+     *
+     * Parse the uploaded xlsx/csv, validate basic shape, then queue a
+     * change-request for admin review. Nothing touches MovieSessions
+     * directly - the admin approval step is what actually applies the
+     * change.
+     *
+     * Columns we read (mirrors b2bSessionsExport output):
+     *   id, movie_id, caption_type, session_date, session_time_display,
+     *   session_start, booking_url, is_accessible
+     *
+     * Rows with id > 0 = update intent. Rows with blank/0 id = insert intent
+     * (admin approval will resolve any movie_title -> movie_id linking).
+     * Missing rows are NOT treated as deletes for safety; explicit
+     * delete tooling lands later.
+     */
+    public function b2bSessionsImport(): ?Response
+    {
+        $auth = $this->requireB2b();
+        if ($auth instanceof Response) return $auth;
+        $this->request->allowMethod(['post']);
+
+        $file = $this->request->getUploadedFile('file');
+        if (!$file || $file->getError() !== UPLOAD_ERR_OK) {
+            return $this->json(400, ['error' => 'No file uploaded']);
+        }
+
+        $tmp = $file->getStream()->getMetadata('uri');
+        $ext = strtolower(pathinfo((string)$file->getClientFilename(), PATHINFO_EXTENSION));
+
+        try {
+            $reader = $ext === 'csv'
+                ? new \PhpOffice\PhpSpreadsheet\Reader\Csv()
+                : new \PhpOffice\PhpSpreadsheet\Reader\Xlsx();
+            $rowsRead = $reader->load($tmp)->getActiveSheet()->toArray();
+        } catch (\Throwable $e) {
+            return $this->json(400, ['error' => 'Could not parse file: ' . $e->getMessage()]);
+        }
+
+        if (count($rowsRead) < 2) {
+            return $this->json(400, ['error' => 'File has no data rows']);
+        }
+
+        $header = array_map(fn($h) => trim((string)$h), $rowsRead[0]);
+        $idx    = array_flip($header);
+        $needed = ['caption_type', 'session_date', 'session_time_display', 'booking_url', 'is_accessible'];
+        foreach ($needed as $col) {
+            if (!isset($idx[$col])) {
+                return $this->json(400, ['error' => "Missing required column: $col"]);
+            }
+        }
+
+        $cinemaId = (int)$auth['cinema_source_id'];
+        $proposed = [];
+        $errors   = [];
+        $updates  = 0;
+        $inserts  = 0;
+
+        for ($i = 1; $i < count($rowsRead); $i++) {
+            $row = $rowsRead[$i];
+            // Skip completely empty rows (xlsx often pads trailing blanks).
+            if (!array_filter($row, fn($v) => $v !== null && $v !== '')) continue;
+
+            $id  = isset($idx['id'])       ? (int)$row[$idx['id']]       : 0;
+            $mid = isset($idx['movie_id']) ? (int)$row[$idx['movie_id']] : 0;
+
+            $rec = [
+                'id'                   => $id ?: null,
+                'movie_id'             => $mid ?: null,
+                'cinema_source_id'     => $cinemaId,
+                'caption_type'         => trim((string)$row[$idx['caption_type']]),
+                'session_date'         => $this->normaliseDate($row[$idx['session_date']]),
+                'session_time_display' => trim((string)$row[$idx['session_time_display']]),
+                'session_start'        => isset($idx['session_start'])
+                                            ? $this->normaliseDateTime($row[$idx['session_start']])
+                                            : null,
+                'booking_url'          => trim((string)$row[$idx['booking_url']]),
+                'is_accessible'        => (int)!empty($row[$idx['is_accessible']]),
+            ];
+
+            // Basic field-presence check. Phase 4 hardens this.
+            if ($rec['caption_type'] === '' || $rec['session_date'] === null) {
+                $errors[] = "Row " . ($i + 1) . ": caption_type and session_date are required";
+                continue;
+            }
+            if ($id <= 0 && $mid <= 0) {
+                $errors[] = "Row " . ($i + 1) . ": new rows must include a movie_id";
+                continue;
+            }
+
+            if ($id > 0)  { $updates++; }
+            else          { $inserts++; }
+            $proposed[] = $rec;
+        }
+
+        if (!$proposed) {
+            return $this->json(400, ['error' => 'No valid rows to submit', 'details' => $errors]);
+        }
+
+        $summary = trim(
+            ($inserts > 0 ? $inserts . ' new'    : '')
+            . (($inserts > 0 && $updates > 0) ? ', '              : '')
+            . ($updates > 0 ? $updates . ' updated' : '')
+        );
+        if ($errors) $summary .= ' (' . count($errors) . ' skipped)';
+
+        $cr  = FactoryLocator::get('Table')->get('B2bChangeRequests');
+        $row = $cr->newEntity([
+            'user_id'          => (int)$auth['id'],
+            'cinema_source_id' => $cinemaId,
+            'entity_type'      => 'sessions',
+            'payload'          => json_encode($proposed, JSON_UNESCAPED_SLASHES),
+            'summary'          => $summary,
+            'status'           => 'pending',
+        ], ['accessibleFields' => [
+            'user_id' => true, 'cinema_source_id' => true, 'entity_type' => true,
+            'payload' => true, 'summary' => true, 'status' => true,
+        ]]);
+
+        try {
+            $cr->saveOrFail($row);
+        } catch (\Throwable $e) {
+            return $this->json(500, ['error' => 'Could not queue change-request: ' . $e->getMessage()]);
+        }
+
+        return $this->json(200, [
+            'ok'      => true,
+            'id'      => $row->id,
+            'summary' => $summary,
+            'rows'    => count($proposed),
+            'errors'  => $errors,
+        ]);
+    }
+
+    /**
+     * GET /api/b2b/change-requests
+     * Operator's own queue (latest first). Useful for showing "you have
+     * X pending" on the portal overview.
+     */
+    public function b2bChangeRequests(): ?Response
+    {
+        $auth = $this->requireB2b();
+        if ($auth instanceof Response) return $auth;
+
+        $rows = FactoryLocator::get('Table')->get('B2bChangeRequests')
+            ->find()
+            ->where(['cinema_source_id' => (int)$auth['cinema_source_id']])
+            ->select(['id', 'entity_type', 'summary', 'status', 'admin_note', 'reviewed_at', 'created'])
+            ->orderByDesc('created')
+            ->limit(50)
+            ->disableHydration();
+
+        $out = [];
+        foreach ($rows as $r) {
+            $r['created']     = $r['created']     instanceof \DateTimeInterface ? $r['created']->format('Y-m-d H:i')     : (string)$r['created'];
+            $r['reviewed_at'] = $r['reviewed_at'] instanceof \DateTimeInterface ? $r['reviewed_at']->format('Y-m-d H:i') : ($r['reviewed_at'] === null ? null : (string)$r['reviewed_at']);
+            $out[] = $r;
+        }
+        return $this->json(200, ['rows' => $out]);
+    }
+
+    /**
+     * Tolerant date / datetime coercion. Excel might hand us a serial
+     * number, a string, or already a DateTime — handle all three.
+     */
+    private function normaliseDate($v): ?string
+    {
+        if ($v === null || $v === '') return null;
+        if ($v instanceof \DateTimeInterface) return $v->format('Y-m-d');
+        if (is_numeric($v)) {
+            try { return \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject((float)$v)->format('Y-m-d'); }
+            catch (\Throwable $e) { /* fall through */ }
+        }
+        $s = trim((string)$v);
+        // Already iso-ish.
+        if (preg_match('/^\d{4}-\d{2}-\d{2}/', $s)) return substr($s, 0, 10);
+        $ts = strtotime($s);
+        return $ts ? date('Y-m-d', $ts) : null;
+    }
+
+    private function normaliseDateTime($v): ?string
+    {
+        if ($v === null || $v === '') return null;
+        if ($v instanceof \DateTimeInterface) return $v->format('Y-m-d H:i:s');
+        if (is_numeric($v)) {
+            try { return \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject((float)$v)->format('Y-m-d H:i:s'); }
+            catch (\Throwable $e) { /* fall through */ }
+        }
+        $s = trim((string)$v);
+        $ts = strtotime($s);
+        return $ts ? date('Y-m-d H:i:s', $ts) : null;
+    }
+
 }

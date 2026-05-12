@@ -91,7 +91,7 @@ class Application extends BaseApplication
                 // /api/* uses cookie-only auth from the WP shell; CSRF is
                 // covered by Origin allowlist in CorsMiddleware.
                 $path = $request->getUri()->getPath();
-                return str_starts_with($path, '/api/') || str_starts_with($path, '/admin/user-manager/') || str_starts_with($path, '/admin/cinema-applications/');
+                return str_starts_with($path, '/api/') || str_starts_with($path, '/admin/user-manager/') || str_starts_with($path, '/admin/cinema-applications/') || str_starts_with($path, '/admin/change-requests/');
             }))
 
             // Cross-origin: allow the WP shell to call us with credentials.

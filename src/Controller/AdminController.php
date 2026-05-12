@@ -980,4 +980,258 @@ class AdminController extends AppController
             'is_accessible' => !empty($data['is_accessible']) ? 1 : 0,
         ];
     }
+
+    /* ───────────────── Change requests (B2B queue) ─────────────────
+       B2B operators submit proposed changes via /api/b2b/sessions/import.
+       Admins review them here. Approval applies the payload to the live
+       MovieSessions rows; rejection just records a note + emails the operator. */
+
+    public function changeRequests(): void { $this->requireAdmin(); }
+
+    public function changeRequestsData(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+
+        $rows = FactoryLocator::get('Table')->get('B2bChangeRequests')
+            ->find()
+            ->select([
+                'id'               => 'B2bChangeRequests.id',
+                'user_id'          => 'B2bChangeRequests.user_id',
+                'submitter_email'  => 'Users.email',
+                'submitter_name'   => 'Users.name',
+                'cinema_source_id' => 'B2bChangeRequests.cinema_source_id',
+                'cinema_name'      => 'CinemaSources.cinema_name',
+                'entity_type'      => 'B2bChangeRequests.entity_type',
+                'summary'          => 'B2bChangeRequests.summary',
+                'status'           => 'B2bChangeRequests.status',
+                'admin_note'       => 'B2bChangeRequests.admin_note',
+                'reviewed_at'      => 'B2bChangeRequests.reviewed_at',
+                'created'          => 'B2bChangeRequests.created',
+            ])
+            ->leftJoinWith('Users')
+            ->leftJoinWith('CinemaSources')
+            ->orderByDesc('B2bChangeRequests.created')
+            ->disableHydration();
+
+        $out = [];
+        foreach ($rows as $r) {
+            $r['created']     = $r['created']     instanceof \DateTimeInterface ? $r['created']->format('Y-m-d H:i')     : (string)$r['created'];
+            $r['reviewed_at'] = $r['reviewed_at'] instanceof \DateTimeInterface ? $r['reviewed_at']->format('Y-m-d H:i') : ($r['reviewed_at'] === null ? null : (string)$r['reviewed_at']);
+            $out[] = $r;
+        }
+        return $this->response->withType('application/json')->withStringBody(json_encode($out, JSON_UNESCAPED_SLASHES));
+    }
+
+    /**
+     * GET /admin/change-requests/{id}.json
+     * Returns the full payload so the admin UI can render a diff.
+     */
+    public function changeRequestsDetail(int $id): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+
+        $tbl = FactoryLocator::get('Table')->get('B2bChangeRequests');
+        $row = $tbl->find()
+            ->where(['B2bChangeRequests.id' => $id])
+            ->contain(['Users', 'CinemaSources'])
+            ->first();
+        if (!$row) {
+            return $this->response->withType('application/json')->withStatus(404)
+                ->withStringBody(json_encode(['error' => 'Not found']));
+        }
+
+        $payload = json_decode((string)$row->payload, true) ?: [];
+
+        // For sessions: pull current state of each id in payload so the UI
+        // can show before/after. Inserts have no "before".
+        $current = [];
+        if ($row->entity_type === 'sessions') {
+            $ids = array_values(array_filter(array_column($payload, 'id'), fn($v) => $v > 0));
+            if ($ids) {
+                $cur = FactoryLocator::get('Table')->get('MovieSessions')
+                    ->find()
+                    ->where(['MovieSessions.id IN' => $ids, 'MovieSessions.cinema_source_id' => $row->cinema_source_id])
+                    ->select([
+                        'id'                   => 'MovieSessions.id',
+                        'movie_id'             => 'MovieSessions.movie_id',
+                        'movie_title'          => 'Movies.title',
+                        'caption_type'         => 'MovieSessions.caption_type',
+                        'session_date'         => 'MovieSessions.session_date',
+                        'session_time_display' => 'MovieSessions.session_time_display',
+                        'session_start'        => 'MovieSessions.session_start',
+                        'booking_url'          => 'MovieSessions.booking_url',
+                        'is_accessible'        => 'MovieSessions.is_accessible',
+                    ])
+                    ->leftJoinWith('Movies')
+                    ->disableHydration();
+                foreach ($cur as $c) {
+                    $c['session_date']  = $c['session_date']  instanceof \DateTimeInterface ? $c['session_date']->format('Y-m-d')      : (string)$c['session_date'];
+                    $c['session_start'] = $c['session_start'] instanceof \DateTimeInterface ? $c['session_start']->format('Y-m-d H:i') : (string)$c['session_start'];
+                    $current[(int)$c['id']] = $c;
+                }
+            }
+        }
+
+        return $this->response->withType('application/json')->withStringBody(json_encode([
+            'id'             => $row->id,
+            'entity_type'    => $row->entity_type,
+            'status'         => $row->status,
+            'summary'        => $row->summary,
+            'admin_note'     => $row->admin_note,
+            'created'        => $row->created instanceof \DateTimeInterface ? $row->created->format('Y-m-d H:i') : (string)$row->created,
+            'cinema'         => $row->cinema_source ? [
+                'id' => $row->cinema_source->id, 'cinema_name' => $row->cinema_source->cinema_name,
+            ] : null,
+            'submitter'      => $row->user ? [
+                'id' => $row->user->id, 'name' => $row->user->name, 'email' => $row->user->email,
+            ] : null,
+            'proposed'       => $payload,
+            'current'        => $current,
+        ], JSON_UNESCAPED_SLASHES));
+    }
+
+    /**
+     * POST /admin/change-requests/approve  body: { id }
+     * Apply the payload inside a transaction. Sessions are upserted (id>0 = update,
+     * id=null = insert). If any row throws, the transaction rolls back and the
+     * request stays pending so the admin can re-try.
+     */
+    public function changeRequestsApprove(): \Cake\Http\Response
+    {
+        $auth = $this->requireAdmin();
+        $this->request->allowMethod(['post']);
+        $id = (int)$this->request->getData('id');
+        if ($id <= 0) return $this->jsonResponse(400, ['error' => 'id required']);
+
+        $tbl = FactoryLocator::get('Table')->get('B2bChangeRequests');
+        $cr  = $tbl->find()->where(['id' => $id, 'status' => 'pending'])->first();
+        if (!$cr) return $this->jsonResponse(404, ['error' => 'Pending change-request not found']);
+
+        $payload = json_decode((string)$cr->payload, true) ?: [];
+        if (!$payload) return $this->jsonResponse(400, ['error' => 'Empty payload']);
+
+        $applied = 0; $errors = [];
+        $conn = $tbl->getConnection();
+
+        try {
+            $conn->begin();
+
+            if ($cr->entity_type === 'sessions') {
+                $ms = FactoryLocator::get('Table')->get('MovieSessions');
+                foreach ($payload as $i => $rec) {
+                    // Force the cinema_source_id to the change-request's
+                    // cinema; never trust the spreadsheet to declare which
+                    // cinema it's editing.
+                    $rec['cinema_source_id'] = (int)$cr->cinema_source_id;
+
+                    if (!empty($rec['id'])) {
+                        $entity = $ms->find()
+                            ->where(['id' => (int)$rec['id'], 'cinema_source_id' => (int)$cr->cinema_source_id])
+                            ->first();
+                        if (!$entity) {
+                            $errors[] = "Row $i: session #{$rec['id']} not found for this cinema, skipped";
+                            continue;
+                        }
+                        $ms->patchEntity($entity, $rec, ['accessibleFields' => [
+                            'movie_id' => true, 'caption_type' => true, 'session_date' => true,
+                            'session_time_display' => true, 'session_start' => true,
+                            'booking_url' => true, 'is_accessible' => true,
+                        ]]);
+                        $ms->saveOrFail($entity);
+                    } else {
+                        // Derive session_day (varchar 10, NOT NULL) + iso_date_t
+                        // from session_date so inserts satisfy the schema.
+                        if (!empty($rec['session_date'])) {
+                            $dt = new \DateTime((string)$rec['session_date']);
+                            if (empty($rec['session_day']))  $rec['session_day']  = $dt->format('D');     // 'Tue'
+                            if (empty($rec['iso_date_t']))   $rec['iso_date_t']   = $dt->format(\DateTime::ATOM);
+                        }
+                        $entity = $ms->newEntity($rec, ['accessibleFields' => [
+                            'movie_id' => true, 'cinema_source_id' => true, 'caption_type' => true,
+                            'session_date' => true, 'session_time_display' => true,
+                            'session_start' => true, 'session_day' => true, 'iso_date_t' => true,
+                            'booking_url' => true, 'is_accessible' => true, 'chain' => true,
+                        ]]);
+                        // chain defaults to the cinema's chain on insert.
+                        if (empty($entity->chain)) {
+                            $cs = FactoryLocator::get('Table')->get('CinemaSources')
+                                ->find()->where(['id' => (int)$cr->cinema_source_id])->first();
+                            if ($cs) $entity->chain = $cs->chain;
+                        }
+                        $ms->saveOrFail($entity);
+                    }
+                    $applied++;
+                }
+            } else {
+                $errors[] = 'Entity type "' . $cr->entity_type . '" not yet supported for auto-apply';
+            }
+
+            $cr->set('status',      'approved', ['guard' => false]);
+            $cr->set('reviewed_by', (int)$auth['id'],    ['guard' => false]);
+            $cr->set('reviewed_at', new \DateTime(),     ['guard' => false]);
+            $tbl->saveOrFail($cr);
+
+            $conn->commit();
+        } catch (\Throwable $e) {
+            $conn->rollback();
+            return $this->jsonResponse(500, ['error' => 'Could not apply: ' . $e->getMessage()]);
+        }
+
+        // Best-effort notify - failures don't roll back the approval.
+        try {
+            $u = FactoryLocator::get('Table')->get('Users')->find()->where(['id' => $cr->user_id])->first();
+            if ($u && $u->email) {
+                $body = "Hi " . $u->name . ","
+                      . "\n\nYour data change request has been approved and applied. $applied row(s) updated."
+                      . "\n\nYou can see your live data at https://staging.hearandsee.com.au/b2b/data-management/."
+                      . "\n\nHear and See";
+                (new \Cake\Mailer\Mailer('default'))
+                    ->setTo($u->email, $u->name)
+                    ->setSubject('Your data change request was approved')
+                    ->deliver($body);
+            }
+        } catch (\Throwable $e) { /* swallow */ }
+
+        return $this->jsonResponse(200, ['ok' => true, 'applied' => $applied, 'errors' => $errors]);
+    }
+
+    /**
+     * POST /admin/change-requests/reject  body: { id, reason? }
+     */
+    public function changeRequestsReject(): \Cake\Http\Response
+    {
+        $auth = $this->requireAdmin();
+        $this->request->allowMethod(['post']);
+        $id = (int)$this->request->getData('id');
+        $reason = trim((string)$this->request->getData('reason', ''));
+        if ($id <= 0) return $this->jsonResponse(400, ['error' => 'id required']);
+
+        $tbl = FactoryLocator::get('Table')->get('B2bChangeRequests');
+        $cr  = $tbl->find()->where(['id' => $id, 'status' => 'pending'])->first();
+        if (!$cr) return $this->jsonResponse(404, ['error' => 'Pending change-request not found']);
+
+        $cr->set('status',      'rejected', ['guard' => false]);
+        $cr->set('admin_note',  $reason !== '' ? $reason : null, ['guard' => false]);
+        $cr->set('reviewed_by', (int)$auth['id'],   ['guard' => false]);
+        $cr->set('reviewed_at', new \DateTime(),    ['guard' => false]);
+        $tbl->saveOrFail($cr);
+
+        try {
+            $u = FactoryLocator::get('Table')->get('Users')->find()->where(['id' => $cr->user_id])->first();
+            if ($u && $u->email) {
+                $body = "Hi " . $u->name . ","
+                      . "\n\nYour data change request was not applied."
+                      . ($reason !== '' ? "\n\nAdmin note: " . $reason : '')
+                      . "\n\nYou can re-submit a corrected file from the B2B portal."
+                      . "\n\nHear and See";
+                (new \Cake\Mailer\Mailer('default'))
+                    ->setTo($u->email, $u->name)
+                    ->setSubject('Your data change request needs another look')
+                    ->deliver($body);
+            }
+        } catch (\Throwable $e) { /* swallow */ }
+
+        return $this->jsonResponse(200, ['ok' => true]);
+    }
+
 }

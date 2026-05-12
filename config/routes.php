@@ -64,6 +64,11 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/admin/cinema-applications.json',    ['controller' => 'Admin', 'action' => 'cinemaApplicationsData']);
         $builder->connect('/admin/cinema-applications/approve', ['controller' => 'Admin', 'action' => 'cinemaApplicationsApprove']);
         $builder->connect('/admin/cinema-applications/reject',  ['controller' => 'Admin', 'action' => 'cinemaApplicationsReject']);
+        $builder->connect('/admin/change-requests',           ['controller' => 'Admin', 'action' => 'changeRequests']);
+        $builder->connect('/admin/change-requests.json',      ['controller' => 'Admin', 'action' => 'changeRequestsData']);
+        $builder->connect('/admin/change-requests/approve',   ['controller' => 'Admin', 'action' => 'changeRequestsApprove']);
+        $builder->connect('/admin/change-requests/reject',    ['controller' => 'Admin', 'action' => 'changeRequestsReject']);
+        $builder->connect('/admin/change-requests/{id}.json', ['controller' => 'Admin', 'action' => 'changeRequestsDetail'])->setPass(['id']);
                 $builder->connect('/admin/user-manager/create', ['controller' => 'Admin', 'action' => 'userManagerCreate']);
         $builder->connect('/admin/members-table',        ['controller' => 'Admin', 'action' => 'membersTable']);
         $builder->connect('/admin/members-table.json',   ['controller' => 'Admin', 'action' => 'membersTableData']);
@@ -101,6 +106,8 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/api/b2b/cinemas.xlsx',  ['controller' => 'Api', 'action' => 'b2bCinemasExport']);
         $builder->connect('/api/b2b/sessions',      ['controller' => 'Api', 'action' => 'b2bSessionsData']);
         $builder->connect('/api/b2b/sessions.xlsx', ['controller' => 'Api', 'action' => 'b2bSessionsExport']);
+        $builder->connect('/api/b2b/sessions/import',  ['controller' => 'Api', 'action' => 'b2bSessionsImport']);
+        $builder->connect('/api/b2b/change-requests',  ['controller' => 'Api', 'action' => 'b2bChangeRequests']);
 
         // Static pages
         $builder->connect('/pages/*', 'Pages::display');
