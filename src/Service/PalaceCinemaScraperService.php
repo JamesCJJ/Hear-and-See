@@ -94,7 +94,7 @@ class PalaceCinemaScraperService
         $sessionsSkipped = 0;
         $errors = 0;
 
-        // Pass 1 — scrape cinema HTML, collect raw sessions per cinema and unique movie slugs
+        // Pass 1: scrape cinema HTML, collect raw sessions per cinema and unique movie slugs
         $cinemaPayloads = [];
         $movieSlugs = [];
 
@@ -128,7 +128,7 @@ class PalaceCinemaScraperService
             }
         }
 
-        // Pass 2 — fetch movie details to derive English Subtitles flag per slug
+        // Pass 2: fetch movie details to derive English Subtitles flag per slug
         $hasEnglishSubs = [];
         $io?->out(sprintf('Fetching language data for %d unique movies...', count($movieSlugs)));
         foreach (array_keys($movieSlugs) as $slug) {
@@ -147,7 +147,7 @@ class PalaceCinemaScraperService
             }
         }
 
-        // Pass 3 — upsert
+        // Pass 3: upsert
         foreach ($sources as $source) {
             $movies = $cinemaPayloads[(int)$source->id] ?? [];
 

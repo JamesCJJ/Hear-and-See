@@ -74,7 +74,7 @@ class ApiController extends AppController
             return $this->json(400, ['ok' => false, 'error' => $err, 'field' => 'password']);
         }
 
-        // reCAPTCHA v2 — only enforced when secretKey is configured (the
+        // reCAPTCHA v2 - only enforced when secretKey is configured (the
         // verifier returns true on empty secret so dev envs still work).
         $rcToken = (string)$this->request->getData('recaptcha_token', '');
         if (!$this->verifyRecaptchaResponse($rcToken)) {
@@ -213,7 +213,7 @@ class ApiController extends AppController
 
         $todayCount = $ms->find()->where(['session_date' => $today])->count();
 
-        // Count distinct movie titles (not movie ids) — each chain has its
+        // Count distinct movie titles (not movie ids), each chain has its
         // own row per title, so counting movie_id overcounts. See
         // movies_data_debt.md.
         $titlesQuery = $ms->find()

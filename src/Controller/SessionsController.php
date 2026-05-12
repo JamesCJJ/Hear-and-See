@@ -87,7 +87,7 @@ class SessionsController extends AppController
             $captionFilter = $this->request->getQuery('accessibility', []);
             if (!is_array($captionFilter)) { $captionFilter = [$captionFilter]; }
 
-            // Date selection – default to today (or first available date)
+            // Date selection - default to today (or first available date)
             $dateFilter = trim((string)$this->request->getQuery('date'));
             if ($dateFilter === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFilter)) {
                 $dateFilter = $today;
@@ -170,7 +170,7 @@ class SessionsController extends AppController
             if ($movieSlugFilter !== '') {
                 // Resolve slug → title so we collect sessions across every
                 // chain row for the same movie (Event/Hoyts/Village all
-                // get their own row per movie — see movies_data_debt).
+                // get their own row per movie, see movies_data_debt).
                 $movieRow = $moviesTable->find()->where(['slug' => $movieSlugFilter])->first();
                 if ($movieRow) {
                     $movieConditions['title'] = $movieRow->title;

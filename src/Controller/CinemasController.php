@@ -15,7 +15,7 @@ class CinemasController extends AppController
             $q = trim((string)$this->request->getQuery('q'));
             $stateFilter = trim((string)$this->request->getQuery('state'));
             $chainFilter = trim((string)$this->request->getQuery('chain'));
-            // Near me — sort by Haversine distance when valid lat+lng present.
+            // Near me, sort by Haversine distance when valid lat+lng present.
             $userLat = (string)$this->request->getQuery('lat');
             $userLng = (string)$this->request->getQuery('lng');
             $hasUserGeo = is_numeric($userLat) && is_numeric($userLng);

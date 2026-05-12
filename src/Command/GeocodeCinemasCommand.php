@@ -69,7 +69,7 @@ class GeocodeCinemasCommand extends Command
             if ($address !== '') {
                 $variants[] = $address;
                 $parts = array_map('trim', explode(',', $address));
-                // suburb + state + postcode (last 3 segments) — Nominatim's sweet spot
+                // suburb + state + postcode (last 3 segments), Nominatims sweet spot
                 if (count($parts) >= 3) {
                     $variants[] = implode(', ', array_slice($parts, -3));
                 }

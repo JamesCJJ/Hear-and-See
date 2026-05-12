@@ -233,7 +233,7 @@ class AdminController extends AppController
     }
 
     /**
-     * Sessions table — read-only Tabulator view + xlsx round-trip.
+     * Sessions table - read-only Tabulator view + xlsx round-trip.
      * Embedded into the WP admin shell via ?embed=1.
      */
     public function sessionsTable(): void
@@ -348,7 +348,7 @@ class AdminController extends AppController
         }
 
         $sheet->freezePane('A2');
-        // Fixed widths instead of setAutoSize — autosize is O(rows*cols)
+        // Fixed widths instead of setAutoSize, autosize is O(rows*cols)
         // and blows the memory budget on 10k+ rows.
         $widths = ['A' => 7, 'B' => 9, 'C' => 30, 'D' => 13, 'E' => 25,
                    'F' => 10, 'G' => 18, 'H' => 12, 'I' => 13, 'J' => 18,
@@ -804,7 +804,7 @@ class AdminController extends AppController
     }
 
     /**
-     * Pending cinema applications — admin review queue.
+     * Pending cinema applications - admin review queue.
      */
     public function cinemaApplications(): void { $this->requireAdmin(); }
 

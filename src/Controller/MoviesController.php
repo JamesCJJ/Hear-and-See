@@ -446,7 +446,7 @@ class MoviesController extends AppController
             // Dedupe by title across chains. The schema treats
             // (source_chain, slug) as unique so the same movie gets a row
             // per chain that screens it. For the public listing we collapse
-            // those into one "winner" — the row with the richest scraped
+            // those into one "winner" - the row with the richest scraped
             // metadata. Chain-filtered queries skip this since each chain
             // has at most one row per title already.
             //

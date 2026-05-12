@@ -77,7 +77,7 @@ $baseParams = array_filter(['cinema' => $cinemaFilter, 'state' => $stateFilter]
     + array_reduce($accessFilter, fn($c, $v) => $c + ['accessibility[]' => $v], []));
 ?>
 
-<!-- ── Dark hero ────────────────────────────────────────── -->
+<!-- Dark hero -->
 <div class="mv-hero">
     <div class="ca-container mv-hero-inner">
         <div class="mv-poster-wrap">
@@ -160,7 +160,7 @@ $baseParams = array_filter(['cinema' => $cinemaFilter, 'state' => $stateFilter]
     </div>
 </div>
 
-<!-- ── Synopsis + credits ───────────────────────────────── -->
+<!-- Synopsis + credits -->
 <div class="mv-body">
     <div class="ca-container">
         <?php if (!empty($movie['synopsis'])): ?>
@@ -188,7 +188,7 @@ $baseParams = array_filter(['cinema' => $cinemaFilter, 'state' => $stateFilter]
     </div>
 </div>
 
-<!-- ── Session Times (sidebar layout) ───────────────────── -->
+<!-- Session Times (sidebar layout) -->
 <div class="mv-sessions">
     <div class="ca-container">
         <h2 class="mv-sessions-heading">Session Times</h2>

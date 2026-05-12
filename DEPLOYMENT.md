@@ -1,4 +1,4 @@
-# Hear and See — Deployment & Operations
+# Hear and See - Deployment & Operations
 
 This is the runbook for the **CakePHP backend** at
 `hearandsee.oogabooga.cloud` (Cloudflare Tunnel → home VM at
@@ -27,7 +27,7 @@ is `staging.hearandsee.com.au` + `hearandsee.com.au` (see
 
 ## Required secrets
 
-These live in **`config/app_local.php` and `config/.env`** — both
+These live in **`config/app_local.php` and `config/.env`** - both
 gitignored. A fresh deploy needs you to recreate them by hand
 (the file alongside this one, `app_local.example.php`, is a template).
 
@@ -115,7 +115,7 @@ inheritance). One-pass changes:
 | emailit dashboard / DNS | SPF / DKIM | confirm the new sending domain is authenticated |
 
 After deploy:
-1. `bin/cake migrations status` — sanity-check
+1. `bin/cake migrations status` - sanity-check
 2. Sign in via `/login/` → land on `/admin-dashboard/` (admin demo account)
 3. User manager → create one user, issue reset link, confirm email arrives
 
@@ -139,9 +139,9 @@ Not automated yet. Suggested cron:
 - Cloudflare Tunnel: `journalctl -u cloudflared -e`
 
 ### SSH access (Tailscale-only)
-- `team@100.121.74.28` — original admin
-- `junjue@100.121.74.28` — dev
-- `james@100.121.74.28` — dev
+- `team@100.121.74.28` - original admin
+- `junjue@100.121.74.28` - dev
+- `james@100.121.74.28` - dev
 All have NOPASSWD sudo (see `/etc/sudoers.d/`).
 
 ### Rotating the WP deploy key
@@ -153,7 +153,7 @@ through wp-admin. Update `.env` on the WP repo machine too.
 
 These are tracked in `~/.claude/projects/-home-ivan-hearandsee-wp/memory/`:
 
-- `movies_data_debt.md` — duplicate movie rows per chain, inconsistent
+- `movies_data_debt.md` - duplicate movie rows per chain, inconsistent
   rating/genre casing. UI dedupes at query time; storage layer is dirty.
-- `cinemas_geo_debt.md` — `cinema_sources` has no lat/lng, so the
+- `cinemas_geo_debt.md` - `cinema_sources` has no lat/lng, so the
   "Near me" button shows but doesn't actually rank by distance.
