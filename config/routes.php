@@ -110,6 +110,10 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/api/b2b/sessions.xlsx', ['controller' => 'Api', 'action' => 'b2bSessionsExport']);
         $builder->connect('/api/b2b/sessions/import',  ['controller' => 'Api', 'action' => 'b2bSessionsImport']);
         $builder->connect('/api/b2b/cinemas/import',   ['controller' => 'Api', 'action' => 'b2bCinemasImport']);
+        // B2B Cake-rendered HTML views (embedded as iframes in the WP shell).
+        // Server-rendered Tabulator tables that mirror the /admin/*-table pattern.
+        $builder->connect('/b2b/cinemas-table',  ['controller' => 'B2b', 'action' => 'cinemasTable']);
+        $builder->connect('/b2b/sessions-table', ['controller' => 'B2b', 'action' => 'sessionsTable']);
         $builder->connect('/api/b2b/change-requests',  ['controller' => 'Api', 'action' => 'b2bChangeRequests']);
 
         // Static pages
