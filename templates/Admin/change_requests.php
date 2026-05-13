@@ -125,9 +125,22 @@ $this->assign('title', 'Change requests');
         });
         html += '</tbody></table></div>';
 
+        // Source-of-truth preview: list the ids that will be deleted on
+        // approval (current scope - payload ids). Sessions only; cinemas
+        // change-requests are exactly one row, no scope deletes.
+        var deletePreview = '';
+        if (d.entity_type === 'sessions' && d.will_delete_ids && d.will_delete_ids.length) {
+            deletePreview = '<p class="cr-detail__meta" style="color:#A32D2D">'
+                          + '⚠ Approving will also <strong>delete ' + d.will_delete_ids.length + ' existing session(s)</strong> '
+                          + 'currently in the database for this cinema that are not in the operator\'s file '
+                          + '(source-of-truth import).<br>Session ids: ' + d.will_delete_ids.join(', ')
+                          + '</p>';
+        }
+
         var actions = '';
         if (d.status === 'pending') {
-            actions = '<div class="cr-detail__actions">'
+            actions = deletePreview
+                    + '<div class="cr-detail__actions">'
                     + '<button class="ca-btn ca-btn--primary" data-action="approve" data-rid="' + d.id + '">✓ Approve and apply</button> '
                     + '<button class="ca-btn ca-btn--danger"  data-action="reject"  data-rid="' + d.id + '">✗ Reject</button>'
                     + '</div>';

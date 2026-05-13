@@ -121,25 +121,61 @@ window.HS_TABLE_CONFIG = '__movies_table__';
             set('Importing ' + file.name + '…');
             var fd = new FormData();
             fd.append('file', file);
-            fetch('<?= $this->Url->build('/admin/movies-table/import') ?>', {
-                method: 'POST', body: fd, credentials: 'include',
-            }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
-              .then(function (r) {
-                  if (!r.ok) {
-                      var msg = r.body.error || 'Import failed.';
-                      if (r.body.errors && r.body.errors.length) {
-                          msg += ' First few: ' + r.body.errors.slice(0, 3)
-                              .map(function (e) { return 'row ' + e.row + ' / ' + e.field + ': ' + e.message; })
-                              .join('  |  ');
-                          if (r.body.errors.length > 3) msg += ' …+' + (r.body.errors.length - 3) + ' more';
-                      }
-                      set(msg, 'error');
-                      return;
-                  }
-                  set('Updated ' + r.body.updated + ', created ' + r.body.created + '.', 'ok');
-                  table.replaceData();
-              }).catch(function (e) { set('Network error: ' + e.message, 'error'); })
-                .finally(function () { importBtn.disabled = false; importInput.value = ''; });
+            // Two-phase upload. First POST is a dry-run that returns
+            // would_insert / would_update / would_delete counts. Show a
+            // confirm dialog so the admin sees exactly what the import
+            // will do (especially deletes - source-of-truth means rows
+            // missing from the spreadsheet get removed from the db).
+            // Second POST sets apply=1 to actually run it.
+            function doRequest(applyFlag) {
+                var fd2 = new FormData();
+                fd2.append('file', file);
+                if (applyFlag) fd2.append('apply', '1');
+                return fetch('<?= $this->Url->build('/admin/movies-table/import') ?>', {
+                    method: 'POST', body: fd2, credentials: 'include',
+                }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); });
+            }
+            doRequest(false).then(function (r) {
+                if (!r.ok) {
+                    var msg = r.body.error || 'Import failed.';
+                    if (r.body.errors && r.body.errors.length) {
+                        msg += ' First few: ' + r.body.errors.slice(0, 3)
+                            .map(function (e) { return 'row ' + e.row + ' / ' + e.field + ': ' + e.message; })
+                            .join('  |  ');
+                        if (r.body.errors.length > 3) msg += ' \u2026+' + (r.body.errors.length - 3) + ' more';
+                    }
+                    setStatus(msg, 'error');
+                    return null;
+                }
+                var b = r.body;
+                var ok = confirm(
+                    'About to apply changes to the database:\n\n'
+                    + '  Insert ' + b.would_insert + ' new row(s)\n'
+                    + '  Update ' + b.would_update + ' existing row(s)\n'
+                    + '  Delete ' + b.would_delete + ' row(s) missing from the spreadsheet\n\n'
+                    + (b.would_delete > 0
+                        ? 'DELETIONS ARE PERMANENT. Make sure the spreadsheet is the complete source of truth for the rows in scope.\n\n'
+                        : '')
+                    + 'Continue?'
+                );
+                if (!ok) { setStatus('Cancelled. No changes applied.', null); return null; }
+                setStatus('Applying\u2026');
+                return doRequest(true);
+            }).then(function (r) {
+                if (!r) return;
+                if (!r.ok) { setStatus((r.body.error || 'Apply failed.'), 'error'); return; }
+                var parts = [];
+                if (typeof r.body.created !== 'undefined') parts.push('Created ' + r.body.created);
+                if (typeof r.body.updated !== 'undefined') parts.push('Updated ' + r.body.updated);
+                if (typeof r.body.deleted !== 'undefined') parts.push('Deleted ' + r.body.deleted);
+                setStatus(parts.join(', ') + '.', 'ok');
+                if (typeof table !== 'undefined') table.replaceData();
+            }).catch(function (e) {
+                setStatus('Network error: ' + e.message, 'error');
+            }).finally(function () {
+                importBtn.disabled = false;
+                importInput.value = '';
+            });
         });
     }
 }());

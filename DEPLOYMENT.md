@@ -177,3 +177,23 @@ a failed SMTP run).
 
 On cPanel: add both via Cron Jobs in the control panel using the same
 command lines, adjusted to your install path.
+
+## Scrapers (cron)
+
+Five chain-specific scrapers populate movie_sessions. Run them every 3 days
+staggered so they don't compete for the same DB locks:
+
+```cron
+# Scrapers - every 3 days at 3am, 10-min staggered
+0 3 */3 * * cd /var/www/fantasticsix && bin/cake scrape_event_sessions >> logs/scrape.log 2>&1
+10 3 */3 * * cd /var/www/fantasticsix && bin/cake scrape_hoyts_sessions >> logs/scrape.log 2>&1
+20 3 */3 * * cd /var/www/fantasticsix && bin/cake scrape_palace_sessions >> logs/scrape.log 2>&1
+30 3 */3 * * cd /var/www/fantasticsix && bin/cake scrape_village_sessions >> logs/scrape.log 2>&1
+40 3 */3 * * cd /var/www/fantasticsix && bin/cake scrape_movingstory_sessions >> logs/scrape.log 2>&1
+```
+
+Scrapers don't delete; they upsert. If admin / B2B has imported a
+source-of-truth xlsx that deleted some scraped sessions, the next
+scrape run will re-add them. This is acceptable for the unit
+deliverable - moving to every-3-days reduces how often manual fixes
+get overwritten.

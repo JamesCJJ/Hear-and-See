@@ -191,6 +191,12 @@ class MoviesController extends AppController
 
             $conditions = ['movie_id' => $movieId];
 
+            // Phase 12: hide sessions that have already started. No one
+            // books a session that happened an hour ago (the booking
+            // links are dead anyway). The movie-detail page only shows
+            // future sessions.
+            $conditions['session_start >='] = date('Y-m-d H:i:s');
+
             // Date filter
             $dateFilter = trim((string)($filters['date'] ?? ''));
             if ($dateFilter !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFilter)) {

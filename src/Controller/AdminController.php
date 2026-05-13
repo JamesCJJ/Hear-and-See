@@ -403,8 +403,51 @@ class AdminController extends AppController
             ]);
         }
 
+        // Phase 11: source-of-truth diff. The xlsx is canonical for the
+        // cinemas it touches. Sessions in those cinemas that aren't in
+        // the xlsx get deleted.
         $tbl = FactoryLocator::get('Table')->get('MovieSessions');
-        $created = 0; $updated = 0; $errors = [];
+        $cinemaIds = array_values(array_unique(array_map(
+            fn ($r) => (int)$r['cinema_source_id'],
+            $result['rows']
+        )));
+        $xlsxIds = array_values(array_filter(array_map(
+            fn ($r) => (int)($r['id'] ?? 0),
+            $result['rows']
+        ), fn ($v) => $v > 0));
+
+        $currentIds = [];
+        if ($cinemaIds) {
+            $currentIds = $tbl->find()
+                ->where(['cinema_source_id IN' => $cinemaIds])
+                ->select(['id'])
+                ->disableHydration()
+                ->all()
+                ->extract('id')
+                ->toList();
+            $currentIds = array_map('intval', $currentIds);
+        }
+
+        $deleteIds   = array_values(array_diff($currentIds, $xlsxIds));
+        $wouldInsert = count(array_filter($result['rows'], fn ($r) => (int)($r['id'] ?? 0) === 0));
+        $wouldUpdate = count($xlsxIds);
+        $wouldDelete = count($deleteIds);
+
+        // Dry-run: show the operator what would happen. JS template
+        // shows a confirm dialog with these numbers before re-posting
+        // with apply=1.
+        if (!$this->request->getData('apply')) {
+            return $this->jsonResponse(200, [
+                'dry_run'      => true,
+                'would_insert' => $wouldInsert,
+                'would_update' => $wouldUpdate,
+                'would_delete' => $wouldDelete,
+                'cinemas_in_scope' => count($cinemaIds),
+                'errors'       => [],
+            ]);
+        }
+
+        $created = 0; $updated = 0; $deleted = 0; $errors = [];
         $conn = $tbl->getConnection();
 
         try {
@@ -441,6 +484,9 @@ class AdminController extends AppController
                     $created++;
                 }
             }
+            if ($deleteIds) {
+                $deleted = $tbl->deleteAll(['id IN' => $deleteIds]);
+            }
             $conn->commit();
         } catch (\Throwable $e) {
             $conn->rollback();
@@ -448,8 +494,9 @@ class AdminController extends AppController
         }
 
         return $this->jsonResponse(200, [
-            'updated' => $updated,
             'created' => $created,
+            'updated' => $updated,
+            'deleted' => $deleted,
             'errors'  => $errors,
         ]);
     }
@@ -1088,12 +1135,31 @@ class AdminController extends AppController
             }
         }
 
+        // For sessions: compute which existing session ids will be deleted
+        // by approval (current scope - payload ids). Admin sees this in
+        // the diff panel before clicking Approve.
+        $willDeleteIds = [];
+        if ($row->entity_type === 'sessions') {
+            $payloadIds = array_values(array_filter(array_column($payload, 'id'), fn ($v) => $v > 0));
+            $currentIds = FactoryLocator::get('Table')->get('MovieSessions')
+                ->find()
+                ->where(['cinema_source_id' => (int)$row->cinema_source_id])
+                ->select(['id'])
+                ->disableHydration()
+                ->all()
+                ->extract('id')
+                ->toList();
+            $currentIds = array_map('intval', $currentIds);
+            $willDeleteIds = array_values(array_diff($currentIds, $payloadIds));
+        }
+
         return $this->response->withType('application/json')->withStringBody(json_encode([
             'id'             => $row->id,
             'entity_type'    => $row->entity_type,
             'status'         => $row->status,
             'summary'        => $row->summary,
             'admin_note'     => $row->admin_note,
+            'will_delete_ids'=> $willDeleteIds,
             'created'        => $row->created instanceof \DateTimeInterface ? $row->created->format('Y-m-d H:i') : (string)$row->created,
             'cinema'         => $row->cinema_source ? [
                 'id' => $row->cinema_source->id, 'cinema_name' => $row->cinema_source->cinema_name,
@@ -1134,6 +1200,26 @@ class AdminController extends AppController
 
             if ($cr->entity_type === 'sessions') {
                 $ms = FactoryLocator::get('Table')->get('MovieSessions');
+
+                // Source-of-truth: payload is the full desired state for
+                // this operator's sessions. Anything currently in the db
+                // for this cinema_source_id that isn't in the payload
+                // gets deleted on approval.
+                $cinemaId    = (int)$cr->cinema_source_id;
+                $payloadIds  = array_values(array_filter(array_map(
+                    fn ($r) => (int)($r['id'] ?? 0),
+                    $payload
+                ), fn ($v) => $v > 0));
+                $currentIds  = $ms->find()
+                    ->where(['cinema_source_id' => $cinemaId])
+                    ->select(['id'])
+                    ->disableHydration()
+                    ->all()
+                    ->extract('id')
+                    ->toList();
+                $currentIds = array_map('intval', $currentIds);
+                $deleteIds  = array_values(array_diff($currentIds, $payloadIds));
+
                 foreach ($payload as $i => $rec) {
                     // Force the cinema_source_id to the change-request's
                     // cinema; never trust the spreadsheet to declare which
@@ -1177,6 +1263,10 @@ class AdminController extends AppController
                         $ms->saveOrFail($entity);
                     }
                     $applied++;
+                }
+                if ($deleteIds) {
+                    $deleted = $ms->deleteAll(['id IN' => $deleteIds]);
+                    $applied += $deleted;
                 }
             } elseif ($cr->entity_type === 'cinemas') {
                 $cs = FactoryLocator::get('Table')->get('CinemaSources');
@@ -1308,9 +1398,48 @@ class AdminController extends AppController
             ]);
         }
 
+        // Source-of-truth: scope = chains in the xlsx. Cinemas in those
+        // chains but not in the xlsx get deleted (and their sessions +
+        // favourite-cinema rows cascade). Chains NOT in the xlsx are
+        // untouched - safer than nuking the whole table on a partial
+        // upload.
         $tbl  = FactoryLocator::get('Table')->get('CinemaSources');
+        $chains = array_values(array_unique(array_map(
+            fn ($r) => (string)$r['chain'],
+            $result['rows']
+        )));
+        $xlsxIds = array_values(array_filter(array_map(
+            fn ($r) => (int)($r['id'] ?? 0),
+            $result['rows']
+        ), fn ($v) => $v > 0));
+
+        $currentIds = $tbl->find()
+            ->where(['chain IN' => $chains])
+            ->select(['id'])
+            ->disableHydration()
+            ->all()
+            ->extract('id')
+            ->toList();
+        $currentIds = array_map('intval', $currentIds);
+        $deleteIds  = array_values(array_diff($currentIds, $xlsxIds));
+
+        $wouldInsert = count(array_filter($result['rows'], fn ($r) => (int)($r['id'] ?? 0) === 0));
+        $wouldUpdate = count($xlsxIds);
+        $wouldDelete = count($deleteIds);
+
+        if (!$this->request->getData('apply')) {
+            return $this->jsonResponse(200, [
+                'dry_run'      => true,
+                'would_insert' => $wouldInsert,
+                'would_update' => $wouldUpdate,
+                'would_delete' => $wouldDelete,
+                'chains_in_scope' => count($chains),
+                'errors'       => [],
+            ]);
+        }
+
+        $created = 0; $updated = 0; $deleted = 0; $errors = [];
         $conn = $tbl->getConnection();
-        $created = 0; $updated = 0; $errors = [];
 
         try {
             $conn->begin();
@@ -1338,13 +1467,24 @@ class AdminController extends AppController
                     $created++;
                 }
             }
+            if ($deleteIds) {
+                // Cascade: a cinema's sessions and favourite-cinema rows
+                // can't outlive the cinema itself. App-level rather than
+                // FK cascade so the cleanup works on existing data
+                // without a schema change.
+                FactoryLocator::get('Table')->get('MovieSessions')
+                    ->deleteAll(['cinema_source_id IN' => $deleteIds]);
+                FactoryLocator::get('Table')->get('UserFavouriteCinemas')
+                    ->deleteAll(['cinema_source_id IN' => $deleteIds]);
+                $deleted = $tbl->deleteAll(['id IN' => $deleteIds]);
+            }
             $conn->commit();
         } catch (\Throwable $e) {
             $conn->rollback();
             return $this->jsonResponse(500, ['error' => 'Apply failed: ' . $e->getMessage()]);
         }
 
-        return $this->jsonResponse(200, ['updated' => $updated, 'created' => $created, 'errors' => $errors]);
+        return $this->jsonResponse(200, ['created' => $created, 'updated' => $updated, 'deleted' => $deleted, 'errors' => $errors]);
     }
 
     /**
@@ -1380,9 +1520,49 @@ class AdminController extends AppController
             ]);
         }
 
-        $tbl  = FactoryLocator::get('Table')->get('Movies');
+        // Source-of-truth scoped by source_chain (chains in xlsx).
+        // Movies not in xlsx for those chains are deleted; their sessions
+        // and saved-movie rows cascade.
+        $tbl = FactoryLocator::get('Table')->get('Movies');
+        $chains = array_values(array_unique(array_filter(array_map(
+            fn ($r) => (string)($r['source_chain'] ?? ''),
+            $result['rows']
+        ))));
+        $xlsxIds = array_values(array_filter(array_map(
+            fn ($r) => (int)($r['id'] ?? 0),
+            $result['rows']
+        ), fn ($v) => $v > 0));
+
+        $currentIds = [];
+        if ($chains) {
+            $currentIds = $tbl->find()
+                ->where(['source_chain IN' => $chains])
+                ->select(['id'])
+                ->disableHydration()
+                ->all()
+                ->extract('id')
+                ->toList();
+            $currentIds = array_map('intval', $currentIds);
+        }
+        $deleteIds = array_values(array_diff($currentIds, $xlsxIds));
+
+        $wouldInsert = count(array_filter($result['rows'], fn ($r) => (int)($r['id'] ?? 0) === 0));
+        $wouldUpdate = count($xlsxIds);
+        $wouldDelete = count($deleteIds);
+
+        if (!$this->request->getData('apply')) {
+            return $this->jsonResponse(200, [
+                'dry_run'      => true,
+                'would_insert' => $wouldInsert,
+                'would_update' => $wouldUpdate,
+                'would_delete' => $wouldDelete,
+                'chains_in_scope' => count($chains),
+                'errors'       => [],
+            ]);
+        }
+
+        $created = 0; $updated = 0; $deleted = 0; $errors = [];
         $conn = $tbl->getConnection();
-        $created = 0; $updated = 0; $errors = [];
 
         try {
             $conn->begin();
@@ -1409,13 +1589,20 @@ class AdminController extends AppController
                     $created++;
                 }
             }
+            if ($deleteIds) {
+                FactoryLocator::get('Table')->get('MovieSessions')
+                    ->deleteAll(['movie_id IN' => $deleteIds]);
+                FactoryLocator::get('Table')->get('UserSavedMovies')
+                    ->deleteAll(['movie_id IN' => $deleteIds]);
+                $deleted = $tbl->deleteAll(['id IN' => $deleteIds]);
+            }
             $conn->commit();
         } catch (\Throwable $e) {
             $conn->rollback();
             return $this->jsonResponse(500, ['error' => 'Apply failed: ' . $e->getMessage()]);
         }
 
-        return $this->jsonResponse(200, ['updated' => $updated, 'created' => $created, 'errors' => $errors]);
+        return $this->jsonResponse(200, ['created' => $created, 'updated' => $updated, 'deleted' => $deleted, 'errors' => $errors]);
     }
 
 }
