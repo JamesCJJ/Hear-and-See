@@ -704,13 +704,21 @@ class ApiController extends AppController
                 : $nextRow['session_start']->format('D, j M, g:i A'))
             : null;
 
+        // Pending change-requests for this cinema. Shows up as a card on
+        // /b2b/ overview so the operator can see at a glance that they
+        // have edits waiting for admin review.
+        $pendingChanges = FactoryLocator::get('Table')->get('B2bChangeRequests')
+            ->find()
+            ->where(['cinema_source_id' => $cid, 'status' => 'pending'])
+            ->count();
+
         return $this->json(200, [
             'cinema'           => $cinema,
             'total_sessions'   => $totalSessions,
             'upcoming'         => $upcoming,
             'recent_30_days'   => $recent30,
             'next_session_at'  => $nextAt,
-            'pending_changes'  => 0,   // Phase 3 fills this in
+            'pending_changes'  => $pendingChanges,
         ]);
     }
 
