@@ -732,13 +732,17 @@ class AdminController extends AppController
         $user->password_reset_expires = \Cake\I18n\FrozenTime::now()->addHours(1);
         $users->saveOrFail($user);
 
-        // Build the reset URL against the public host. Cake's fullBaseUrl
-        // points at the internal IP (Apache vhost is LAN-bound).
-        $req = $this->request;
-        $uri = $req->getUri();
-        $publicHost = $req->getHeaderLine('X-Forwarded-Host') ?: $uri->getHost();
-        $publicScheme = $req->getHeaderLine('X-Forwarded-Proto') ?: $uri->getScheme();
-        $resetUrl = $publicScheme . '://' . $publicHost . '/reset-password/' . $token;
+        // Reset URL points at the WP /reset-password/ page. App.publicUrl
+        // config wins; fall back to X-Forwarded-Host then request URI host.
+        $publicUrl = (string)\Cake\Core\Configure::read('App.publicUrl', '');
+        if ($publicUrl === '') {
+            $req = $this->request;
+            $uri = $req->getUri();
+            $publicHost = $req->getHeaderLine('X-Forwarded-Host') ?: $uri->getHost();
+            $publicScheme = $req->getHeaderLine('X-Forwarded-Proto') ?: $uri->getScheme();
+            $publicUrl = $publicScheme . '://' . $publicHost;
+        }
+        $resetUrl = rtrim($publicUrl, '/') . '/reset-password/?token=' . urlencode($token);
 
         $sent = false;
         $error = null;

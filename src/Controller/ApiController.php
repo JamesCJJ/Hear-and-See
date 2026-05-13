@@ -316,11 +316,20 @@ class ApiController extends AppController
             $user->password_reset_expires = \Cake\I18n\FrozenTime::now()->addHours(1);
             FactoryLocator::get('Table')->get('Users')->saveOrFail($user);
 
-            $req = $this->request;
-            $uri = $req->getUri();
-            $publicHost = $req->getHeaderLine('X-Forwarded-Host') ?: $uri->getHost();
-            $publicScheme = $req->getHeaderLine('X-Forwarded-Proto') ?: $uri->getScheme();
-            $resetUrl = $publicScheme . '://' . $publicHost . '/reset-password/' . $token;
+            // Reset email link points at the WP /reset-password/ page on
+            // the public host. App.publicUrl config wins; fall back to
+            // X-Forwarded-Host (set by the Cloudflare tunnel) and finally
+            // the request URI host. ?token= query param so we don't need
+            // a WP rewrite rule.
+            $publicUrl = (string)\Cake\Core\Configure::read('App.publicUrl', '');
+            if ($publicUrl === '') {
+                $req = $this->request;
+                $uri = $req->getUri();
+                $publicHost = $req->getHeaderLine('X-Forwarded-Host') ?: $uri->getHost();
+                $publicScheme = $req->getHeaderLine('X-Forwarded-Proto') ?: $uri->getScheme();
+                $publicUrl = $publicScheme . '://' . $publicHost;
+            }
+            $resetUrl = rtrim($publicUrl, '/') . '/reset-password/?token=' . urlencode($token);
 
             try {
                 (new \App\Mailer\UserNotificationMailer('default'))->send('passwordReset', [$user, $resetUrl]);
@@ -1134,4 +1143,54 @@ class ApiController extends AppController
         ]);
     }
 
+
+    /**
+     * POST /api/reset-password  body: { token, password }
+     * Validates the token + expiry, sets the new password, clears the
+     * token. JSON variant of UsersController::resetPassword so the WP
+     * /reset-password/ page can submit cleanly via fetch.
+     */
+    public function resetPassword(): ?Response
+    {
+        if (!$this->request->is('post')) return $this->json(405, ['error' => 'POST required']);
+
+        $token    = trim((string)$this->request->getData('token', ''));
+        $password = (string)$this->request->getData('password', '');
+
+        if ($token === '' || strlen($token) < 16) {
+            return $this->json(400, ['ok' => false, 'error' => 'Invalid reset link.']);
+        }
+        if ($err = $this->validatePassword($password)) {
+            return $this->json(400, ['ok' => false, 'error' => $err, 'field' => 'password']);
+        }
+
+        $users = FactoryLocator::get('Table')->get('Users');
+        $user  = $users->find()
+            ->where([
+                'password_reset_token' => $token,
+                'password_reset_expires >=' => new \Cake\I18n\DateTime(),
+            ])
+            ->first();
+
+        if (!$user) {
+            return $this->json(400, ['ok' => false, 'error' => 'The reset link is invalid or has expired. Request a new one.']);
+        }
+
+        // UsersTable::beforeSave re-hashes any dirty password; pass plaintext.
+        $user = $users->patchEntity($user, ['password' => $password], ['fields' => ['password']]);
+        if ($user->getErrors()) {
+            return $this->json(400, ['ok' => false, 'error' => 'Password did not pass validation.']);
+        }
+
+        $user->password_reset_token = null;
+        $user->password_reset_expires = null;
+
+        try {
+            $users->saveOrFail($user);
+        } catch (\Throwable $e) {
+            return $this->json(500, ['ok' => false, 'error' => 'Could not save new password.']);
+        }
+
+        return $this->json(200, ['ok' => true, 'message' => 'Password reset. You can sign in now.']);
+    }
 }

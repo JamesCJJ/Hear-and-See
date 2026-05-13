@@ -60,6 +60,14 @@ return [
         'wwwRoot' => WWW_ROOT,
         //'baseUrl' => env('SCRIPT_NAME'),
         'fullBaseUrl' => env('APP_FULL_BASE_URL', false),
+
+        /*
+         * Public WP-shell origin. Reset-password emails and any other
+         * customer-facing absolute URL should be built against this rather
+         * than $req->getUri() (which sees the internal Cake host through
+         * the Cloudflare tunnel). Override per-env in app_local.php.
+         */
+        'publicUrl' => env('APP_PUBLIC_URL', 'https://staging.hearandsee.com.au'),
         'imageBaseUrl' => 'img/',
         'cssBaseUrl' => 'css/',
         'jsBaseUrl' => 'js/',
@@ -178,7 +186,16 @@ return [
         'skipLog' => [],
         'log' => true,
         'trace' => true,
-        'ignoredDeprecationPaths' => [],
+        'ignoredDeprecationPaths' => [
+            // Cake 5 marked Cake\I18n\FrozenTime deprecated in favour of DateTime.
+            // The team's controllers and entities still use FrozenTime widely;
+            // the deprecation warning gets HTML-rendered by the error trap and
+            // double-sends headers, which 500s real responses (most visibly the
+            // /reset-password/ page). Mute the deprecation until FrozenTime
+            // usage gets migrated.
+            'vendor/composer/ClassLoader.php',
+            'vendor/cakephp/cakephp/src/I18n/FrozenTime.php',
+        ],
         'traceFormat' => null,
     ],
 
