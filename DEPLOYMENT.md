@@ -157,3 +157,23 @@ These are tracked in `~/.claude/projects/-home-ivan-hearandsee-wp/memory/`:
   rating/genre casing. UI dedupes at query time; storage layer is dirty.
 - `cinemas_geo_debt.md` - `cinema_sources` has no lat/lng, so the
   "Near me" button shows but doesn't actually rank by distance.
+
+## Customer alert emails (cron)
+
+Two scheduled commands send out the digests:
+
+```cron
+# Weekly digest: every Monday at 9am
+0 9 * * 1 cd /var/www/fantasticsix && bin/cake send_weekly_digest_emails >> logs/alerts.log 2>&1
+# New-release alerts: daily at 8am
+0 8 * * * cd /var/www/fantasticsix && bin/cake send_new_session_alert_emails >> logs/alerts.log 2>&1
+```
+
+Both honour `user_preferences.alert_weekly_digest` and `alert_new_releases`
+respectively. dry-run support: append `--dry-run` to either command to
+see who would be emailed without sending. `--force` re-sends even if a
+fingerprint is already logged in `user_email_logs` (use to recover from
+a failed SMTP run).
+
+On cPanel: add both via Cron Jobs in the control panel using the same
+command lines, adjusted to your install path.

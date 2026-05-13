@@ -93,29 +93,30 @@ class UserPreferenceService
                 $row->created = $now;
             }
 
-            $allowed = [
-                'view_preference',
-                'high_contrast',
-                'alert_open_captions',
-                'alert_subtitles',
-                'alert_cinema_hoyts',
-                'alert_cinema_village',
-                'alert_cinema_palace',
-                'alert_weekly_digest',
-                'alert_new_releases',
+            // Public preference keys (used by /api/customer/preferences and
+            // the toggles on /dashboard/) are un-prefixed for readability.
+            // The db columns are alert_*. This map bridges the two so we
+            // don't force callers to think in column names.
+            $publicToColumn = [
+                'view_preference' => 'view_preference',
+                'high_contrast'   => 'high_contrast',
+                'open_captions'   => 'alert_open_captions',
+                'subtitles'       => 'alert_subtitles',
+                'cinema_hoyts'    => 'alert_cinema_hoyts',
+                'cinema_village'  => 'alert_cinema_village',
+                'cinema_palace'   => 'alert_cinema_palace',
+                'weekly_digest'   => 'alert_weekly_digest',
+                'new_releases'    => 'alert_new_releases',
             ];
 
-            foreach ($allowed as $field) {
-                if (!array_key_exists($field, $patch)) {
+            foreach ($publicToColumn as $publicKey => $column) {
+                if (!array_key_exists($publicKey, $patch)) {
                     continue;
                 }
-
-                if ($field === 'view_preference') {
-                    $row->$field = self::normaliseViewPreference((string)$patch[$field]);
-                } elseif ($field === 'high_contrast') {
-                    $row->$field = !empty($patch[$field]) ? 1 : 0;
+                if ($column === 'view_preference') {
+                    $row->$column = self::normaliseViewPreference((string)$patch[$publicKey]);
                 } else {
-                    $row->$field = !empty($patch[$field]) ? 1 : 0;
+                    $row->$column = !empty($patch[$publicKey]) ? 1 : 0;
                 }
             }
 
