@@ -23,9 +23,8 @@ $this->assign('title', ucfirst(str_replace('_', ' ', 'cinemas_table')));
     <a href="<?= $this->Url->build('/admin/cinemas-table/export') ?>"
        target="_blank" rel="noopener"
        class="ca-btn ca-btn--primary">⬇ Export to Excel</a>
-    <!-- Import path not wired yet; rendered for parity with the other managers. -->
-    <button type="button" class="ca-btn ca-btn--secondary ca-btn--disabled" disabled
-            title="Import path not wired yet.">⬆ Import from Excel/CSV</button>
+    <button type="button" class="ca-btn ca-btn--secondary" id="ca-import-btn">⬆ Import from Excel/CSV</button>
+    <input type="file" id="ca-import-file" accept=".xlsx,.csv" style="display:none">
 </div>
 <p id="ca-status">Loading…</p>
 <div id="ca-grid"></div>
@@ -93,5 +92,46 @@ window.HS_TABLE_CONFIG = '__cinemas_table__';
     });
     table.on('dataLoaded', function (d) { set('Loaded ' + d.length + ' rows.', 'ok'); });
     table.on('ajaxError', function () { set('Failed to load.', 'error'); });
+
+
+    // Import flow. POST as multipart, show row-level errors from the
+    // validator if they come back.
+    var importBtn = document.getElementById('ca-import-btn');
+    var importInput = document.getElementById('ca-import-file');
+    if (importBtn && importInput) {
+        importBtn.addEventListener('click', function () { importInput.click(); });
+        importInput.addEventListener('change', function () {
+            var file = importInput.files[0];
+            if (!file) return;
+            if (!confirm('Import "' + file.name + '"? Rows match by id; new rows insert.')) {
+                importInput.value = '';
+                return;
+            }
+            importBtn.disabled = true;
+            set('Importing ' + file.name + '…');
+            var fd = new FormData();
+            fd.append('file', file);
+            fetch('<?= $this->Url->build('/admin/cinemas-table/import') ?>', {
+                method: 'POST', body: fd, credentials: 'include',
+            }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+              .then(function (r) {
+                  if (!r.ok) {
+                      var msg = r.body.error || 'Import failed.';
+                      if (r.body.errors && r.body.errors.length) {
+                          msg += ' First few: ' + r.body.errors.slice(0, 3)
+                              .map(function (e) { return 'row ' + e.row + ' / ' + e.field + ': ' + e.message; })
+                              .join('  |  ');
+                          if (r.body.errors.length > 3) msg += ' …+' + (r.body.errors.length - 3) + ' more';
+                      }
+                      set(msg, 'error');
+                      return;
+                  }
+                  var info = 'Updated ' + r.body.updated + ', created ' + r.body.created + '.';
+                  set(info, 'ok');
+                  table.replaceData();
+              }).catch(function (e) { set('Network error: ' + e.message, 'error'); })
+                .finally(function () { importBtn.disabled = false; importInput.value = ''; });
+        });
+    }
 }());
 </script>

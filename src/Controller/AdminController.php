@@ -1238,4 +1238,150 @@ class AdminController extends AppController
         return $this->jsonResponse(200, ['ok' => true]);
     }
 
+
+    /**
+     * POST /admin/cinemas-table/import (multipart)
+     * Mirrors sessionsTableImport: parse, validate via CinemasImportValidator,
+     * apply in a transaction.
+     */
+    public function cinemasTableImport(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+        $this->request->allowMethod(['post']);
+
+        $file = $this->request->getUploadedFile('file');
+        if (!$file || $file->getError() !== UPLOAD_ERR_OK) {
+            return $this->jsonResponse(400, ['error' => 'No file uploaded']);
+        }
+
+        $tmp = $file->getStream()->getMetadata('uri');
+        $ext = strtolower(pathinfo((string)$file->getClientFilename(), PATHINFO_EXTENSION));
+        try {
+            $reader = $ext === 'csv'
+                ? new \PhpOffice\PhpSpreadsheet\Reader\Csv()
+                : new \PhpOffice\PhpSpreadsheet\Reader\Xlsx();
+            $rowsRead = $reader->load($tmp)->getActiveSheet()->toArray();
+        } catch (\Throwable $e) {
+            return $this->jsonResponse(400, ['error' => 'Could not parse file: ' . $e->getMessage()]);
+        }
+
+        $validator = new \App\Service\CinemasImportValidator(null);
+        $result    = $validator->validate($rowsRead);
+        if (!$result['ok']) {
+            return $this->jsonResponse(400, [
+                'error'  => 'Validation failed. Fix the highlighted rows and resubmit.',
+                'errors' => $result['errors'],
+            ]);
+        }
+
+        $tbl  = FactoryLocator::get('Table')->get('CinemaSources');
+        $conn = $tbl->getConnection();
+        $created = 0; $updated = 0; $errors = [];
+
+        try {
+            $conn->begin();
+            foreach ($result['rows'] as $i => $rec) {
+                $id = (int)($rec['id'] ?? 0);
+                if ($id > 0) {
+                    $entity = $tbl->find()->where(['id' => $id])->first();
+                    if (!$entity) {
+                        $errors[] = "Row " . ($i + 2) . ": id $id not found, skipped";
+                        continue;
+                    }
+                    $tbl->patchEntity($entity, $rec, ['accessibleFields' => [
+                        'chain' => true, 'state_code' => true, 'cinema_name' => true,
+                        'address' => true, 'cinema_url' => true, 'is_active' => true,
+                    ]]);
+                    $tbl->saveOrFail($entity);
+                    $updated++;
+                } else {
+                    $entity = $tbl->newEntity($rec, ['accessibleFields' => [
+                        'chain' => true, 'state_code' => true, 'cinema_name' => true,
+                        'address' => true, 'cinema_url' => true, 'is_active' => true,
+                        'cinema' => true, 'source_mode' => true,
+                    ]]);
+                    $tbl->saveOrFail($entity);
+                    $created++;
+                }
+            }
+            $conn->commit();
+        } catch (\Throwable $e) {
+            $conn->rollback();
+            return $this->jsonResponse(500, ['error' => 'Apply failed: ' . $e->getMessage()]);
+        }
+
+        return $this->jsonResponse(200, ['updated' => $updated, 'created' => $created, 'errors' => $errors]);
+    }
+
+    /**
+     * POST /admin/movies-table/import (multipart)
+     */
+    public function moviesTableImport(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+        $this->request->allowMethod(['post']);
+
+        $file = $this->request->getUploadedFile('file');
+        if (!$file || $file->getError() !== UPLOAD_ERR_OK) {
+            return $this->jsonResponse(400, ['error' => 'No file uploaded']);
+        }
+
+        $tmp = $file->getStream()->getMetadata('uri');
+        $ext = strtolower(pathinfo((string)$file->getClientFilename(), PATHINFO_EXTENSION));
+        try {
+            $reader = $ext === 'csv'
+                ? new \PhpOffice\PhpSpreadsheet\Reader\Csv()
+                : new \PhpOffice\PhpSpreadsheet\Reader\Xlsx();
+            $rowsRead = $reader->load($tmp)->getActiveSheet()->toArray();
+        } catch (\Throwable $e) {
+            return $this->jsonResponse(400, ['error' => 'Could not parse file: ' . $e->getMessage()]);
+        }
+
+        $validator = new \App\Service\MoviesImportValidator();
+        $result    = $validator->validate($rowsRead);
+        if (!$result['ok']) {
+            return $this->jsonResponse(400, [
+                'error'  => 'Validation failed. Fix the highlighted rows and resubmit.',
+                'errors' => $result['errors'],
+            ]);
+        }
+
+        $tbl  = FactoryLocator::get('Table')->get('Movies');
+        $conn = $tbl->getConnection();
+        $created = 0; $updated = 0; $errors = [];
+
+        try {
+            $conn->begin();
+            foreach ($result['rows'] as $i => $rec) {
+                $id = (int)($rec['id'] ?? 0);
+                if ($id > 0) {
+                    $entity = $tbl->find()->where(['id' => $id])->first();
+                    if (!$entity) {
+                        $errors[] = "Row " . ($i + 2) . ": id $id not found, skipped";
+                        continue;
+                    }
+                    $tbl->patchEntity($entity, $rec, ['accessibleFields' => [
+                        'title' => true, 'slug' => true, 'poster_url' => true,
+                        'release_date' => true, 'release_year' => true, 'source_chain' => true,
+                    ]]);
+                    $tbl->saveOrFail($entity);
+                    $updated++;
+                } else {
+                    $entity = $tbl->newEntity($rec, ['accessibleFields' => [
+                        'title' => true, 'slug' => true, 'poster_url' => true,
+                        'release_date' => true, 'release_year' => true, 'source_chain' => true,
+                    ]]);
+                    $tbl->saveOrFail($entity);
+                    $created++;
+                }
+            }
+            $conn->commit();
+        } catch (\Throwable $e) {
+            $conn->rollback();
+            return $this->jsonResponse(500, ['error' => 'Apply failed: ' . $e->getMessage()]);
+        }
+
+        return $this->jsonResponse(200, ['updated' => $updated, 'created' => $created, 'errors' => $errors]);
+    }
+
 }

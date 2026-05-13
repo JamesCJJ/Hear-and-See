@@ -91,7 +91,16 @@ class Application extends BaseApplication
                 // /api/* uses cookie-only auth from the WP shell; CSRF is
                 // covered by Origin allowlist in CorsMiddleware.
                 $path = $request->getUri()->getPath();
-                return str_starts_with($path, '/api/') || str_starts_with($path, '/admin/user-manager/') || str_starts_with($path, '/admin/cinema-applications/') || str_starts_with($path, '/admin/change-requests/');
+                // Admin import endpoints sit behind session-based admin auth
+                // (requireAdmin()) so CSRF here would be belt-and-braces; the
+                // cross-origin fetch from the iframe shells can't carry the
+                // cake CSRF cookie cleanly anyway.
+                $adminImport = preg_match('#^/admin/(sessions|cinemas|movies)-table/import$#', $path) === 1;
+                return str_starts_with($path, '/api/')
+                    || str_starts_with($path, '/admin/user-manager/')
+                    || str_starts_with($path, '/admin/cinema-applications/')
+                    || str_starts_with($path, '/admin/change-requests/')
+                    || $adminImport;
             }))
 
             // Cross-origin: allow the WP shell to call us with credentials.

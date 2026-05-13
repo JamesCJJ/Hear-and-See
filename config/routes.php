@@ -52,9 +52,11 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/admin/movies-table',         ['controller' => 'Admin', 'action' => 'moviesTable']);
         $builder->connect('/admin/movies-table/export', ['controller' => 'Admin', 'action' => 'moviesTableExport']);
         $builder->connect('/admin/movies-table.json',    ['controller' => 'Admin', 'action' => 'moviesTableData']);
+        $builder->connect('/admin/movies-table/import',  ['controller' => 'Admin', 'action' => 'moviesTableImport']);
         $builder->connect('/admin/cinemas-table',        ['controller' => 'Admin', 'action' => 'cinemasTable']);
         $builder->connect('/admin/cinemas-table/export', ['controller' => 'Admin', 'action' => 'cinemasTableExport']);
         $builder->connect('/admin/cinemas-table.json',   ['controller' => 'Admin', 'action' => 'cinemasTableData']);
+        $builder->connect('/admin/cinemas-table/import', ['controller' => 'Admin', 'action' => 'cinemasTableImport']);
         $builder->connect('/admin/user-manager', ['controller' => 'Admin', 'action' => 'userManager']);
         $builder->connect('/admin/user-manager.json', ['controller' => 'Admin', 'action' => 'membersTableData']);
         $builder->connect('/admin/user-manager/export', ['controller' => 'Admin', 'action' => 'userManagerExport']);

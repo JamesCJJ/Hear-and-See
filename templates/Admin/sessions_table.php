@@ -118,18 +118,20 @@ $this->assign('title', 'Sessions Table');
             body: fd,
             credentials: 'include',
         })
-            .then(function (r) { return r.json(); })
-            .then(function (res) {
-                if (res.error) {
-                    setStatus('Import failed: ' + res.error, 'error');
+            .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+            .then(function (r) {
+                if (!r.ok) {
+                    var msg = r.body.error || 'Import failed.';
+                    if (r.body.errors && r.body.errors.length) {
+                        msg += ' First few: ' + r.body.errors.slice(0, 3)
+                            .map(function (e) { return 'row ' + e.row + ' / ' + e.field + ': ' + e.message; })
+                            .join('  |  ');
+                        if (r.body.errors.length > 3) msg += ' …+' + (r.body.errors.length - 3) + ' more';
+                    }
+                    setStatus(msg, 'error');
                     return;
                 }
-                var msg = 'Updated ' + res.updated + ', created ' + res.created;
-                if (res.errors && res.errors.length) {
-                    msg += '. ' + res.errors.length + ' issues: ' + res.errors.slice(0, 3).join('; ');
-                    if (res.errors.length > 3) msg += '…';
-                }
-                setStatus(msg, res.errors && res.errors.length ? 'error' : 'ok');
+                setStatus('Updated ' + r.body.updated + ', created ' + r.body.created + '.', 'ok');
                 table.replaceData();
             })
             .catch(function (err) {
