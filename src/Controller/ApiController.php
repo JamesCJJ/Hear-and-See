@@ -604,6 +604,31 @@ class ApiController extends AppController
         ]);
     }
 
+    /**
+     * GET /api/cinemas/chains
+     * Distinct active chains with counts. Powers the chain filter
+     * dropdowns on /movies/, /sessions/ and the home hero search -
+     * 150-cinema list was too long; chain list (6 entries) is the
+     * right granularity.
+     */
+    public function cinemasChains(): ?Response
+    {
+        $rows = FactoryLocator::get('Table')->get('CinemaSources')
+            ->find()
+            ->select(['chain'])
+            ->where(['is_active' => true, 'chain IS NOT' => null, 'chain !=' => ''])
+            ->groupBy('chain')
+            ->orderByAsc('chain')
+            ->disableHydration();
+
+        $out = [];
+        foreach ($rows as $r) {
+            $name = (string)$r['chain'];
+            $out[] = ['value' => $name, 'label' => $name];
+        }
+        return $this->json(200, $out);
+    }
+
     public function cinemasList(): ?Response
     {
         $rows = FactoryLocator::get('Table')->get('CinemaSources')

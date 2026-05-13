@@ -102,6 +102,7 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/api/customer/preferences', ['controller' => 'Api', 'action' => 'customerPreferences']);
         $builder->connect('/api/customer/save-cinema',  ['controller' => 'Api', 'action' => 'customerSaveCinema']);
         $builder->connect('/api/cinemas/list', ['controller' => 'Api', 'action' => 'cinemasList']);
+        $builder->connect('/api/cinemas/chains', ['controller' => 'Api', 'action' => 'cinemasChains']);
         // B2B portal endpoints. All scoped to the logged-in cinema operator;
         // see ApiController::requireB2b for the auth guard.
         $builder->connect('/api/b2b/overview',      ['controller' => 'Api', 'action' => 'b2bOverview']);

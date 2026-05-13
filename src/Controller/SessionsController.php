@@ -84,6 +84,7 @@ class SessionsController extends AppController
             $q             = trim((string)$this->request->getQuery('q'));
             $stateFilter   = trim((string)$this->request->getQuery('state'));
             $cinemaFilter  = trim((string)$this->request->getQuery('cinema'));
+            $chainFilter   = trim((string)$this->request->getQuery('chain'));
             $captionFilter = $this->request->getQuery('accessibility', []);
             if (!is_array($captionFilter)) { $captionFilter = [$captionFilter]; }
 
@@ -157,6 +158,9 @@ class SessionsController extends AppController
             }
             if ($cinemaFilter !== '') {
                 $cinemaConditions['id'] = $cinemaFilter;
+            }
+            if ($chainFilter !== '') {
+                $cinemaConditions['chain'] = $chainFilter;
             }
             $cinemaIds = $cinemaSourcesTable->find()->select(['id'])->where($cinemaConditions);
             $sessionConditions['cinema_source_id IN'] = $cinemaIds;

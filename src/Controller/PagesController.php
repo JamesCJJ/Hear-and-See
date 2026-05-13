@@ -45,6 +45,7 @@ class PagesController extends AppController
             $dateFilter = trim((string)$this->request->getQuery('date'));
             $stateFilter = trim((string)$this->request->getQuery('state'));
             $cinemaFilter = trim((string)$this->request->getQuery('cinema'));
+            $chainFilter  = trim((string)$this->request->getQuery('chain'));
 
             $now = date('Y-m-d H:i:s');
             $today = date('Y-m-d');
@@ -77,6 +78,9 @@ class PagesController extends AppController
                 $cinemaConditions['id'] = $cinemaFilter;
             }
 
+            if ($chainFilter !== '') {
+                $cinemaConditions['chain'] = $chainFilter;
+            }
             if (!empty($cinemaConditions)) {
                 $cinemaIds = $cinemaSourcesTable->find()
                     ->select(['id'])
