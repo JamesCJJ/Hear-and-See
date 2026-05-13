@@ -369,16 +369,22 @@ class MoviesController extends AppController
                 default      => ['title' => 'ASC'],
             };
 
-            // Show all movies; only apply session filter when filters are actively set
-            $hasSessionFilter = !empty(array_filter($captionFilter)) || $dateFilter !== ''
-                || $stateFilter !== '' || $cinemaFilter !== '';
-
-            $moviesQuery = $moviesTable->find()->where($movieConditions)->orderBy($orderField);
-            if ($hasSessionFilter) {
-                $moviesQuery->where([
-                    'id IN' => $movieSessionsTable->find()->select(['movie_id'])->where($sessionConditions),
-                ]);
-            }
+            // Phase 12 follow-up: every movie shown in the public listing
+            // must have at least one upcoming session. Otherwise a movie
+            // that stopped airing months ago (or had all its sessions
+            // wiped via xlsx import) hangs around as a dead listing
+            // with no bookable rows. $sessionConditions always includes
+            // session_start >= now, plus whatever the user filtered on,
+            // so the subquery is correct in both filtered and unfiltered
+            // states.
+            $moviesQuery = $moviesTable->find()
+                ->where($movieConditions)
+                ->where([
+                    'id IN' => $movieSessionsTable->find()
+                        ->select(['movie_id'])
+                        ->where($sessionConditions),
+                ])
+                ->orderBy($orderField);
 
             $moviesRaw = $moviesQuery->all()->toList();
 
