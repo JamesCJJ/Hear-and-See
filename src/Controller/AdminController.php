@@ -403,46 +403,36 @@ class AdminController extends AppController
             ]);
         }
 
-        // Phase 11: source-of-truth diff. The xlsx is canonical for the
-        // cinemas it touches. Sessions in those cinemas that aren't in
-        // the xlsx get deleted.
+        // Full-replace scope: the xlsx is canonical for the entire
+        // movie_sessions table. Any row in the DB whose id isn't in
+        // the upload gets deleted. The dry-run preview shows the
+        // delete count so the admin can cancel if a partial xlsx
+        // would nuke too much.
         $tbl = FactoryLocator::get('Table')->get('MovieSessions');
-        $cinemaIds = array_values(array_unique(array_map(
-            fn ($r) => (int)$r['cinema_source_id'],
-            $result['rows']
-        )));
         $xlsxIds = array_values(array_filter(array_map(
             fn ($r) => (int)($r['id'] ?? 0),
             $result['rows']
         ), fn ($v) => $v > 0));
 
-        $currentIds = [];
-        if ($cinemaIds) {
-            $currentIds = $tbl->find()
-                ->where(['cinema_source_id IN' => $cinemaIds])
-                ->select(['id'])
-                ->disableHydration()
-                ->all()
-                ->extract('id')
-                ->toList();
-            $currentIds = array_map('intval', $currentIds);
-        }
+        $currentIds = $tbl->find()
+            ->select(['id'])
+            ->disableHydration()
+            ->all()
+            ->extract('id')
+            ->toList();
+        $currentIds = array_map('intval', $currentIds);
 
         $deleteIds   = array_values(array_diff($currentIds, $xlsxIds));
         $wouldInsert = count(array_filter($result['rows'], fn ($r) => (int)($r['id'] ?? 0) === 0));
         $wouldUpdate = count($xlsxIds);
         $wouldDelete = count($deleteIds);
 
-        // Dry-run: show the operator what would happen. JS template
-        // shows a confirm dialog with these numbers before re-posting
-        // with apply=1.
         if (!$this->request->getData('apply')) {
             return $this->jsonResponse(200, [
                 'dry_run'      => true,
                 'would_insert' => $wouldInsert,
                 'would_update' => $wouldUpdate,
                 'would_delete' => $wouldDelete,
-                'cinemas_in_scope' => count($cinemaIds),
                 'errors'       => [],
             ]);
         }
@@ -1402,23 +1392,17 @@ class AdminController extends AppController
             ]);
         }
 
-        // Source-of-truth: scope = chains in the xlsx. Cinemas in those
-        // chains but not in the xlsx get deleted (and their sessions +
-        // favourite-cinema rows cascade). Chains NOT in the xlsx are
-        // untouched - safer than nuking the whole table on a partial
-        // upload.
-        $tbl  = FactoryLocator::get('Table')->get('CinemaSources');
-        $chains = array_values(array_unique(array_map(
-            fn ($r) => (string)$r['chain'],
-            $result['rows']
-        )));
+        // Full-replace scope: the xlsx is canonical for the whole
+        // cinema_sources table. Cinemas in the DB whose id isn't in
+        // the upload get deleted, with cascade to their sessions and
+        // favourite-cinema references.
+        $tbl = FactoryLocator::get('Table')->get('CinemaSources');
         $xlsxIds = array_values(array_filter(array_map(
             fn ($r) => (int)($r['id'] ?? 0),
             $result['rows']
         ), fn ($v) => $v > 0));
 
         $currentIds = $tbl->find()
-            ->where(['chain IN' => $chains])
             ->select(['id'])
             ->disableHydration()
             ->all()
@@ -1437,7 +1421,6 @@ class AdminController extends AppController
                 'would_insert' => $wouldInsert,
                 'would_update' => $wouldUpdate,
                 'would_delete' => $wouldDelete,
-                'chains_in_scope' => count($chains),
                 'errors'       => [],
             ]);
         }
@@ -1524,31 +1507,24 @@ class AdminController extends AppController
             ]);
         }
 
-        // Source-of-truth scoped by source_chain (chains in xlsx).
-        // Movies not in xlsx for those chains are deleted; their sessions
-        // and saved-movie rows cascade.
+        // Full-replace scope: the xlsx is canonical for the whole
+        // movies table. Movies in the DB whose id isn't in the upload
+        // get deleted, with cascade to their sessions and saved-movie
+        // references.
         $tbl = FactoryLocator::get('Table')->get('Movies');
-        $chains = array_values(array_unique(array_filter(array_map(
-            fn ($r) => (string)($r['source_chain'] ?? ''),
-            $result['rows']
-        ))));
         $xlsxIds = array_values(array_filter(array_map(
             fn ($r) => (int)($r['id'] ?? 0),
             $result['rows']
         ), fn ($v) => $v > 0));
 
-        $currentIds = [];
-        if ($chains) {
-            $currentIds = $tbl->find()
-                ->where(['source_chain IN' => $chains])
-                ->select(['id'])
-                ->disableHydration()
-                ->all()
-                ->extract('id')
-                ->toList();
-            $currentIds = array_map('intval', $currentIds);
-        }
-        $deleteIds = array_values(array_diff($currentIds, $xlsxIds));
+        $currentIds = $tbl->find()
+            ->select(['id'])
+            ->disableHydration()
+            ->all()
+            ->extract('id')
+            ->toList();
+        $currentIds = array_map('intval', $currentIds);
+        $deleteIds  = array_values(array_diff($currentIds, $xlsxIds));
 
         $wouldInsert = count(array_filter($result['rows'], fn ($r) => (int)($r['id'] ?? 0) === 0));
         $wouldUpdate = count($xlsxIds);
@@ -1560,7 +1536,6 @@ class AdminController extends AppController
                 'would_insert' => $wouldInsert,
                 'would_update' => $wouldUpdate,
                 'would_delete' => $wouldDelete,
-                'chains_in_scope' => count($chains),
                 'errors'       => [],
             ]);
         }
