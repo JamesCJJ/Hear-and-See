@@ -1063,4 +1063,75 @@ class ApiController extends AppController
         return $this->json(200, ['rows' => $out]);
     }
 
+
+    /**
+     * POST /api/b2b/cinemas/import (multipart)
+     * Operator submits an updated row for their OWN cinema (only). The
+     * pinned-cinema validator rejects inserts and any row pointing at a
+     * different cinema. Goes through the same change-request queue as
+     * sessions.
+     */
+    public function b2bCinemasImport(): ?Response
+    {
+        $auth = $this->requireB2b();
+        if ($auth instanceof Response) return $auth;
+        $this->request->allowMethod(['post']);
+
+        $file = $this->request->getUploadedFile('file');
+        if (!$file || $file->getError() !== UPLOAD_ERR_OK) {
+            return $this->json(400, ['error' => 'No file uploaded']);
+        }
+
+        $tmp = $file->getStream()->getMetadata('uri');
+        $ext = strtolower(pathinfo((string)$file->getClientFilename(), PATHINFO_EXTENSION));
+        try {
+            $reader = $ext === 'csv'
+                ? new \PhpOffice\PhpSpreadsheet\Reader\Csv()
+                : new \PhpOffice\PhpSpreadsheet\Reader\Xlsx();
+            $rowsRead = $reader->load($tmp)->getActiveSheet()->toArray();
+        } catch (\Throwable $e) {
+            return $this->json(400, ['error' => 'Could not parse file: ' . $e->getMessage()]);
+        }
+
+        $cinemaId  = (int)$auth['cinema_source_id'];
+        $validator = new \App\Service\CinemasImportValidator($cinemaId);
+        $result    = $validator->validate($rowsRead);
+        if (!$result['ok']) {
+            return $this->json(400, [
+                'error'  => 'Validation failed. Fix the highlighted rows and resubmit.',
+                'errors' => $result['errors'],
+            ]);
+        }
+
+        $proposed = $result['rows'];
+        $summary  = count($proposed) . ' cinema-row edit' . (count($proposed) === 1 ? '' : 's');
+
+        $cr  = FactoryLocator::get('Table')->get('B2bChangeRequests');
+        $row = $cr->newEntity([
+            'user_id'          => (int)$auth['id'],
+            'cinema_source_id' => $cinemaId,
+            'entity_type'      => 'cinemas',
+            'payload'          => json_encode($proposed, JSON_UNESCAPED_SLASHES),
+            'summary'          => $summary,
+            'status'           => 'pending',
+        ], ['accessibleFields' => [
+            'user_id' => true, 'cinema_source_id' => true, 'entity_type' => true,
+            'payload' => true, 'summary' => true, 'status' => true,
+        ]]);
+
+        try {
+            $cr->saveOrFail($row);
+        } catch (\Throwable $e) {
+            return $this->json(500, ['error' => 'Could not queue change-request: ' . $e->getMessage()]);
+        }
+
+        return $this->json(200, [
+            'ok'      => true,
+            'id'      => $row->id,
+            'summary' => $summary,
+            'rows'    => count($proposed),
+            'errors'  => [],
+        ]);
+    }
+
 }

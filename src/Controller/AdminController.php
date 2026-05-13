@@ -1046,10 +1046,22 @@ class AdminController extends AppController
 
         $payload = json_decode((string)$row->payload, true) ?: [];
 
-        // For sessions: pull current state of each id in payload so the UI
-        // can show before/after. Inserts have no "before".
+        // Pull current state of each id in payload so the UI can show
+        // before/after. Inserts have no "before".
         $current = [];
-        if ($row->entity_type === 'sessions') {
+        if ($row->entity_type === 'cinemas') {
+            $ids = array_values(array_filter(array_column($payload, 'id'), fn($v) => $v > 0));
+            if ($ids) {
+                $cur = FactoryLocator::get('Table')->get('CinemaSources')
+                    ->find()
+                    ->where(['id IN' => $ids])
+                    ->select(['id', 'chain', 'state_code', 'cinema_name', 'address', 'cinema_url', 'is_active'])
+                    ->disableHydration();
+                foreach ($cur as $c) {
+                    $current[(int)$c['id']] = $c;
+                }
+            }
+        } elseif ($row->entity_type === 'sessions') {
             $ids = array_values(array_filter(array_column($payload, 'id'), fn($v) => $v > 0));
             if ($ids) {
                 $cur = FactoryLocator::get('Table')->get('MovieSessions')
@@ -1164,6 +1176,28 @@ class AdminController extends AppController
                         }
                         $ms->saveOrFail($entity);
                     }
+                    $applied++;
+                }
+            } elseif ($cr->entity_type === 'cinemas') {
+                $cs = FactoryLocator::get('Table')->get('CinemaSources');
+                foreach ($payload as $i => $rec) {
+                    // Operators can only ever submit edits to their own
+                    // cinema; the validator enforces that. Belt-and-braces
+                    // here too.
+                    if ((int)($rec['id'] ?? 0) !== (int)$cr->cinema_source_id) {
+                        $errors[] = "Row $i: refusing to edit cinema {$rec['id']} from this operator's queue";
+                        continue;
+                    }
+                    $entity = $cs->find()->where(['id' => (int)$rec['id']])->first();
+                    if (!$entity) {
+                        $errors[] = "Row $i: cinema #{$rec['id']} not found";
+                        continue;
+                    }
+                    $cs->patchEntity($entity, $rec, ['accessibleFields' => [
+                        'chain' => true, 'state_code' => true, 'cinema_name' => true,
+                        'address' => true, 'cinema_url' => true, 'is_active' => true,
+                    ]]);
+                    $cs->saveOrFail($entity);
                     $applied++;
                 }
             } else {

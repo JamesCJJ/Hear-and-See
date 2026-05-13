@@ -109,6 +109,7 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/api/b2b/sessions',      ['controller' => 'Api', 'action' => 'b2bSessionsData']);
         $builder->connect('/api/b2b/sessions.xlsx', ['controller' => 'Api', 'action' => 'b2bSessionsExport']);
         $builder->connect('/api/b2b/sessions/import',  ['controller' => 'Api', 'action' => 'b2bSessionsImport']);
+        $builder->connect('/api/b2b/cinemas/import',   ['controller' => 'Api', 'action' => 'b2bCinemasImport']);
         $builder->connect('/api/b2b/change-requests',  ['controller' => 'Api', 'action' => 'b2bChangeRequests']);
 
         // Static pages

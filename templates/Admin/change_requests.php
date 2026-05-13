@@ -92,12 +92,15 @@ $this->assign('title', 'Change requests');
     table.on('dataLoaded', function (d) { set(d.length === 0 ? 'No change requests yet.' : 'Loaded ' + d.length + ' request(s).', 'ok'); });
     table.on('ajaxError', function () { set('Failed to load.', 'error'); });
 
+    var SESSION_COLS = ['id','movie_id','caption_type','session_date','session_time_display','session_start','booking_url','is_accessible'];
+    var CINEMA_COLS  = ['id','chain','state_code','cinema_name','address','cinema_url','is_active'];
+
     function renderDetail(d) {
         var rows = d.proposed || [];
         var cur  = d.current || {};
         var head = '<h3>Request #' + d.id + ' — ' + d.entity_type + ' ' + statusPill(d.status) + '</h3>'
                  + '<p class="cr-detail__meta">From ' + (d.submitter && d.submitter.email || '?') + ' for ' + (d.cinema && d.cinema.cinema_name || '?') + ' · ' + d.summary + '</p>';
-        var cols = ['id','movie_id','caption_type','session_date','session_time_display','session_start','booking_url','is_accessible'];
+        var cols = d.entity_type === 'cinemas' ? CINEMA_COLS : SESSION_COLS;
         var html = '<div class="cr-detail__rows"><table><thead><tr><th>State</th>';
         cols.forEach(function (c) { html += '<th>' + c + '</th>'; });
         html += '</tr></thead><tbody>';
