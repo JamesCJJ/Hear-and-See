@@ -449,7 +449,23 @@ class ApiController extends AppController
             'stats' => [
                 'saved_movies'    => count($savedMovieIds),
                 'saved_cinemas'   => count($cinemaIds),
-                'unread_alerts'   => 0,
+                // Approximation: count of emails sent to this user in the
+                // last 7 days. Resets naturally so the badge doesn't grow
+                // forever; matches the cadence of the weekly digest cron.
+                'unread_alerts'   => (function () use ($uid) {
+                    // Returning null for 0 lets the sidebar badge stay
+                    // empty (data-source pipeline skips null values),
+                    // which the CSS :empty rule then hides entirely.
+                    // No noisy "0" badge after the response lands.
+                    $n = FactoryLocator::get('Table')->get('UserEmailLogs')
+                        ->find()
+                        ->where([
+                            'user_id'    => $uid,
+                            'sent_at >=' => date('Y-m-d H:i:s', strtotime('-7 days')),
+                        ])
+                        ->count();
+                    return $n > 0 ? $n : null;
+                })(),
                 'sessions_viewed' => 0,
             ],
             'upcoming_sessions' => $upcoming,
