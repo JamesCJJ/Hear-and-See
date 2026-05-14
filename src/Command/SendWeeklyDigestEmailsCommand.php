@@ -11,7 +11,7 @@ use Cake\Console\Arguments;
 use Cake\Console\ConsoleIo;
 use Cake\Console\ConsoleOptionParser;
 use Cake\Datasource\FactoryLocator;
-use Cake\I18n\FrozenTime;
+use Cake\I18n\DateTime;
 
 class SendWeeklyDigestEmailsCommand extends Command
 {
@@ -70,7 +70,7 @@ class SendWeeklyDigestEmailsCommand extends Command
         $skipped = 0;
         $failed = 0;
         $fingerprint = $service->weeklyFingerprint();
-        $weekLabel = FrozenTime::now()->format('j M Y');
+        $weekLabel = DateTime::now()->format('j M Y');
 
         foreach ($preferenceRows->all() as $preferenceRow) {
             $processed++;

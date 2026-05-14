@@ -6,7 +6,7 @@ namespace App\Controller;
 use App\Service\TmdbPosterService;
 use Cake\Datasource\FactoryLocator;
 use Cake\Http\Exception\NotFoundException;
-use Cake\I18n\FrozenTime;
+use Cake\I18n\DateTime;
 
 class MoviesController extends AppController
 {
@@ -244,9 +244,9 @@ class MoviesController extends AppController
             $out      = [];
 
             foreach ($rows as $row) {
-                $sessionStart = $row->session_start instanceof FrozenTime
+                $sessionStart = $row->session_start instanceof DateTime
                     ? $row->session_start
-                    : new FrozenTime((string)$row->session_start);
+                    : new DateTime((string)$row->session_start);
 
                 $sessionDay = $sessionStart->format('Y-m-d');
                 if ($sessionDay === $today) {

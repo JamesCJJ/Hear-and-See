@@ -8,7 +8,7 @@ use App\Service\TmdbPosterService;
 use App\Service\UserPreferenceService;
 use Cake\Core\Configure;
 use Cake\Datasource\FactoryLocator;
-use Cake\I18n\FrozenTime;
+use Cake\I18n\DateTime;
 use Cake\Log\Log;
 use Cake\Routing\Router;
 
@@ -158,7 +158,7 @@ class UsersController extends AppController
                 if ($dbUser) {
                     $token = bin2hex(random_bytes(32));
                     $dbUser->password_reset_token = $token;
-                    $dbUser->password_reset_expires = FrozenTime::now()->addHours(1);
+                    $dbUser->password_reset_expires = DateTime::now()->addHours(1);
 
                     if ($this->Users->save($dbUser)) {
                         $resetUrl = Router::url(['controller' => 'Users', 'action' => 'resetPassword', $token], true);
@@ -629,7 +629,7 @@ class UsersController extends AppController
         $user = $this->Users->find()
             ->where([
                 'password_reset_token' => $token,
-                'password_reset_expires >=' => FrozenTime::now(),
+                'password_reset_expires >=' => DateTime::now(),
             ])
             ->first();
 
@@ -916,9 +916,9 @@ class UsersController extends AppController
 
             $nextSessionText = 'See listings';
             if ($nextSession && !empty($nextSession->session_start)) {
-                $dt = $nextSession->session_start instanceof FrozenTime
+                $dt = $nextSession->session_start instanceof DateTime
                     ? $nextSession->session_start
-                    : new FrozenTime((string)$nextSession->session_start);
+                    : new DateTime((string)$nextSession->session_start);
                 $nextSessionText = $dt->format('D') . ' · ' . $dt->format('g:i A');
             }
 
@@ -991,9 +991,9 @@ class UsersController extends AppController
                     continue;
                 }
 
-                $sessionStart = $row->session_start instanceof FrozenTime
+                $sessionStart = $row->session_start instanceof DateTime
                     ? $row->session_start
-                    : new FrozenTime((string)$row->session_start);
+                    : new DateTime((string)$row->session_start);
 
                 $today = date('Y-m-d');
                 $tomorrow = date('Y-m-d', strtotime('+1 day'));
@@ -1157,7 +1157,7 @@ class UsersController extends AppController
     {
         try {
             $eventsTable = FactoryLocator::get('Table')->get('UserSecurityEvents');
-            $now = FrozenTime::now();
+            $now = DateTime::now();
             $ipHash = $this->passwordResetIpHash();
             $emailHash = $email !== '' ? $this->passwordResetEmailHash($email) : null;
 
@@ -1226,7 +1226,7 @@ class UsersController extends AppController
     {
         try {
             $eventsTable = FactoryLocator::get('Table')->get('UserSecurityEvents');
-            $now = FrozenTime::now();
+            $now = DateTime::now();
 
             $row = $eventsTable->newEmptyEntity();
             $row->event_type = 'password_reset_request';

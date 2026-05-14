@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace App\Service;
 
 use Cake\Datasource\FactoryLocator;
-use Cake\I18n\FrozenTime;
+use Cake\I18n\DateTime;
 use Cake\Routing\Router;
 
 class EmailNotificationService
@@ -14,7 +14,7 @@ class EmailNotificationService
      */
     public function buildWeeklyDigestItems(int $userId, array $preferences, int $days = 7, int $limit = 12): array
     {
-        $now = FrozenTime::now();
+        $now = DateTime::now();
         $end = $now->addDays(max(1, $days));
 
         try {
@@ -44,7 +44,7 @@ class EmailNotificationService
      */
     public function buildNewSessionAlertItems(int $userId, array $preferences, int $hours = 24, int $limit = 20): array
     {
-        $now = FrozenTime::now();
+        $now = DateTime::now();
         $cutoff = $now->subHours(max(1, $hours));
 
         try {
@@ -132,9 +132,9 @@ class EmailNotificationService
         }
     }
 
-    public function weeklyFingerprint(?FrozenTime $time = null): string
+    public function weeklyFingerprint(?DateTime $time = null): string
     {
-        $time = $time ?? FrozenTime::now();
+        $time = $time ?? DateTime::now();
 
         return 'week:' . $time->format('o-W');
     }
@@ -315,9 +315,9 @@ class EmailNotificationService
                 continue;
             }
 
-            $sessionStart = $row->session_start instanceof FrozenTime
+            $sessionStart = $row->session_start instanceof DateTime
                 ? $row->session_start
-                : new FrozenTime((string)$row->session_start);
+                : new DateTime((string)$row->session_start);
 
             $movieSlug = (string)($row->movie->slug ?? '');
             $bookingUrl = trim((string)($row->booking_url ?? ''));

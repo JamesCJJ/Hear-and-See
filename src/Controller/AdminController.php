@@ -726,7 +726,7 @@ class AdminController extends AppController
 
         $token = bin2hex(random_bytes(32));
         $user->password_reset_token   = $token;
-        $user->password_reset_expires = \Cake\I18n\FrozenTime::now()->addHours(1);
+        $user->password_reset_expires = \Cake\I18n\DateTime::now()->addHours(1);
         $users->saveOrFail($user);
 
         // Reset URL points at the WP /reset-password/ page. App.publicUrl
