@@ -96,6 +96,11 @@ window.HS_EMBED_META = { count: <?= isset($embedResultCount) ? (int)$embedResult
         var u;
         try { u = new URL(href, window.location.href); } catch (e) { return; }
         if (u.origin !== window.location.origin) return;
+        // Admin + B2B pages live ONLY on the cake side (no WP mirror),
+        // so let the iframe navigate naturally. Forwarding /admin/* to
+        // the WP shell sends it to a fallback page (the legacy video
+        // guide) which is not what we want.
+        if (/^\/(admin|b2b)\//.test(u.pathname)) return;
         ev.preventDefault();
         window.parent.postMessage({ type: 'hs-navigate', path: u.pathname + u.search + u.hash }, '*');
     });
