@@ -1035,6 +1035,8 @@ class ApiController extends AppController
         $auth = $this->requireB2b();
         if ($auth instanceof Response) return $auth;
         $this->request->allowMethod(['post']);
+        ini_set('memory_limit', '512M');
+        set_time_limit(180);
 
         $file = $this->request->getUploadedFile('file');
         if (!$file || $file->getError() !== UPLOAD_ERR_OK) {
@@ -1048,6 +1050,9 @@ class ApiController extends AppController
             $reader = $ext === 'csv'
                 ? new \PhpOffice\PhpSpreadsheet\Reader\Csv()
                 : new \PhpOffice\PhpSpreadsheet\Reader\Xlsx();
+            // setReadDataOnly skips style + formula parsing — much lighter
+            // on memory for the 20k+ row session sheets.
+            $reader->setReadDataOnly(true);
             $rowsRead = $reader->load($tmp)->getActiveSheet()->toArray();
         } catch (\Throwable $e) {
             return $this->json(400, ['error' => 'Could not parse file: ' . $e->getMessage()]);
@@ -1151,6 +1156,8 @@ class ApiController extends AppController
         $auth = $this->requireB2b();
         if ($auth instanceof Response) return $auth;
         $this->request->allowMethod(['post']);
+        ini_set('memory_limit', '512M');
+        set_time_limit(180);
 
         $file = $this->request->getUploadedFile('file');
         if (!$file || $file->getError() !== UPLOAD_ERR_OK) {
@@ -1163,6 +1170,9 @@ class ApiController extends AppController
             $reader = $ext === 'csv'
                 ? new \PhpOffice\PhpSpreadsheet\Reader\Csv()
                 : new \PhpOffice\PhpSpreadsheet\Reader\Xlsx();
+            // setReadDataOnly skips style + formula parsing — much lighter
+            // on memory for the 20k+ row session sheets.
+            $reader->setReadDataOnly(true);
             $rowsRead = $reader->load($tmp)->getActiveSheet()->toArray();
         } catch (\Throwable $e) {
             return $this->json(400, ['error' => 'Could not parse file: ' . $e->getMessage()]);
