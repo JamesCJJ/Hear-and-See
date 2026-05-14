@@ -19,13 +19,15 @@ class AdminController extends AppController
         $authUser = (array)$this->request->getSession()->read('Auth.user');
         if (!$authUser) {
             $this->Flash->error('Please log in to access the admin area.');
-            $this->redirect(['controller' => 'Users', 'action' => 'auth', '?' => ['mode' => 'login', 'scope' => 'admin']])->send();
+            $response = $this->redirect(['controller' => 'Users', 'action' => 'auth', '?' => ['mode' => 'login', 'scope' => 'admin']]);
+            (new \Cake\Http\ResponseEmitter())->emit($response);
             exit;
         }
 
         if (($authUser['role'] ?? 'user') !== 'admin') {
             $this->Flash->error('Admin access only.');
-            $this->redirect(['controller' => 'Users', 'action' => 'dashboard'])->send();
+            $response = $this->redirect(['controller' => 'Users', 'action' => 'dashboard']);
+            (new \Cake\Http\ResponseEmitter())->emit($response);
             exit;
         }
 

@@ -39,22 +39,26 @@ class B2bController extends AppController
         $authUser = (array)$this->request->getSession()->read('Auth.user');
         if (empty($authUser['id'])) {
             $this->Flash->error('Please log in to access the B2B portal.');
-            $this->redirect(['controller' => 'Users', 'action' => 'auth', '?' => ['mode' => 'login', 'scope' => 'b2b']])->send();
+            $response = $this->redirect(['controller' => 'Users', 'action' => 'auth', '?' => ['mode' => 'login', 'scope' => 'b2b']]);
+            (new \Cake\Http\ResponseEmitter())->emit($response);
             exit;
         }
         if (($authUser['role'] ?? '') !== 'cinema') {
             $this->Flash->error('Cinema operator access only.');
-            $this->redirect(['controller' => 'Users', 'action' => 'dashboard'])->send();
+            $response = $this->redirect(['controller' => 'Users', 'action' => 'dashboard']);
+            (new \Cake\Http\ResponseEmitter())->emit($response);
             exit;
         }
         if (($authUser['status'] ?? '') !== 'active') {
             $this->Flash->error('Your account is still being reviewed.');
-            $this->redirect(['controller' => 'Users', 'action' => 'auth'])->send();
+            $response = $this->redirect(['controller' => 'Users', 'action' => 'auth']);
+            (new \Cake\Http\ResponseEmitter())->emit($response);
             exit;
         }
         if (empty($authUser['cinema_source_id'])) {
             $this->Flash->error('No cinema linked to this account. Contact support.');
-            $this->redirect(['controller' => 'Users', 'action' => 'auth'])->send();
+            $response = $this->redirect(['controller' => 'Users', 'action' => 'auth']);
+            (new \Cake\Http\ResponseEmitter())->emit($response);
             exit;
         }
         return $authUser;
