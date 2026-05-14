@@ -663,9 +663,18 @@ class ApiController extends AppController
 
     public function cinemasList(): ?Response
     {
+        // Optional ?chain=X and ?state=Y filters so the dropdown can
+        // narrow the cinema list as the user makes upstream selections
+        // (chain Hoyts + state VIC -> only Hoyts VIC cinemas).
+        $chain = trim((string)$this->request->getQuery('chain', ''));
+        $state = trim((string)$this->request->getQuery('state', ''));
+        $conds = ['is_active' => true];
+        if ($chain !== '') $conds['chain'] = $chain;
+        if ($state !== '') $conds['state_code'] = $state;
+
         $rows = FactoryLocator::get('Table')->get('CinemaSources')
             ->find()
-            ->where(['is_active' => true])
+            ->where($conds)
             ->select(['id', 'chain', 'cinema_name'])
             ->orderByAsc('cinema_name')
             ->all();
