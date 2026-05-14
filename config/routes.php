@@ -71,6 +71,12 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/admin/change-requests/approve',   ['controller' => 'Admin', 'action' => 'changeRequestsApprove']);
         $builder->connect('/admin/change-requests/reject',    ['controller' => 'Admin', 'action' => 'changeRequestsReject']);
         $builder->connect('/admin/change-requests/{id}.json', ['controller' => 'Admin', 'action' => 'changeRequestsDetail'])->setPass(['id']);
+        $builder->connect('/admin/settings',              ['controller' => 'Admin', 'action' => 'settings']);
+        $builder->connect('/admin/settings/cache-clear',  ['controller' => 'Admin', 'action' => 'settingsCacheClear']);
+        $builder->connect('/admin/settings/run-scrapers', ['controller' => 'Admin', 'action' => 'settingsRunScrapers']);
+        $builder->connect('/admin/settings/send-digest',  ['controller' => 'Admin', 'action' => 'settingsSendDigest']);
+        $builder->connect('/admin/settings/send-alerts',  ['controller' => 'Admin', 'action' => 'settingsSendAlerts']);
+        $builder->connect('/admin/settings/test-email',   ['controller' => 'Admin', 'action' => 'settingsTestEmail']);
                 $builder->connect('/admin/user-manager/create', ['controller' => 'Admin', 'action' => 'userManagerCreate']);
         $builder->connect('/admin/members-table',        ['controller' => 'Admin', 'action' => 'membersTable']);
         $builder->connect('/admin/members-table.json',   ['controller' => 'Admin', 'action' => 'membersTableData']);

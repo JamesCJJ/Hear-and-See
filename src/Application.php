@@ -96,11 +96,13 @@ class Application extends BaseApplication
                 // cross-origin fetch from the iframe shells can't carry the
                 // cake CSRF cookie cleanly anyway.
                 $adminImport = preg_match('#^/admin/(sessions|cinemas|movies)-table/import$#', $path) === 1;
+                $adminSettings = $path === '/admin/settings' || str_starts_with($path, '/admin/settings/');
                 return str_starts_with($path, '/api/')
                     || str_starts_with($path, '/admin/user-manager/')
                     || str_starts_with($path, '/admin/cinema-applications/')
                     || str_starts_with($path, '/admin/change-requests/')
-                    || $adminImport;
+                    || $adminImport
+                    || $adminSettings;
             }))
 
             // Cross-origin: allow the WP shell to call us with credentials.

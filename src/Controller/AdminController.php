@@ -1586,4 +1586,152 @@ class AdminController extends AppController
         return $this->jsonResponse(200, ['created' => $created, 'updated' => $updated, 'deleted' => $deleted, 'errors' => $errors]);
     }
 
+
+    /* ───────────────── Settings (admin overview + maintenance) ─────────────
+       Read-only platform status + a handful of one-click ops actions. The
+       maintenance triggers wrap the existing bin/cake commands and spawn
+       them in the background so the request returns immediately. */
+
+    public function settings(): void
+    {
+        $this->requireAdmin();
+
+        $ms    = FactoryLocator::get('Table')->get('MovieSessions');
+        $mov   = FactoryLocator::get('Table')->get('Movies');
+        $cs    = FactoryLocator::get('Table')->get('CinemaSources');
+        $users = FactoryLocator::get('Table')->get('Users');
+        $cr    = FactoryLocator::get('Table')->get('B2bChangeRequests');
+
+        $stats = [
+            'sessions'             => $ms->find()->count(),
+            'movies'               => $mov->find()->count(),
+            'cinemas'              => $cs->find()->count(),
+            'cinemas_active'       => $cs->find()->where(['is_active' => true])->count(),
+            'users_total'          => $users->find()->count(),
+            'users_admin'          => $users->find()->where(['role' => 'admin'])->count(),
+            'users_cinema'         => $users->find()->where(['role' => 'cinema'])->count(),
+            'users_customer'       => $users->find()->where(['role' => 'user'])->count(),
+            'applications_pending' => $users->find()->where(['role' => 'cinema', 'status' => 'pending'])->count(),
+            'cr_pending'           => $cr->find()->where(['status' => 'pending'])->count(),
+            'cr_approved'          => $cr->find()->where(['status' => 'approved'])->count(),
+            'cr_rejected'          => $cr->find()->where(['status' => 'rejected'])->count(),
+        ];
+
+        // Latest scrape signal per chain. Sessions live cycle so the most
+        // recent `modified` is a fair proxy for "last scrape ran for this
+        // chain". Not perfect (manual imports also bump modified) but
+        // good enough for an at-a-glance dashboard.
+        $perChain = [];
+        $chainRows = $ms->find()
+            ->select(['chain', 'last' => $ms->find()->func()->max('modified')])
+            ->groupBy('chain')
+            ->disableHydration()
+            ->all();
+        foreach ($chainRows as $r) {
+            $last = $r['last'];
+            $perChain[] = [
+                'chain' => (string)$r['chain'],
+                'last'  => $last instanceof \DateTimeInterface ? $last->format('D j M, H:i') : (string)$last,
+            ];
+        }
+
+        // Tail logs/error.log, drop DebugKit chatter.
+        $logPath  = WWW_ROOT . '../logs/error.log';
+        $logLines = [];
+        if (is_readable($logPath)) {
+            $raw = @file($logPath, FILE_IGNORE_NEW_LINES);
+            if ($raw !== false) {
+                $filtered = array_filter($raw, fn($l) => !str_contains($l, 'DebugKit is disabling'));
+                $logLines = array_slice($filtered, -30);
+            }
+        }
+
+        // SMTP + email summary (read from config + user_email_logs).
+        $smtpHost = (string)\Cake\Core\Configure::read('EmailTransport.default.host', '');
+        $smtpFrom = (string)\Cake\Core\Configure::read('Email.default.from', '');
+        $emailLogsTable = FactoryLocator::get('Table')->get('UserEmailLogs');
+        $emailsSent = $emailLogsTable->find()->where(['status' => 'sent'])->count();
+        $lastEmail  = $emailLogsTable->find()->orderByDesc('sent_at')->select(['sent_at', 'email_type', 'recipient_email'])->disableHydration()->first();
+
+        $this->set(compact('stats', 'perChain', 'logLines', 'smtpHost', 'smtpFrom', 'emailsSent', 'lastEmail'));
+    }
+
+    /**
+     * Helper: spawn a Cake command in the background and return without
+     * waiting. The web request returns immediately; the command writes
+     * to logs/{name}.log. Apache user (www-data) needs +x on bin/cake
+     * and read on the project tree.
+     */
+    private function spawnCommand(string $command, string $logName): bool
+    {
+        $cmd = sprintf(
+            'cd %s && nohup bin/cake %s >> logs/%s.log 2>&1 & disown',
+            escapeshellarg(ROOT),
+            escapeshellcmd($command),
+            escapeshellcmd($logName)
+        );
+        @shell_exec($cmd);
+        // shell_exec returns null in background scenarios, so trust the spawn.
+        return true;
+    }
+
+    public function settingsCacheClear(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+        $this->request->allowMethod(['post']);
+        $this->spawnCommand('cache clear_all', 'cache_clear');
+        $this->Flash->success('Cache clear kicked off. Schema cache refreshes within a few seconds.');
+        return $this->redirect('/admin/settings');
+    }
+
+    public function settingsRunScrapers(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+        $this->request->allowMethod(['post']);
+        foreach (['event', 'hoyts', 'palace', 'village', 'movingstory'] as $chain) {
+            $this->spawnCommand('scrape_' . $chain . '_sessions', 'scrape');
+        }
+        $this->Flash->success('5 scrapers kicked off in the background. Refresh in ~5-10 minutes to see fresh sessions.');
+        return $this->redirect('/admin/settings');
+    }
+
+    public function settingsSendDigest(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+        $this->request->allowMethod(['post']);
+        $this->spawnCommand('send_weekly_digest_emails', 'alerts');
+        $this->Flash->success('Weekly digest send kicked off. Subscribed customers receive within a minute.');
+        return $this->redirect('/admin/settings');
+    }
+
+    public function settingsSendAlerts(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+        $this->request->allowMethod(['post']);
+        $this->spawnCommand('send_new_session_alert_emails', 'alerts');
+        $this->Flash->success('New-release alert pass kicked off.');
+        return $this->redirect('/admin/settings');
+    }
+
+    public function settingsTestEmail(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+        $this->request->allowMethod(['post']);
+        $to = trim((string)$this->request->getData('to'));
+        if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            $this->Flash->error('Provide a valid email address.');
+            return $this->redirect('/admin/settings');
+        }
+        try {
+            (new \Cake\Mailer\Mailer('default'))
+                ->setTo($to)
+                ->setSubject('Hear and See — test email')
+                ->deliver("This is a test email from the Hear and See admin settings panel.\n\nSent at " . date('Y-m-d H:i:s') . ".\n\nIf you got this, SMTP is working.");
+            $this->Flash->success('Test email sent to ' . h($to) . '. Check inbox (and spam).');
+        } catch (\Throwable $e) {
+            $this->Flash->error('Email failed: ' . $e->getMessage());
+        }
+        return $this->redirect('/admin/settings');
+    }
+
 }
