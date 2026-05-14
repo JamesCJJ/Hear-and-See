@@ -1009,8 +1009,15 @@ class AdminController extends AppController
     private function normaliseSessionInput(array $data): array
     {
         $date = (string)($data['session_date'] ?? '');
-        $time = (string)($data['session_time'] ?? '');
-        $sessionStart = $date . ' ' . $time . ':00';
+        $time = trim((string)($data['session_time'] ?? ''));
+        // Tolerate both 'HH:MM' and 'HH:MM:SS' (browsers submit one or the
+        // other depending on the time input's step / locale). The old
+        // code unconditionally appended ':00' which produced '22:00:00:00'
+        // when seconds were already there.
+        if ($time !== '' && substr_count($time, ':') < 2) {
+            $time .= ':00';
+        }
+        $sessionStart = trim($date . ' ' . $time);
         $dt = new \DateTime($sessionStart);
 
         return [

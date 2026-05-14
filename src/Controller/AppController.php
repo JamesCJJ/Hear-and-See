@@ -37,8 +37,19 @@ class AppController extends Controller
         parent::beforeRender($event);
 
         // Switch to the bare layout when this request was loaded
-        // inside a WP iframe slot (?embed=1).
-        if ($this->request->getQuery('embed') === '1') {
+        // inside a WP iframe slot (?embed=1). Sticky across redirects:
+        // we set a session flag so the layout choice persists through
+        // a POST -> 302 -> GET chain (form submit on /admin/sessions/edit
+        // would otherwise land on /admin/sessions without ?embed=1 and
+        // render full chrome, blowing up the iframe).
+        $session = $this->request->getSession();
+        $qEmbed  = $this->request->getQuery('embed');
+        if ($qEmbed === '1') {
+            $session->write('Embed.layout', true);
+        } elseif ($qEmbed === '0') {
+            $session->delete('Embed.layout');
+        }
+        if ($session->read('Embed.layout')) {
             $this->viewBuilder()->setLayout('embed');
         }
 

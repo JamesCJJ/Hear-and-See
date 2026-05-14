@@ -87,6 +87,16 @@ class Application extends BaseApplication
             // https://book.cakephp.org/5/en/security/csrf.html#cross-site-request-forgery-csrf-middleware
             ->add((new CsrfProtectionMiddleware([
                 'httponly' => true,
+                // The whole admin + b2b experience lives inside a WP iframe
+                // at staging.hearandsee.com.au. The iframe origin is
+                // oogabooga.cloud, which counts as cross-site from the top
+                // window's perspective. SameSite=Lax (Cake's default) blocks
+                // the CSRF cookie from being sent on iframe form submits ->
+                // POSTs that need CSRF fail with "Missing or incorrect CSRF
+                // cookie type". SameSite=None lets the cookie cross. Requires
+                // Secure=true, which we have (HTTPS-only).
+                'samesite' => 'None',
+                'secure'   => true,
             ]))->skipCheckCallback(static function ($request): bool {
                 // /api/* uses cookie-only auth from the WP shell; CSRF is
                 // covered by Origin allowlist in CorsMiddleware.
