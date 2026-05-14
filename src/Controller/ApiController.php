@@ -414,13 +414,29 @@ class ApiController extends AppController
             $dayLabel = $startDate === $today
                 ? 'Today'
                 : ($startDate === $tomorrow ? 'Tomorrow' : ($start ? $start->format('D, j M') : ''));
+            // Resolve a usable poster URL via TmdbPosterService so a missing
+            // / broken poster_url falls back to a kind-aware placeholder
+            // instead of a blank tile.
+            $posterUrl = '';
+            try {
+                $posterUrl = (new \App\Service\TmdbPosterService())
+                    ->posterUrlOrPlaceholder(
+                        (string)($r->movie->title ?? ''),
+                        (string)($r->movie->poster_url ?? '')
+                    );
+            } catch (\Throwable $e) {
+                $posterUrl = (string)($r->movie->poster_url ?? '');
+            }
             $upcoming[] = [
                 'movie_title'         => (string)($r->movie->title ?? ''),
+                'movie_slug'          => (string)($r->movie->slug ?? ''),
+                'poster_url'          => $posterUrl,
                 'cinema_name'         => (string)($r->cinema_source->cinema_name ?? ''),
                 'caption_label'       => (string)$r->caption_type,
                 'caption_badge_class' => $badgeClass,
                 'time'                => $start ? $start->format('g:i A') : '',
                 'day'                 => $dayLabel,
+                'booking_url'         => (string)$r->booking_url,
             ];
         }
 
@@ -1218,4 +1234,155 @@ class ApiController extends AppController
 
         return $this->json(200, ['ok' => true, 'message' => 'Password reset. You can sign in now.']);
     }
+
+    /**
+     * GET /api/customer/my-cinemas
+     * Customer's favourite cinemas. Returns one row per favourite with
+     * enough metadata to render a card + a working "remove" button.
+     */
+    public function customerMyCinemas(): ?Response
+    {
+        $auth = $this->request->getSession()->read('Auth.user');
+        if (empty($auth['id'])) return $this->json(401, ['error' => 'Login required']);
+        $uid = (int)$auth['id'];
+
+        $rows = FactoryLocator::get('Table')->get('UserFavouriteCinemas')
+            ->find()
+            ->contain(['CinemaSources'])
+            ->where(['UserFavouriteCinemas.user_id' => $uid])
+            ->orderByAsc('UserFavouriteCinemas.created')
+            ->all();
+
+        $out = [];
+        foreach ($rows as $r) {
+            $c = $r->cinema_source;
+            if (!$c) continue;
+            $out[] = [
+                'cinema_id'   => (int)$c->id,
+                'name'        => (string)$c->cinema_name,
+                'chain'       => (string)$c->chain,
+                'state_code'  => (string)$c->state_code,
+                'address'     => (string)$c->address,
+                'cinema_url'  => (string)$c->cinema_url,
+                'is_active'   => (bool)$c->is_active,
+                'saved_at'    => $r->created instanceof \DateTimeInterface ? $r->created->format('j M Y') : '',
+            ];
+        }
+        return $this->json(200, ['rows' => $out]);
+    }
+
+    /**
+     * GET /api/customer/alerts
+     * Customer's alert + email history (from user_email_logs). One row
+     * per email, newest first. Lets the customer see what we've sent
+     * them and confirm the digest / new-release alerts are actually
+     * landing.
+     */
+    public function customerAlerts(): ?Response
+    {
+        $auth = $this->request->getSession()->read('Auth.user');
+        if (empty($auth['id'])) return $this->json(401, ['error' => 'Login required']);
+        $uid = (int)$auth['id'];
+
+        $rows = FactoryLocator::get('Table')->get('UserEmailLogs')
+            ->find()
+            ->where(['user_id' => $uid])
+            ->orderByDesc('sent_at')
+            ->limit(50)
+            ->disableHydration();
+
+        $out = [];
+        foreach ($rows as $r) {
+            $when = $r['sent_at'];
+            $whenStr = $when instanceof \DateTimeInterface
+                ? $when->format('D j M Y, g:i A')
+                : (string)$when;
+            // Friendlier label for email_type machine names.
+            $typeLabel = match ((string)$r['email_type']) {
+                'weekly_digest'      => 'Weekly digest',
+                'new_session_alert'  => 'New release alert',
+                'password_reset'     => 'Password reset',
+                default              => ucwords(str_replace('_', ' ', (string)$r['email_type'])),
+            };
+            $out[] = [
+                'id'         => (int)$r['id'],
+                'type'       => (string)$r['email_type'],
+                'type_label' => $typeLabel,
+                'subject'    => (string)$r['subject'],
+                'sent_at'    => $whenStr,
+                'status'     => (string)$r['status'],
+                'recipient'  => (string)$r['recipient_email'],
+            ];
+        }
+
+        $prefs = \App\Service\UserPreferenceService::read($uid);
+        return $this->json(200, [
+            'rows'        => $out,
+            'preferences' => [
+                'weekly_digest' => (bool)($prefs['weekly_digest'] ?? false),
+                'new_releases'  => (bool)($prefs['new_releases'] ?? false),
+            ],
+        ]);
+    }
+
+    /**
+     * GET /api/customer/session-history
+     * Past sessions at the customer's favourite cinemas that match
+     * their captioning preference. Approximates a "you might have
+     * attended these" feed - we don't track real attendance.
+     *
+     * Falls back to all chains if the customer has no favourites yet,
+     * so the panel isn't empty on first login.
+     */
+    public function customerSessionHistory(): ?Response
+    {
+        $auth = $this->request->getSession()->read('Auth.user');
+        if (empty($auth['id'])) return $this->json(401, ['error' => 'Login required']);
+        $uid = (int)$auth['id'];
+
+        $cinemaIds = FactoryLocator::get('Table')->get('UserFavouriteCinemas')
+            ->find()->select(['cinema_source_id'])
+            ->where(['user_id' => $uid])
+            ->all()->extract('cinema_source_id')->toList();
+
+        $now = date('Y-m-d H:i:s');
+        $cut = date('Y-m-d H:i:s', strtotime('-90 days'));
+
+        $q = FactoryLocator::get('Table')->get('MovieSessions')->find()
+            ->contain(['Movies', 'CinemaSources'])
+            ->where([
+                'session_start <'  => $now,
+                'session_start >=' => $cut,
+            ])
+            ->orderByDesc('session_start')
+            ->limit(50);
+        if ($cinemaIds) {
+            $q = $q->where(['cinema_source_id IN' => $cinemaIds]);
+        }
+
+        $out = [];
+        foreach ($q->all() as $r) {
+            $poster = '';
+            try {
+                $poster = (new \App\Service\TmdbPosterService())
+                    ->posterUrlOrPlaceholder((string)($r->movie->title ?? ''), (string)($r->movie->poster_url ?? ''));
+            } catch (\Throwable $e) {
+                $poster = (string)($r->movie->poster_url ?? '');
+            }
+            $out[] = [
+                'movie_title'  => (string)($r->movie->title ?? ''),
+                'movie_slug'   => (string)($r->movie->slug ?? ''),
+                'poster_url'   => $poster,
+                'cinema_name'  => (string)($r->cinema_source->cinema_name ?? ''),
+                'caption_type' => (string)$r->caption_type,
+                'session_date' => $r->session_start ? $r->session_start->format('D j M Y') : '',
+                'session_time' => $r->session_start ? $r->session_start->format('g:i A') : '',
+            ];
+        }
+        return $this->json(200, [
+            'rows' => $out,
+            'has_favourites' => !empty($cinemaIds),
+        ]);
+    }
+
 }

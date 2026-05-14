@@ -107,6 +107,9 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/api/customer/save-movie',   ['controller' => 'Api', 'action' => 'customerSaveMovie']);
         $builder->connect('/api/customer/preferences', ['controller' => 'Api', 'action' => 'customerPreferences']);
         $builder->connect('/api/customer/save-cinema',  ['controller' => 'Api', 'action' => 'customerSaveCinema']);
+        $builder->connect('/api/customer/my-cinemas',      ['controller' => 'Api', 'action' => 'customerMyCinemas']);
+        $builder->connect('/api/customer/alerts',          ['controller' => 'Api', 'action' => 'customerAlerts']);
+        $builder->connect('/api/customer/session-history', ['controller' => 'Api', 'action' => 'customerSessionHistory']);
         $builder->connect('/api/cinemas/list', ['controller' => 'Api', 'action' => 'cinemasList']);
         $builder->connect('/api/cinemas/chains', ['controller' => 'Api', 'action' => 'cinemasChains']);
         // B2B portal endpoints. All scoped to the logged-in cinema operator;
