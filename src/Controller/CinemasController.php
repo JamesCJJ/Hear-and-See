@@ -30,11 +30,22 @@ class CinemasController extends AppController
                 $conditions[] = 'longitude IS NOT NULL';
             }
             if ($q !== '') {
-                $conditions['OR'] = [
+                $orConds = [
                     'cinema_name LIKE' => '%' . $q . '%',
                     'address LIKE' => '%' . $q . '%',
                     'cinema LIKE' => '%' . $q . '%',
                 ];
+                // 4-digit query -> treat it as a postcode lookup too.
+                // Australian postcodes are exactly 4 digits; we store
+                // them in cinema_sources.postcode (populated by
+                // bin/cake enrich_cinema_postcodes). Without this, an
+                // address that doesn't include the postcode string
+                // (most Hoyts rows) wouldn't surface for queries like
+                // "3000" even though we know the cinema is in the CBD.
+                if (preg_match('/^\d{4}$/', $q)) {
+                    $orConds['postcode'] = $q;
+                }
+                $conditions['OR'] = $orConds;
             }
             if ($stateFilter !== '') {
                 $conditions['state_code'] = $stateFilter;

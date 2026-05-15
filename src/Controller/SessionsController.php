@@ -73,6 +73,11 @@ class SessionsController extends AppController
 
     public function index(): void
     {
+        // 2000+ session pages (tomorrow at all chains) overflow the 128M
+        // default. PhpSpreadsheet sets the precedent on the import side;
+        // this is the read-side equivalent.
+        ini_set('memory_limit', '512M');
+        set_time_limit(120);
         try {
             $movieSessionsTable  = FactoryLocator::get('Table')->get('MovieSessions');
             $moviesTable         = FactoryLocator::get('Table')->get('Movies');
@@ -202,6 +207,24 @@ class SessionsController extends AppController
             }
             $sessions = $sessionQuery->all()->toList();
 
+            // Caption priority sort done in PHP. Cake's expression engine
+            // mangles `%` wildcards in raw LIKE expressions when we try to
+            // do it in SQL. OC -> 0, Subtitled / English Subtitles -> 1,
+            // Closed Captions -> 2, everything else -> 3. Within the same
+            // caption tier, session_start ascending.
+            $captionRank = function (string $c): int {
+                if (stripos($c, 'Open Captions') !== false) return 0;
+                if (stripos($c, 'English Subtitle') !== false || stripos($c, 'Subtitle') !== false) return 1;
+                if (stripos($c, 'Closed Captions') !== false) return 2;
+                return 3;
+            };
+            usort($sessions, function ($a, $b) use ($captionRank) {
+                $ra = $captionRank((string)$a->caption_type);
+                $rb = $captionRank((string)$b->caption_type);
+                if ($ra !== $rb) return $ra <=> $rb;
+                return strcmp((string)$a->session_start, (string)$b->session_start);
+            });
+
             // Group: movie_id → cinema_source_id → [sessions]
             $grouped = [];
             foreach ($sessions as $session) {
@@ -242,15 +265,26 @@ class SessionsController extends AppController
                     $location = trim(implode(', ', array_filter([$address, $state])));
 
                     $slots = [];
+                    $today    = date('Y-m-d');
+                    $tomorrow = date('Y-m-d', strtotime('+1 day'));
                     foreach ($cGroup['sessions'] as $sess) {
                         $abbr      = $this->captionBadge((string)$sess->caption_type);
                         $badgeClass = $this->captionBadgeClass($abbr);
+                        $sd = $sess->session_start ? $sess->session_start->format('Y-m-d') : '';
+                        // Human date label so the card reads naturally
+                        // ("Today", "Tomorrow", "Fri 16 May") rather than
+                        // the raw ISO string.
+                        $dateLabel = $sd === $today ? 'Today'
+                            : ($sd === $tomorrow ? 'Tomorrow'
+                                : ($sess->session_start ? $sess->session_start->format('D j M') : ''));
                         $slots[] = [
-                            'time'        => (string)($sess->session_time_display ?? $sess->session_start->format('g:i A')),
-                            'caption'     => (string)$sess->caption_type,
-                            'abbr'        => $abbr,
-                            'badge_class' => $badgeClass,
-                            'booking_url' => (string)($sess->booking_url ?? ''),
+                            'time'         => (string)($sess->session_time_display ?? $sess->session_start->format('g:i A')),
+                            'caption'      => (string)$sess->caption_type,
+                            'abbr'         => $abbr,
+                            'badge_class'  => $badgeClass,
+                            'booking_url'  => (string)($sess->booking_url ?? ''),
+                            'session_date' => $sd,
+                            'date_label'   => $dateLabel,
                         ];
                     }
 
@@ -273,10 +307,27 @@ class SessionsController extends AppController
                 ];
             }
 
-            // Sort the grouped sessions by movie title (alpha-asc default,
-            // alpha-desc when ?sort=alpha-desc).
+            // Movie-level sort. Primary key is the BEST caption rank
+            // present anywhere in the movie's slots (so a movie with at
+            // least one OC session ranks ahead of a movie with only
+            // subtitled, even if the OC is on a less-prominent cinema).
+            // Secondary key is title alpha (or alpha-desc on ?sort=).
             $sort = (string)$this->request->getQuery('sort', 'alpha');
-            usort($sessionGroups, function ($a, $b) use ($sort) {
+            $bestRankFor = function (array $group) use ($captionRank): int {
+                $best = 3;
+                foreach ($group['cinemas'] as $cb) {
+                    foreach ($cb['slots'] as $slot) {
+                        $r = $captionRank((string)($slot['caption'] ?? ''));
+                        if ($r < $best) $best = $r;
+                        if ($best === 0) return 0;
+                    }
+                }
+                return $best;
+            };
+            usort($sessionGroups, function ($a, $b) use ($sort, $bestRankFor) {
+                $ra = $bestRankFor($a);
+                $rb = $bestRankFor($b);
+                if ($ra !== $rb) return $ra <=> $rb;
                 $cmp = strcasecmp((string)$a['title'], (string)$b['title']);
                 return $sort === 'alpha-desc' ? -$cmp : $cmp;
             });

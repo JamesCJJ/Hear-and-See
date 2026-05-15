@@ -250,6 +250,7 @@ $this->set('embedResultCount', $sessionCount);
                                     ?>
                                         <?= $wrapper ?>
                                             <span class="ca-session-slot-time"><?= h($slot['time']) ?></span>
+                                            <?php if (!empty($slot['date_label'])): ?><span class="ca-session-slot-date"><?= h($slot['date_label']) ?></span><?php endif; ?>
                                             <span class="ca-session-slot-badges">
                                                 <span class="<?= h($slot['badge_class']) ?>"><?= h($slot['abbr']) ?></span>
                                             </span>
@@ -278,6 +279,7 @@ $this->set('embedResultCount', $sessionCount);
                                             ?>
                                                 <?= $wrapper ?>
                                                     <span class="ca-session-slot-time"><?= h($slot['time']) ?></span>
+                                            <?php if (!empty($slot['date_label'])): ?><span class="ca-session-slot-date"><?= h($slot['date_label']) ?></span><?php endif; ?>
                                                     <span class="ca-session-slot-badges">
                                                         <span class="<?= h($slot['badge_class']) ?>"><?= h($slot['abbr']) ?></span>
                                                     </span>

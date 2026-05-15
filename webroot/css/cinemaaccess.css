@@ -1111,6 +1111,11 @@ a.button.db-danger-btn:hover,
     font-weight: 600;
     color: var(--gray-900);
 }
+.ca-session-slot-date {
+    font-size: .7rem;
+    color: var(--gray-600, #6b7280);
+    line-height: 1;
+}
 .ca-session-slot-badges {
     display: flex;
     gap: 4px;
