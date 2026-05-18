@@ -319,7 +319,17 @@ class MoviesController extends AppController
             $genreFilter   = $this->request->getQuery('genre', []);
             $dateFilter    = trim((string)$this->request->getQuery('date'));
             $stateFilter   = trim((string)$this->request->getQuery('state'));
-            $cinemaFilter  = trim((string)$this->request->getQuery('cinema'));
+            // chain + cinema accept scalars + #14 multi-select arrays.
+            $multiQuery = function (string $name): array {
+                $raw = $this->request->getQuery($name);
+                if (is_array($raw)) {
+                    return array_values(array_filter($raw, fn($v) => is_string($v) && trim($v) !== ''));
+                }
+                $scalar = trim((string)$raw);
+                return $scalar === '' ? [] : [$scalar];
+            };
+            $cinemaFilter = $multiQuery('cinema');
+            $chainFilter  = $multiQuery('chain');
 
             if (!is_array($ratingFilter))  { $ratingFilter  = [$ratingFilter]; }
             if (!is_array($genreFilter))   { $genreFilter   = [$genreFilter]; }
@@ -380,8 +390,9 @@ class MoviesController extends AppController
             }
 
             $cinemaConditions = [];
-            if ($stateFilter !== '') { $cinemaConditions['state_code'] = $stateFilter; }
-            if ($cinemaFilter !== '') { $cinemaConditions['id'] = $cinemaFilter; }
+            if ($stateFilter !== '')      { $cinemaConditions['state_code'] = $stateFilter; }
+            if (!empty($cinemaFilter))    { $cinemaConditions['id IN'] = $cinemaFilter; }
+            if (!empty($chainFilter))     { $cinemaConditions['chain IN'] = $chainFilter; }
             if (!empty($cinemaConditions)) {
                 $cinemaIds = $cinemaSourcesTable->find()->select(['id'])->where($cinemaConditions);
                 $sessionConditions['cinema_source_id IN'] = $cinemaIds;
@@ -525,7 +536,7 @@ class MoviesController extends AppController
             // has at most one row per title already.
             //
             // See memory: movies_data_debt.md.
-            $chainFilterActive = trim((string)$this->request->getQuery('chain')) !== '';
+            $chainFilterActive = !empty($chainFilter);
             if (!$chainFilterActive && !empty($movies)) {
                 $score = function (array $m): int {
                     $s = 0;
@@ -563,7 +574,7 @@ class MoviesController extends AppController
                 'movies', 'states', 'cinemasList', 'dateOptions',
                 'q', 'sort',
                 'ratingFilter', 'genreFilter', 'captionFilter',
-                'dateFilter', 'stateFilter', 'cinemaFilter'
+                'dateFilter', 'stateFilter', 'cinemaFilter', 'chainFilter'
             ));
         } catch (\Throwable $e) {
             \Cake\Log\Log::error($e->getMessage());
@@ -578,7 +589,8 @@ class MoviesController extends AppController
             $this->set('captionFilter', []);
             $this->set('dateFilter', '');
             $this->set('stateFilter', '');
-            $this->set('cinemaFilter', '');
+            $this->set('cinemaFilter', []);
+            $this->set('chainFilter', []);
         }
     }
 

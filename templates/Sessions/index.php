@@ -24,6 +24,10 @@ $q             = $q ?? '';
 $stateFilter   = $stateFilter ?? '';
 $cinemaFilter  = $cinemaFilter ?? '';
 $captionFilter = $captionFilter ?? [];
+// cinema + chain are arrays now (#14 multi-select). Old scalar callers
+// still work because the controller normalises to an array even for
+// ?cinema=42, so we always treat them as lists here.
+$cinemaFilter  = is_array($cinemaFilter) ? $cinemaFilter : ((string)$cinemaFilter === '' ? [] : [$cinemaFilter]);
 
 // Sign Language is dead — no scraper ever emitted it, Sharon never wanted it.
 // Sensory Screening is the real fourth category (autism-friendly sessions).
@@ -72,10 +76,13 @@ $this->set('embedResultCount', $sessionCount);
 
                 <div class="ca-sidebar-section">
                     <label class="ca-sidebar-label" for="sess-cinema">Search Cinema</label>
-                    <select id="sess-cinema" name="cinema" class="ca-sidebar-search">
-                        <option value="">Select cinemas...</option>
+                    <?php /* The WP-side hs-multi widget (#14) DOM-replaces
+                             this <select> with a checkbox dropdown that
+                             posts back as cinema[]. The select stays here
+                             as the no-JS fallback. */ ?>
+                    <select id="sess-cinema" name="cinema[]" class="ca-sidebar-search" multiple>
                         <?php foreach ($cinemasList as $id => $name): ?>
-                            <option value="<?= h($id) ?>" <?= (string)$cinemaFilter === (string)$id ? 'selected' : '' ?>>
+                            <option value="<?= h($id) ?>" <?= in_array((string)$id, array_map('strval', (array)$cinemaFilter), true) ? 'selected' : '' ?>>
                                 <?= h($name) ?>
                             </option>
                         <?php endforeach; ?>
@@ -168,7 +175,7 @@ $this->set('embedResultCount', $sessionCount);
                 <div class="ca-date-tabs">
                     <?php foreach ($dateOptions as $val => $label): ?>
                         <a
-                            href="<?= $this->Url->build('/sessions?' . http_build_query(['date' => $val] + array_filter(['q' => $q, 'state' => $stateFilter, 'cinema' => $cinemaFilter]))) ?>"
+                            href="<?= $this->Url->build('/sessions?' . http_build_query(array_filter(['date' => $val, 'q' => $q, 'state' => $stateFilter, 'cinema' => $cinemaFilter], fn($v) => $v !== '' && $v !== []))) ?>"
                             class="ca-date-tab<?= $dateFilter === $val ? ' active' : '' ?>"
                         ><?= h($label) ?></a>
                     <?php endforeach; ?>

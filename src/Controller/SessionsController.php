@@ -92,8 +92,20 @@ class SessionsController extends AppController
 
             $q             = trim((string)$this->request->getQuery('q'));
             $stateFilter   = trim((string)$this->request->getQuery('state'));
-            $cinemaFilter  = trim((string)$this->request->getQuery('cinema'));
-            $chainFilter   = trim((string)$this->request->getQuery('chain'));
+
+            // chain + cinema accept BOTH legacy scalars (?chain=Hoyts) and
+            // the new #14 multi-select arrays (?chain[]=Hoyts&chain[]=Event).
+            // Helper folds either into a clean list of non-empty strings.
+            $multiQuery = function (string $name): array {
+                $raw = $this->request->getQuery($name);
+                if (is_array($raw)) {
+                    return array_values(array_filter($raw, fn($v) => is_string($v) && trim($v) !== ''));
+                }
+                $scalar = trim((string)$raw);
+                return $scalar === '' ? [] : [$scalar];
+            };
+            $cinemaFilter = $multiQuery('cinema');
+            $chainFilter  = $multiQuery('chain');
 
             // Accessibility filter has a three-state contract:
             //   - param absent from URL → fresh visit, default to ['Open Captions']
@@ -186,11 +198,11 @@ class SessionsController extends AppController
             if ($stateFilter !== '') {
                 $cinemaConditions['state_code'] = $stateFilter;
             }
-            if ($cinemaFilter !== '') {
-                $cinemaConditions['id'] = $cinemaFilter;
+            if (!empty($cinemaFilter)) {
+                $cinemaConditions['id IN'] = $cinemaFilter;
             }
-            if ($chainFilter !== '') {
-                $cinemaConditions['chain'] = $chainFilter;
+            if (!empty($chainFilter)) {
+                $cinemaConditions['chain IN'] = $chainFilter;
             }
             $cinemaIds = $cinemaSourcesTable->find()->select(['id'])->where($cinemaConditions);
             $sessionConditions['cinema_source_id IN'] = $cinemaIds;
@@ -215,7 +227,7 @@ class SessionsController extends AppController
             // ticked nothing in the sidebar, so they want nothing back. The
             // movie/cinema detail iframes never send accessibility params, so
             // they're exempt — empty there means "any caption".
-            $hasNarrowingFilter = $movieSlugFilter !== '' || $cinemaFilter !== '';
+            $hasNarrowingFilter = $movieSlugFilter !== '' || !empty($cinemaFilter);
             if ($accessibilityInUrl && $captionFilter === [] && !$hasNarrowingFilter) {
                 $sessions = [];
             } else {

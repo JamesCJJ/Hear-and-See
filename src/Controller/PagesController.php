@@ -44,8 +44,20 @@ class PagesController extends AppController
             $caption = trim((string)$this->request->getQuery('caption'));
             $dateFilter = trim((string)$this->request->getQuery('date'));
             $stateFilter = trim((string)$this->request->getQuery('state'));
-            $cinemaFilter = trim((string)$this->request->getQuery('cinema'));
-            $chainFilter  = trim((string)$this->request->getQuery('chain'));
+
+            // chain + cinema accept legacy scalars AND #14 multi-select
+            // arrays (?chain[]=Hoyts&chain[]=Event). Helper normalises
+            // both into a clean list of non-empty strings.
+            $multiQuery = function (string $name): array {
+                $raw = $this->request->getQuery($name);
+                if (is_array($raw)) {
+                    return array_values(array_filter($raw, fn($v) => is_string($v) && trim($v) !== ''));
+                }
+                $scalar = trim((string)$raw);
+                return $scalar === '' ? [] : [$scalar];
+            };
+            $cinemaFilter = $multiQuery('cinema');
+            $chainFilter  = $multiQuery('chain');
 
             $now = date('Y-m-d H:i:s');
             $today = date('Y-m-d');
@@ -74,12 +86,11 @@ class PagesController extends AppController
             if ($stateFilter !== '') {
                 $cinemaConditions['state_code'] = $stateFilter;
             }
-            if ($cinemaFilter !== '') {
-                $cinemaConditions['id'] = $cinemaFilter;
+            if (!empty($cinemaFilter)) {
+                $cinemaConditions['id IN'] = $cinemaFilter;
             }
-
-            if ($chainFilter !== '') {
-                $cinemaConditions['chain'] = $chainFilter;
+            if (!empty($chainFilter)) {
+                $cinemaConditions['chain IN'] = $chainFilter;
             }
             if (!empty($cinemaConditions)) {
                 $cinemaIds = $cinemaSourcesTable->find()
