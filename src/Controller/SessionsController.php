@@ -46,7 +46,10 @@ class SessionsController extends AppController
         if (str_contains($type, 'audio')) {
             return 'AD';
         }
-        if (str_contains($type, 'sign')) {
+        // Both legacy "Sign Language" rows and the new "Sensory Screening"
+        // scraper output land on SS. Sharon never used the SL badge; SS is
+        // what she actually wants displayed.
+        if (str_contains($type, 'sensory') || str_contains($type, 'sign')) {
             return 'SS';
         }
         if (str_contains($type, 'vmax')) {
@@ -65,6 +68,7 @@ class SessionsController extends AppController
             'OC'   => 'ca-badge ca-badge-oc',
             'CC'   => 'ca-badge ca-badge-cc',
             'AD'   => 'ca-badge ca-badge-ad',
+            'SS'   => 'ca-badge ca-badge-ss',
             'VMAX' => 'ca-badge ca-badge-vmax',
             'SUB'  => 'ca-badge ca-badge-sub',
             default => 'ca-badge ca-badge-default',
@@ -90,8 +94,29 @@ class SessionsController extends AppController
             $stateFilter   = trim((string)$this->request->getQuery('state'));
             $cinemaFilter  = trim((string)$this->request->getQuery('cinema'));
             $chainFilter   = trim((string)$this->request->getQuery('chain'));
-            $captionFilter = $this->request->getQuery('accessibility', []);
-            if (!is_array($captionFilter)) { $captionFilter = [$captionFilter]; }
+
+            // Accessibility filter has a three-state contract:
+            //   - param absent from URL → fresh visit, default to ['Open Captions']
+            //   - param present, non-empty → use as filter
+            //   - param present, empty (form submitted with everything unticked)
+            //     → return zero results UNLESS the request is already narrowed
+            //     by ?movie= or ?cinema=, in which case "empty = any caption"
+            //     (movie/cinema detail iframes should show every session for
+            //     that thing regardless of caption).
+            // The sidebar template emits a hidden <input name="accessibility[]" value="">
+            // so a form submission with no ticks still arrives as an empty
+            // array rather than vanishing from the URL.
+            $rawAccessibility    = $this->request->getQuery('accessibility');
+            $accessibilityInUrl  = $rawAccessibility !== null;
+            $captionFilter       = [];
+            if (is_array($rawAccessibility)) {
+                $captionFilter = array_values(array_filter($rawAccessibility, fn($v) => is_string($v) && $v !== ''));
+            } elseif (is_string($rawAccessibility) && $rawAccessibility !== '') {
+                $captionFilter = [$rawAccessibility];
+            }
+            if (!$accessibilityInUrl) {
+                $captionFilter = ['Open Captions'];
+            }
 
             // Date selection - default to today (or first available date)
             $dateFilter = trim((string)$this->request->getQuery('date'));
@@ -186,26 +211,34 @@ class SessionsController extends AppController
                 }
             }
 
-            // Fetch sessions with movie + cinema eager-loaded
-            $sessionLimit = (int)$this->request->getQuery('limit', 0);
-            // Range / upcoming queries can pull thousands of sessions; cap
-            // unless a smaller explicit limit was set.
-            if (($rangeMode || $upcomingMode) && $sessionLimit === 0) {
-                $sessionLimit = 500;
+            // Honour the empty-accessibility = empty-results contract: user
+            // ticked nothing in the sidebar, so they want nothing back. The
+            // movie/cinema detail iframes never send accessibility params, so
+            // they're exempt — empty there means "any caption".
+            $hasNarrowingFilter = $movieSlugFilter !== '' || $cinemaFilter !== '';
+            if ($accessibilityInUrl && $captionFilter === [] && !$hasNarrowingFilter) {
+                $sessions = [];
+            } else {
+                $sessionLimit = (int)$this->request->getQuery('limit', 0);
+                // Range / upcoming queries can pull thousands of sessions; cap
+                // unless a smaller explicit limit was set.
+                if (($rangeMode || $upcomingMode) && $sessionLimit === 0) {
+                    $sessionLimit = 500;
+                }
+                $sessionQuery = $movieSessionsTable->find()
+                    ->contain(['Movies', 'CinemaSources'])
+                    ->where($sessionConditions)
+                    ->where(
+                        empty($movieConditions)
+                            ? []
+                            : ['movie_id IN' => $moviesTable->find()->select(['id'])->where($movieConditions)]
+                    )
+                    ->orderByAsc('session_start');
+                if ($sessionLimit > 0) {
+                    $sessionQuery = $sessionQuery->limit($sessionLimit);
+                }
+                $sessions = $sessionQuery->all()->toList();
             }
-            $sessionQuery = $movieSessionsTable->find()
-                ->contain(['Movies', 'CinemaSources'])
-                ->where($sessionConditions)
-                ->where(
-                    empty($movieConditions)
-                        ? []
-                        : ['movie_id IN' => $moviesTable->find()->select(['id'])->where($movieConditions)]
-                )
-                ->orderByAsc('session_start');
-            if ($sessionLimit > 0) {
-                $sessionQuery = $sessionQuery->limit($sessionLimit);
-            }
-            $sessions = $sessionQuery->all()->toList();
 
             // Caption priority sort done in PHP. Cake's expression engine
             // mangles `%` wildcards in raw LIKE expressions when we try to

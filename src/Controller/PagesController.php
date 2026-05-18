@@ -101,6 +101,8 @@ class PagesController extends AppController
                         ->select(['movie_id'])
                         ->where($sessionConditions),
                 ])
+                ->orderByDesc('Movies.id')
+                ->limit(12)
                 ->all()
                 ->toList();
 
@@ -112,6 +114,7 @@ class PagesController extends AppController
                             'movie_id' => $movie->id,
                         ] + $sessionConditions)
                     ->orderByAsc('session_start')
+                    ->limit(20)
                     ->all()
                     ->toList();
 
@@ -172,8 +175,8 @@ class PagesController extends AppController
             if ($recentSessionsData === []) {
                 $recentSessionsData = $movieSessionsTable->find()
                     ->contain(['Movies', 'CinemaSources'])
-                    ->orderByDesc('created')
-                    ->orderByDesc('session_start')
+                    ->orderByDesc('MovieSessions.created')
+                    ->orderByDesc('MovieSessions.session_start')
                     ->limit(6)
                     ->all()
                     ->toList();

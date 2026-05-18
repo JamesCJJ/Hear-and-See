@@ -25,7 +25,9 @@ $stateFilter   = $stateFilter ?? '';
 $cinemaFilter  = $cinemaFilter ?? '';
 $captionFilter = $captionFilter ?? [];
 
-$accessTypes = ['Open Captions', 'Closed Captions', 'Audio Description', 'Sign Language'];
+// Sign Language is dead — no scraper ever emitted it, Sharon never wanted it.
+// Sensory Screening is the real fourth category (autism-friendly sessions).
+$accessTypes = ['Open Captions', 'Closed Captions', 'Audio Description', 'Sensory Screening'];
 $genres      = ['Action', 'Comedy', 'Drama', 'Horror', 'Thriller', 'Documentary', 'Family', 'Animation'];
 $ratings     = ['G', 'PG', 'M', 'MA15+', 'R18+'];
 
@@ -122,6 +124,11 @@ $this->set('embedResultCount', $sessionCount);
 
                 <div class="ca-sidebar-section">
                     <span class="ca-sidebar-label">Accessibility</span>
+                    <?php /* Hidden marker so a form submission with zero ticks
+                             still puts accessibility in the URL — the controller
+                             needs to distinguish "fresh visit (default to OC)"
+                             from "user unticked everything (show nothing)". */ ?>
+                    <input type="hidden" name="accessibility[]" value="">
                     <ul class="ca-checkbox-list">
                         <?php foreach ($accessTypes as $a): ?>
                             <li>

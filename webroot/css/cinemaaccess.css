@@ -1135,6 +1135,7 @@ a.button.db-danger-btn:hover,
 .ca-badge-oc   { background: #dbeafe; color: #1d4ed8; }
 .ca-badge-cc   { background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; }
 .ca-badge-ad   { background: #d1fae5; color: #065f46; }
+.ca-badge-ss   { background: #fce7f3; color: #9d174d; } /* sensory screening — pink */
 .ca-badge-vmax { background: #fef3c7; color: #92400e; }
 .ca-badge-sub  { background: #ede9fe; color: #5b21b6; }
 .ca-badge-default { background: #f3f4f6; color: #374151; }
