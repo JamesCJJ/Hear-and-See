@@ -21,6 +21,7 @@ use Throwable;
 class TmdbPosterService
 {
     protected const SEARCH_URL = 'https://api.themoviedb.org/3/search/movie';
+    protected const DETAIL_URL = 'https://api.themoviedb.org/3/movie/';  // + {id}
     protected const DEFAULT_IMAGE_BASE = 'https://image.tmdb.org/t/p/w500';
 
     protected Table $movies;
@@ -386,6 +387,210 @@ class TmdbPosterService
         $normalized = strtolower($ascii);
         $normalized = preg_replace('/[^a-z0-9]+/', ' ', $normalized) ?? '';
         return array_values(array_filter(explode(' ', $normalized), fn(string $t) => $t !== ''));
+    }
+
+    /**
+     * Search TMDB for the given title + year and pull the full metadata
+     * envelope (search + detail with credits + release_dates) for the
+     * best match. Returns null when no compatible result is found.
+     *
+     * Shape:
+     *   [
+     *     'tmdb_id'    => int,
+     *     'title'      => string,
+     *     'overview'   => string,
+     *     'runtime'    => int|null,        // minutes
+     *     'poster_url' => string|null,     // full CDN URL
+     *     'genres'     => list<string>,
+     *     'director'   => string,          // comma-joined if multiple
+     *     'cast'       => string,          // top-5 names, comma-joined
+     *     'rating'     => string,          // AU-normalised, may be ''
+     *     'release_date' => string|null,   // 'Y-m-d'
+     *   ]
+     *
+     * @return array<string,mixed>|null
+     */
+    public function findMetadata(string $title, ?int $year = null): ?array
+    {
+        $title = trim($title);
+        if ($title === '' || !$this->isConfigured()) {
+            return null;
+        }
+        if ($this->isLiveBroadcastEvent($title)) {
+            return null;
+        }
+
+        foreach ($this->buildSearchVariants($title, $year) as $variant) {
+            $hit = $this->searchTmdbForHit($variant['title'], $variant['year']);
+            if ($hit === null) {
+                continue;
+            }
+            $detail = $this->fetchTmdbDetail((int)$hit['id']);
+            if ($detail === null) {
+                continue;
+            }
+            return $this->packageMetadata($detail);
+        }
+        return null;
+    }
+
+    /** Like searchTmdbOnce but returns the full hit envelope, not just a poster URL. */
+    protected function searchTmdbForHit(string $title, ?int $year): ?array
+    {
+        $query = ['query' => $title, 'include_adult' => 'false'];
+        if ($year !== null && $year > 1800) {
+            $query['year'] = (string)$year;
+        }
+        $headers = [];
+        if ($this->bearerToken !== null) {
+            $headers['Authorization'] = 'Bearer ' . $this->bearerToken;
+        } else {
+            $query['api_key'] = $this->apiKey;
+        }
+
+        try {
+            $response = $this->http->get(self::SEARCH_URL, $query, ['headers' => $headers]);
+        } catch (Throwable) {
+            return null;
+        }
+        if (!$response->isOk()) {
+            return null;
+        }
+        $body = $response->getJson();
+        if (!is_array($body)) {
+            return null;
+        }
+
+        foreach (($body['results'] ?? []) as $candidate) {
+            if (!is_array($candidate) || empty($candidate['id'])) {
+                continue;
+            }
+            $tmdbTitle = (string)($candidate['title'] ?? '');
+            if (!$this->titlesAreCompatible($title, $tmdbTitle)) {
+                continue;
+            }
+            return $candidate;
+        }
+        return null;
+    }
+
+    /** GET /movie/{id}?append_to_response=credits,release_dates */
+    protected function fetchTmdbDetail(int $tmdbId): ?array
+    {
+        $url   = self::DETAIL_URL . $tmdbId;
+        $query = ['append_to_response' => 'credits,release_dates'];
+
+        $headers = [];
+        if ($this->bearerToken !== null) {
+            $headers['Authorization'] = 'Bearer ' . $this->bearerToken;
+        } else {
+            $query['api_key'] = $this->apiKey;
+        }
+
+        try {
+            $response = $this->http->get($url, $query, ['headers' => $headers]);
+        } catch (Throwable) {
+            return null;
+        }
+        if (!$response->isOk()) {
+            return null;
+        }
+        $body = $response->getJson();
+        return is_array($body) ? $body : null;
+    }
+
+    /** Boil a TMDB detail envelope down to our flat metadata shape. */
+    protected function packageMetadata(array $detail): array
+    {
+        $posterPath = trim((string)($detail['poster_path'] ?? ''));
+        $posterUrl  = $posterPath !== ''
+            ? rtrim($this->imageBase, '/') . '/' . ltrim($posterPath, '/')
+            : null;
+
+        $genres = [];
+        foreach ($detail['genres'] ?? [] as $g) {
+            if (is_array($g) && !empty($g['name'])) $genres[] = (string)$g['name'];
+        }
+
+        // Director(s) from credits.crew; cast from credits.cast.
+        $directors = [];
+        $cast      = [];
+        $credits   = $detail['credits'] ?? [];
+        foreach (($credits['crew'] ?? []) as $person) {
+            if (is_array($person) && ($person['job'] ?? '') === 'Director' && !empty($person['name'])) {
+                $directors[] = (string)$person['name'];
+            }
+        }
+        foreach (($credits['cast'] ?? []) as $person) {
+            if (is_array($person) && !empty($person['name']) && count($cast) < 5) {
+                $cast[] = (string)$person['name'];
+            }
+        }
+
+        // Australian rating: walk release_dates.results for country AU and
+        // pick the first non-empty certification. Fall back to the US cert
+        // (PG-13/R/etc) which normaliseAuRating maps onto the AU set.
+        $rawRating = '';
+        foreach (($detail['release_dates']['results'] ?? []) as $countryBlock) {
+            if (!is_array($countryBlock) || ($countryBlock['iso_3166_1'] ?? '') !== 'AU') continue;
+            foreach (($countryBlock['release_dates'] ?? []) as $rd) {
+                if (is_array($rd) && !empty($rd['certification'])) {
+                    $rawRating = (string)$rd['certification'];
+                    break 2;
+                }
+            }
+        }
+        if ($rawRating === '') {
+            foreach (($detail['release_dates']['results'] ?? []) as $countryBlock) {
+                if (!is_array($countryBlock) || ($countryBlock['iso_3166_1'] ?? '') !== 'US') continue;
+                foreach (($countryBlock['release_dates'] ?? []) as $rd) {
+                    if (is_array($rd) && !empty($rd['certification'])) {
+                        $rawRating = (string)$rd['certification'];
+                        break 2;
+                    }
+                }
+            }
+        }
+
+        return [
+            'tmdb_id'      => (int)($detail['id'] ?? 0),
+            'title'        => (string)($detail['title'] ?? ''),
+            'overview'     => (string)($detail['overview'] ?? ''),
+            'runtime'      => isset($detail['runtime']) && (int)$detail['runtime'] > 0 ? (int)$detail['runtime'] : null,
+            'poster_url'   => $posterUrl,
+            'genres'       => $genres,
+            'director'     => implode(', ', $directors),
+            'cast'         => implode(', ', $cast),
+            'rating'       => self::normaliseAuRating($rawRating),
+            'release_date' => isset($detail['release_date']) && $detail['release_date'] !== '' ? (string)$detail['release_date'] : null,
+        ];
+    }
+
+    /**
+     * Map whatever TMDB hands us into the Australian classification set
+     * Sharon's filter UI knows about: G, PG, M, MA15+, R18+, CTC, E.
+     *
+     * TMDB sometimes returns AU certs with internal spaces ("MA 15+",
+     * "R 18+") or falls back to US codes when there's no AU release on
+     * file. PG-13 collapses to M (closest AU equivalent). NR/UR/empty
+     * become CTC ("check the classification"), our catch-all unrated
+     * bucket.
+     */
+    public static function normaliseAuRating(string $raw): string
+    {
+        $r = strtoupper(trim($raw));
+        if ($r === '') return '';
+
+        // Drop internal whitespace ("MA 15+" → "MA15+").
+        $r = preg_replace('/\s+/', '', $r) ?? $r;
+
+        return match ($r) {
+            'G', 'PG', 'M', 'MA15+', 'R18+', 'CTC', 'E', 'X18+' => $r,
+            'PG13', 'PG-13'                                     => 'M',
+            'R', 'NC17', 'NC-17'                                => 'R18+',
+            'NR', 'UR', 'UNRATED'                               => 'CTC',
+            default                                             => 'CTC',
+        };
     }
 
     /**
