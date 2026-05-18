@@ -1214,6 +1214,13 @@ a.button.db-danger-btn:hover,
     opacity: .6;
     cursor: progress;
 }
+.ca-load-more-btn__rest {
+    display: inline-block;
+    margin-left: 6px;
+    font-weight: 500;
+    color: var(--gray-500, #6b7280);
+    font-size: .82rem;
+}
 .ca-badge-default { background: #f3f4f6; color: #374151; }
 
 /* ── Empty state ──────────────────────────────────────────── */

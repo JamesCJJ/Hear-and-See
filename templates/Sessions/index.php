@@ -45,7 +45,12 @@ foreach ($sessionGroups as $g) {
         $sessionCount += count($c['slots']);
     }
 }
-$this->set('embedResultCount', $sessionCount);
+// $totalMoviesAll / $totalSessionsAll cover everything the current filter
+// matches (across pages). Fall back to the page-only counts for the
+// non-paginated paths that don't compute them.
+$totalMoviesAll   = $totalMoviesAll   ?? $movieCount;
+$totalSessionsAll = $totalSessionsAll ?? $sessionCount;
+$this->set('embedResultCount', $totalSessionsAll);
 ?>
 
 <?php if (!$gridonly): ?>
@@ -184,8 +189,13 @@ $this->set('embedResultCount', $sessionCount);
 
             <div class="ca-toolbar">
                 <span class="ca-toolbar-count">
-                    Showing <?= $movieCount ?> movie<?= $movieCount !== 1 ? 's' : '' ?>
-                    with <?= $sessionCount ?> session<?= $sessionCount !== 1 ? 's' : '' ?>
+                    <?php if ($totalMoviesAll > $movieCount): ?>
+                        Showing <?= $movieCount ?> of <?= $totalMoviesAll ?> movie<?= $totalMoviesAll !== 1 ? 's' : '' ?>
+                        · <?= $totalSessionsAll ?> session<?= $totalSessionsAll !== 1 ? 's' : '' ?> in total
+                    <?php else: ?>
+                        Showing <?= $movieCount ?> movie<?= $movieCount !== 1 ? 's' : '' ?>
+                        with <?= $totalSessionsAll ?> session<?= $totalSessionsAll !== 1 ? 's' : '' ?>
+                    <?php endif; ?>
                 </span>
                 <div class="ca-toolbar-right">
                     <label for="sess-sort" class="sr-only">Sort movies by</label>
@@ -330,14 +340,19 @@ $this->set('embedResultCount', $sessionCount);
                     'gridonly'      => 1,
                 ], fn($v) => $v !== null && $v !== '' && $v !== []);
                 $nextUrl = $this->Url->build('/sessions?' . http_build_query($nextParams));
-                $remaining = max(0, ($totalGroups ?? 0) - ($currentPage * $perPage));
+                // Cake-side total knows the real movie count across all pages.
+                $remaining = max(0, $totalMoviesAll - ($currentPage * $perPage));
+                $nextChunk = min($perPage, $remaining);
             ?>
                 <div class="ca-load-more-row" data-ca-load-more-row>
                     <button type="button"
                             class="ca-load-more-btn"
                             data-ca-load-more
                             data-next-url="<?= h($nextUrl) ?>">
-                        Show <?= $remaining > $perPage ? $perPage : $remaining ?> more <?= ($remaining > 1) ? 'movies' : 'movie' ?> (<?= $remaining ?> remaining)
+                        Show <?= $nextChunk ?> more <?= ($nextChunk === 1) ? 'movie' : 'movies' ?>
+                        <?php if ($remaining > $nextChunk): ?>
+                            <span class="ca-load-more-btn__rest">(<?= $remaining - $nextChunk ?> more after that)</span>
+                        <?php endif; ?>
                     </button>
                 </div>
             <?php endif; ?>

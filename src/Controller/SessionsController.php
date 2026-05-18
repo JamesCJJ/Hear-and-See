@@ -298,6 +298,33 @@ class SessionsController extends AppController
                 $hasMore  = count($pickRows) > $perPage;
                 $paginatedMovieIds = array_slice(array_column($pickRows, 'movie_id'), 0, $perPage);
 
+                // Real totals — the toolbar wants "Showing 10 of 32 movies
+                // with 1247 sessions in total", not "10 movies with the
+                // 800 sessions on this page". Two cheap aggregate queries
+                // share the same WHERE clause as Pass 1.
+                $totalMoviesAll = $movieSessionsTable->find()
+                    ->select(['c' => $movieSessionsTable->find()->func()->count('DISTINCT MovieSessions.movie_id')])
+                    ->innerJoinWith('Movies')
+                    ->where($sessionConditions)
+                    ->where(empty($movieConditions)
+                        ? []
+                        : ['MovieSessions.movie_id IN' => $moviesTable->find()->select(['id'])->where($movieConditions)
+                            ->all()->extract('id')->toList()])
+                    ->disableHydration()
+                    ->first();
+                $totalMoviesAll = (int)($totalMoviesAll['c'] ?? 0);
+
+                $totalSessionsAll = $movieSessionsTable->find()
+                    ->select(['c' => $movieSessionsTable->find()->func()->count('*')])
+                    ->where($sessionConditions)
+                    ->where(empty($movieConditions)
+                        ? []
+                        : ['MovieSessions.movie_id IN' => $moviesTable->find()->select(['id'])->where($movieConditions)
+                            ->all()->extract('id')->toList()])
+                    ->disableHydration()
+                    ->first();
+                $totalSessionsAll = (int)($totalSessionsAll['c'] ?? 0);
+
                 if ($paginatedMovieIds === []) {
                     $sessions = [];
                 } else {
@@ -479,7 +506,14 @@ class SessionsController extends AppController
                     ($order[$a['movie_id']] ?? PHP_INT_MAX) <=> ($order[$b['movie_id']] ?? PHP_INT_MAX)
                 );
             }
-            $totalGroups = count($sessionGroups);
+            // Non-paginated paths (movie iframe, range, upcoming) didn't
+            // run the totals queries above — fall back to the current
+            // page's data since they always return everything anyway.
+            $totalMoviesAll   = $totalMoviesAll   ?? count($sessionGroups);
+            $totalSessionsAll = $totalSessionsAll ?? array_sum(array_map(
+                fn($g) => array_sum(array_map(fn($c) => count($c['slots']), $g['cinemas'])),
+                $sessionGroups
+            ));
 
             // States + cinemas for sidebar filters
             $states = [];
@@ -510,7 +544,8 @@ class SessionsController extends AppController
                 'hasMore',
                 'currentPage',
                 'perPage',
-                'totalGroups'
+                'totalMoviesAll',
+                'totalSessionsAll'
             ));
         } catch (\Throwable $e) {
             \Cake\Log\Log::error($e->getMessage());
@@ -526,7 +561,8 @@ class SessionsController extends AppController
             $this->set('hasMore', false);
             $this->set('currentPage', 1);
             $this->set('perPage', 10);
-            $this->set('totalGroups', 0);
+            $this->set('totalMoviesAll', 0);
+            $this->set('totalSessionsAll', 0);
         }
     }
 }
