@@ -557,6 +557,7 @@ class SessionsController extends AppController
                 'q',
                 'stateFilter',
                 'cinemaFilter',
+                'chainFilter',
                 'captionFilter',
                 'hasMore',
                 'currentPage',
