@@ -175,56 +175,6 @@ $this->set('embedResultCount', $totalSessionsAll);
         <!-- Main -->
 <?php endif; ?>
         <main class="ca-main-content">
-            <?php
-            // Active-filter chips. Visible discovery for filters that
-            // come in via the URL (e.g. cinema_q from the hero search
-            // doesn't have a sidebar input on /sessions/, so without
-            // these the user has no feedback that their search even
-            // landed). Each chip carries a link back to the same view
-            // with that one param removed.
-            $cinemaQActive = trim((string)$this->request->getQuery('cinema_q'));
-            $activeChips = [];
-            $currentQuery = $this->request->getQuery();
-            $stripParam = function (string $key) use ($currentQuery) {
-                $q = $currentQuery;
-                unset($q[$key]);
-                return '/sessions' . ($q ? '?' . http_build_query($q) : '');
-            };
-            if ($cinemaQActive !== '') {
-                $activeChips[] = [
-                    'label'  => 'Cinema search',
-                    'value'  => $cinemaQActive,
-                    'remove' => $stripParam('cinema_q'),
-                ];
-            }
-            if (is_array($chainFilter ?? null) && !empty($chainFilter)) {
-                $activeChips[] = [
-                    'label'  => 'Chain' . (count($chainFilter) > 1 ? 's' : ''),
-                    'value'  => implode(', ', $chainFilter),
-                    'remove' => $stripParam('chain'),
-                ];
-            }
-            if ($q !== '') {
-                $activeChips[] = [
-                    'label'  => 'Movie title',
-                    'value'  => $q,
-                    'remove' => $stripParam('q'),
-                ];
-            }
-            ?>
-            <?php if (!empty($activeChips)): ?>
-                <div class="ca-active-filters" aria-label="Active filters">
-                    <?php foreach ($activeChips as $chip): ?>
-                        <span class="ca-active-filter-chip">
-                            <span class="ca-active-filter-chip__label"><?= h($chip['label']) ?>:</span>
-                            <span class="ca-active-filter-chip__value"><?= h($chip['value']) ?></span>
-                            <a class="ca-active-filter-chip__remove"
-                               href="<?= h($this->Url->build($chip['remove'])) ?>"
-                               aria-label="Remove <?= h($chip['label']) ?> filter">×</a>
-                        </span>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
 <?php if (!$gridonly): ?>            <!-- Date tabs (top of main) -->
             <?php if (!empty($dateOptions)): ?>
                 <div class="ca-date-tabs">
