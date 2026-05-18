@@ -315,27 +315,56 @@ class MoviesController extends AppController
             $cinemaSourcesTable = FactoryLocator::get('Table')->get('CinemaSources');
 
             $q             = trim((string)$this->request->getQuery('q'));
-            $captionFilter = $this->request->getQuery('accessibility', []);
             $ratingFilter  = $this->request->getQuery('rating', []);
             $genreFilter   = $this->request->getQuery('genre', []);
             $dateFilter    = trim((string)$this->request->getQuery('date'));
             $stateFilter   = trim((string)$this->request->getQuery('state'));
             $cinemaFilter  = trim((string)$this->request->getQuery('cinema'));
 
-            if (!is_array($captionFilter)) { $captionFilter = [$captionFilter]; }
             if (!is_array($ratingFilter))  { $ratingFilter  = [$ratingFilter]; }
             if (!is_array($genreFilter))   { $genreFilter   = [$genreFilter]; }
-            $ratingFilter = array_values(array_filter($ratingFilter));
-            $genreFilter  = array_values(array_filter($genreFilter));
+            $ratingFilter = array_values(array_filter($ratingFilter, fn($v) => is_string($v) && $v !== ''));
+            $genreFilter  = array_values(array_filter($genreFilter,  fn($v) => is_string($v) && $v !== ''));
+
+            // Same accessibility three-state contract as /sessions:
+            //   absent → default to ['Open Captions']
+            //   present + non-empty → use as filter
+            //   present + empty (user unticked everything) → return zero rows
+            // Template emits a hidden <input name="accessibility[]" value="">
+            // so an empty form submission still arrives as an empty array.
+            $rawAccessibility   = $this->request->getQuery('accessibility');
+            $accessibilityInUrl = $rawAccessibility !== null;
+            $captionFilter      = [];
+            if (is_array($rawAccessibility)) {
+                $captionFilter = array_values(array_filter($rawAccessibility, fn($v) => is_string($v) && $v !== ''));
+            } elseif (is_string($rawAccessibility) && $rawAccessibility !== '') {
+                $captionFilter = [$rawAccessibility];
+            }
+            if (!$accessibilityInUrl) {
+                $captionFilter = ['Open Captions'];
+            }
 
             $now   = date('Y-m-d H:i:s');
             $today = date('Y-m-d');
+
+            // If accessibility was provided but empty, short-circuit: no
+            // movies. /movies has no movie/cinema narrowing escape hatch
+            // because it IS the browse page.
+            if ($accessibilityInUrl && $captionFilter === []) {
+                $this->set(compact('q', 'ratingFilter', 'genreFilter', 'captionFilter', 'dateFilter', 'stateFilter', 'cinemaFilter'));
+                $this->set('movies', []);
+                $this->set('states', []);
+                $this->set('cinemasList', []);
+                $this->set('dateOptions', []);
+                $this->set('sort', (string)$this->request->getQuery('sort', 'alpha'));
+                return;
+            }
 
             $sessionConditions = ['session_start >=' => $now];
 
             if (!empty($captionFilter)) {
                 $captionOr = [];
-                foreach (array_filter($captionFilter) as $c) {
+                foreach ($captionFilter as $c) {
                     $captionOr[] = ['caption_type LIKE' => '%' . $c . '%'];
                 }
                 if (!empty($captionOr)) {
@@ -388,23 +417,55 @@ class MoviesController extends AppController
 
             $moviesRaw = $moviesQuery->all()->toList();
 
+            // Session count per movie, in one grouped query. Sharon wants a
+            // little badge ("12 sessions") on each card. The dedup step
+            // below collapses chains by title, so the displayed count is
+            // for the winning row's chain only — not the title's total
+            // across chains. Good enough for v1; refactor if Sharon
+            // complains. Falls back to 0 for any movie with no rows.
+            $sessionCountByMovie = [];
+            $movieIds = array_map(fn($m) => (int)$m->id, $moviesRaw);
+            if (!empty($movieIds)) {
+                $countRows = $movieSessionsTable->find()
+                    ->select([
+                        'movie_id',
+                        'cnt' => $movieSessionsTable->find()->func()->count('id'),
+                    ])
+                    ->where(['movie_id IN' => $movieIds] + $sessionConditions)
+                    ->groupBy(['movie_id'])
+                    ->all();
+                foreach ($countRows as $r) {
+                    $sessionCountByMovie[(int)$r->movie_id] = (int)$r->cnt;
+                }
+            }
+
             $movies = [];
             foreach ($moviesRaw as $movie) {
-                $rawPayload = (string)($movie->raw_payload ?? '');
-                $meta       = $this->extractMovieMeta($rawPayload);
+                $rawPayload  = (string)($movie->raw_payload ?? '');
+                $meta        = $this->extractMovieMeta($rawPayload);
+                $payload     = json_decode($rawPayload, true);
+                $movieGenres = is_array($payload)
+                    ? array_column($payload['MovieGenres'] ?? [], 'Name')
+                    : [];
 
-                // PHP-level rating filter (rating lives in raw_payload, not a DB column)
-                if (!empty($ratingFilter) && !in_array($meta['rating'], $ratingFilter, true)) {
+                // Lenient filters — the previous strict in_array / intersect
+                // dropped a chunk of legitimately bookable movies whose
+                // metadata was thin. New contract: the filter only excludes
+                // a movie when the movie HAS metadata that doesn't match.
+                // No-metadata movies pass through. TMDB enrichment will close
+                // that gap separately, but until it runs we shouldn't punish
+                // movies for the scraper not having tagged them.
+                if (!empty($ratingFilter)
+                    && $meta['rating'] !== ''
+                    && !in_array($meta['rating'], $ratingFilter, true)
+                ) {
                     continue;
                 }
-
-                // PHP-level genre filter
-                if (!empty($genreFilter)) {
-                    $payload      = json_decode($rawPayload, true);
-                    $movieGenres  = is_array($payload) ? array_column($payload['MovieGenres'] ?? [], 'Name') : [];
-                    if (empty(array_intersect($genreFilter, $movieGenres))) {
-                        continue;
-                    }
+                if (!empty($genreFilter)
+                    && !empty($movieGenres)
+                    && empty(array_intersect($genreFilter, $movieGenres))
+                ) {
+                    continue;
                 }
 
                 $poster = (new TmdbPosterService())->posterUrlOrPlaceholder(
@@ -412,13 +473,14 @@ class MoviesController extends AppController
                     (string)($movie->poster_url ?? '')
                 );
                 $movies[] = [
-                    'slug'         => (string)$movie->slug,
-                    'title'        => (string)$movie->title,
-                    'poster'       => $poster,
-                    'poster_alt'   => 'Poster for ' . (string)$movie->title,
-                    'rating'       => $meta['rating'],
-                    'runtime'      => $meta['runtime'],
-                    'release_year' => !empty($movie->release_year) ? (string)$movie->release_year : '',
+                    'slug'          => (string)$movie->slug,
+                    'title'         => (string)$movie->title,
+                    'poster'        => $poster,
+                    'poster_alt'    => 'Poster for ' . (string)$movie->title,
+                    'rating'        => $meta['rating'],
+                    'runtime'       => $meta['runtime'],
+                    'release_year'  => !empty($movie->release_year) ? (string)$movie->release_year : '',
+                    'session_count' => $sessionCountByMovie[(int)$movie->id] ?? 0,
                 ];
             }
 

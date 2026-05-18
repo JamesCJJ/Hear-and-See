@@ -22,12 +22,31 @@ $sort        = $sort ?? '';
 
 $iconMovie = '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="6" width="20" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M7 6V3M17 6V3M2 10h20" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><rect x="6" y="14" width="3" height="3" rx=".5" fill="currentColor"/><rect x="10.5" y="14" width="3" height="3" rx=".5" fill="currentColor"/><rect x="15" y="14" width="3" height="3" rx=".5" fill="currentColor"/></svg>';
 
-$ratings     = ['G', 'PG', 'M', 'MA15+', 'R18+'];
-$genres      = ['Action', 'Comedy', 'Drama', 'Horror', 'Thriller', 'Documentary', 'Family', 'Animation'];
-$accessTypes = ['Open Captions', 'Closed Captions', 'Audio Description', 'Sign Language'];
+// Rating + genre lists expanded to cover what the scrapers actually emit.
+// Hoyts uses "Animated" not "Animation"; CTC = "check the classification"
+// (Australian temp rating); E = "exempt". Without these listed, ratings
+// that don't fit the standard set fell through every filter and the movie
+// disappeared from the grid.
+$ratings     = ['G', 'PG', 'M', 'MA15+', 'R18+', 'CTC', 'E'];
+$genres      = [
+    'Action', 'Adventure', 'Animated', 'Biography', 'Comedy', 'Documentary',
+    'Drama', 'Family', 'Fantasy', 'Horror', 'Romance', 'Thriller', 'Other',
+];
+// Sign Language is dead; SS (sensory) is the real fourth category.
+$accessTypes = ['Open Captions', 'Closed Captions', 'Audio Description', 'Sensory Screening'];
 
-$activeRatings  = (array)($ratingFilter  ?? $this->request->getQuery('rating', []));
-$activeGenres   = (array)($genreFilter   ?? $this->request->getQuery('genre', []));
+// "Was this filter in the URL?" — the controller defaults captionFilter
+// to ['Open Captions'] when absent, but rating + genre have no such
+// controller-side default. Per Sharon: on a fresh visit every rating and
+// genre is pre-ticked (visually); the user un-ticks to narrow. We detect
+// "fresh visit" by the absence of the param in the query string and
+// pre-tick everything in that case.
+$activeRatings = $this->request->getQuery('rating') !== null
+    ? (array)($ratingFilter ?? $this->request->getQuery('rating', []))
+    : $ratings;
+$activeGenres = $this->request->getQuery('genre') !== null
+    ? (array)($genreFilter ?? $this->request->getQuery('genre', []))
+    : $genres;
 $activeAccess   = (array)($captionFilter ?? $this->request->getQuery('accessibility', []));
 $activeCinema   = $cinemaFilter ?? $this->request->getQuery('cinema', '');
 $activeState    = $stateFilter  ?? $this->request->getQuery('state', '');
@@ -125,6 +144,9 @@ $this->set('embedResultCount', count($movies));
 
                 <div class="ca-sidebar-section">
                     <span class="ca-sidebar-label">Accessibility</span>
+                    <?php /* Hidden marker so an empty submission lands as an
+                             empty array — see SessionsController docblock. */ ?>
+                    <input type="hidden" name="accessibility[]" value="">
                     <ul class="ca-checkbox-list">
                         <?php foreach ($accessTypes as $a): ?>
                             <li>
@@ -210,6 +232,16 @@ $this->set('embedResultCount', count($movies));
                                             <?= $iconMovie ?>
                                             <span>Movie Poster</span>
                                         </div>
+                                    <?php endif; ?>
+                                    <?php
+                                    $sc = (int)($movie['session_count'] ?? 0);
+                                    if ($sc > 0): ?>
+                                        <span class="ca-movie-session-count" aria-label="<?= $sc ?> upcoming <?= $sc === 1 ? 'session' : 'sessions' ?>">
+                                            <?= $sc ?>
+                                            <span class="ca-movie-session-count__label">
+                                                <?= $sc === 1 ? 'session' : 'sessions' ?>
+                                            </span>
+                                        </span>
                                     <?php endif; ?>
                                 </div>
                             </a>
