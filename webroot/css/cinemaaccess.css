@@ -1185,6 +1185,35 @@ a.button.db-danger-btn:hover,
 .ca-badge-ss   { background: #fce7f3; color: #9d174d; } /* sensory screening — pink */
 .ca-badge-vmax { background: #fef3c7; color: #92400e; }
 .ca-badge-sub  { background: #ede9fe; color: #5b21b6; }
+
+/* Sessions iframe lazy-load — full-width button under the last visible
+   movie group. Mirrors the visual weight of ca-sidebar-apply so it feels
+   like the same family of action. */
+.ca-load-more-row {
+    margin: 28px 0 12px;
+    text-align: center;
+}
+.ca-load-more-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    padding: 12px 28px;
+    border-radius: 10px;
+    border: 1px solid var(--gray-300);
+    background: #fff;
+    color: var(--gray-700);
+    font-size: .9rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+}
+.ca-load-more-btn:hover {
+    background: var(--gray-100);
+    border-color: var(--gray-400, #9ca3af);
+}
+.ca-load-more-btn:disabled {
+    opacity: .6;
+    cursor: progress;
+}
 .ca-badge-default { background: #f3f4f6; color: #374151; }
 
 /* ── Empty state ──────────────────────────────────────────── */

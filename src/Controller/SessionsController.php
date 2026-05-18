@@ -126,7 +126,14 @@ class SessionsController extends AppController
             } elseif (is_string($rawAccessibility) && $rawAccessibility !== '') {
                 $captionFilter = [$rawAccessibility];
             }
-            if (!$accessibilityInUrl) {
+            // The OC default ONLY applies to the main browse view. Movie /
+            // cinema detail iframes never send accessibility params and need
+            // to see all caption types — defaulting them to OC-only is the
+            // same UX bug as the empty-zero rule applied without the
+            // narrowing escape hatch.
+            $hasNarrowingHint = trim((string)$this->request->getQuery('movie')) !== ''
+                              || !empty($cinemaFilter);
+            if (!$accessibilityInUrl && !$hasNarrowingHint) {
                 $captionFilter = ['Open Captions'];
             }
 
@@ -204,7 +211,17 @@ class SessionsController extends AppController
             if (!empty($chainFilter)) {
                 $cinemaConditions['chain IN'] = $chainFilter;
             }
-            $cinemaIds = $cinemaSourcesTable->find()->select(['id'])->where($cinemaConditions);
+            // Materialise the cinema ID list rather than passing a Cake
+            // subquery. The subquery path makes MySQL re-evaluate the cinema
+            // filter per outer row (or something equally cursed) — measured
+            // 6.0s vs 0.02s on the same WHERE clause with LIMIT 20. The
+            // extra round-trip is 152 rows; negligible.
+            $cinemaIds = $cinemaSourcesTable->find()
+                ->select(['id'])
+                ->where($cinemaConditions)
+                ->all()
+                ->extract('id')
+                ->toList();
             $sessionConditions['cinema_source_id IN'] = $cinemaIds;
 
             // Movie filter (search by title OR exact slug match for /movie-detail iframe)
@@ -228,17 +245,90 @@ class SessionsController extends AppController
             // movie/cinema detail iframes never send accessibility params, so
             // they're exempt — empty there means "any caption".
             $hasNarrowingFilter = $movieSlugFilter !== '' || !empty($cinemaFilter);
+
+            // Decide pagination mode up front because the new two-pass query
+            // path (paginated) needs to know perPage/page before fetching
+            // anything. The single-query path (movie detail, homepage strip,
+            // range/upcoming) still grabs everything in one shot.
+            $explicitLimit = (int)$this->request->getQuery('limit', 0);
+            $paginationOff = $explicitLimit > 0
+                || !empty($upcomingMode)
+                || !empty($rangeMode)
+                || $movieSlugFilter !== '';
+            $perPage      = max(1, min(50, (int)$this->request->getQuery('per_page', 10)));
+            $currentPage  = max(1, (int)$this->request->getQuery('page', 1));
+            $hasMore      = false;
+            $paginatedMovieIds = null;
+
             if ($accessibilityInUrl && $captionFilter === [] && !$hasNarrowingFilter) {
                 $sessions = [];
+            } elseif (!$paginationOff) {
+                // Two-pass query for paginated requests. Pass 1 picks just
+                // the movie IDs that should appear on this page (cheap —
+                // grouped by movie_id, indexed by session_date). Pass 2
+                // fetches sessions only for those movies. The old "load
+                // 1656 session rows, then pick 10 movies" approach burns
+                // ~8 seconds on the HDD; this approach is sub-second
+                // because we hydrate at most ~10 movies' worth of slots.
+                $movieIdQ = $movieSessionsTable->find()
+                    ->select([
+                        'movie_id' => 'MovieSessions.movie_id',
+                        'best_rank' => "MIN(CASE
+                            WHEN MovieSessions.caption_type LIKE '%Open Captions%' THEN 0
+                            WHEN MovieSessions.caption_type LIKE '%Subtitle%' THEN 1
+                            WHEN MovieSessions.caption_type LIKE '%Closed Captions%' THEN 2
+                            ELSE 3 END)",
+                        'movie_title' => 'Movies.title',
+                    ])
+                    ->innerJoinWith('Movies')
+                    ->where($sessionConditions)
+                    ->where(empty($movieConditions)
+                        ? []
+                        : ['MovieSessions.movie_id IN' => $moviesTable->find()->select(['id'])->where($movieConditions)])
+                    ->groupBy(['MovieSessions.movie_id', 'Movies.title'])
+                    ->orderBy([
+                        'best_rank'    => 'ASC',
+                        'Movies.title' => ((string)$this->request->getQuery('sort', 'alpha')) === 'alpha-desc' ? 'DESC' : 'ASC',
+                    ])
+                    ->limit($perPage + 1)
+                    ->offset(($currentPage - 1) * $perPage)
+                    ->disableHydration();
+
+                $pickRows = $movieIdQ->all()->toList();
+                $hasMore  = count($pickRows) > $perPage;
+                $paginatedMovieIds = array_slice(array_column($pickRows, 'movie_id'), 0, $perPage);
+
+                if ($paginatedMovieIds === []) {
+                    $sessions = [];
+                } else {
+                    // Force the 'select' contain strategy. Cake's default
+                    // for belongsTo is INNER JOIN — which for ~800 sessions
+                    // duplicates the wide movies.raw_payload column on every
+                    // row and ends up 4× slower than running a separate
+                    // SELECT for the ~10 distinct movies. We hit a 5.7s vs
+                    // 1.3s ratio on the HDD datastore.
+                    $sessions = $movieSessionsTable->find()
+                        ->contain([
+                            'Movies'         => ['strategy' => 'select'],
+                            'CinemaSources'  => ['strategy' => 'select'],
+                        ])
+                        ->where($sessionConditions)
+                        ->where(['MovieSessions.movie_id IN' => $paginatedMovieIds])
+                        ->orderByAsc('session_start')
+                        ->all()->toList();
+                }
             } else {
-                $sessionLimit = (int)$this->request->getQuery('limit', 0);
+                $sessionLimit = $explicitLimit;
                 // Range / upcoming queries can pull thousands of sessions; cap
                 // unless a smaller explicit limit was set.
                 if (($rangeMode || $upcomingMode) && $sessionLimit === 0) {
                     $sessionLimit = 500;
                 }
                 $sessionQuery = $movieSessionsTable->find()
-                    ->contain(['Movies', 'CinemaSources'])
+                    ->contain([
+                        'Movies'        => ['strategy' => 'select'],
+                        'CinemaSources' => ['strategy' => 'select'],
+                    ])
                     ->where($sessionConditions)
                     ->where(
                         empty($movieConditions)
@@ -377,6 +467,20 @@ class SessionsController extends AppController
                 return $sort === 'alpha-desc' ? -$cmp : $cmp;
             });
 
+            // Re-order $sessionGroups to match the two-pass query's chosen
+            // order. The PHP usort above is correct in isolation, but the
+            // SQL pass-1 already gave us the canonical movie ordering;
+            // re-sorting in PHP is harmless when the data matches, but
+            // explicit reordering protects against any subtle divergence
+            // (e.g. NULL handling between the SQL CASE and the PHP rank).
+            if (is_array($paginatedMovieIds) && !empty($paginatedMovieIds)) {
+                $order = array_flip($paginatedMovieIds);
+                usort($sessionGroups, fn($a, $b) =>
+                    ($order[$a['movie_id']] ?? PHP_INT_MAX) <=> ($order[$b['movie_id']] ?? PHP_INT_MAX)
+                );
+            }
+            $totalGroups = count($sessionGroups);
+
             // States + cinemas for sidebar filters
             $states = [];
             foreach ($cinemaSourcesTable->find()
@@ -402,7 +506,11 @@ class SessionsController extends AppController
                 'q',
                 'stateFilter',
                 'cinemaFilter',
-                'captionFilter'
+                'captionFilter',
+                'hasMore',
+                'currentPage',
+                'perPage',
+                'totalGroups'
             ));
         } catch (\Throwable $e) {
             \Cake\Log\Log::error($e->getMessage());
@@ -415,6 +523,10 @@ class SessionsController extends AppController
             $this->set('stateFilter', '');
             $this->set('cinemaFilter', '');
             $this->set('captionFilter', []);
+            $this->set('hasMore', false);
+            $this->set('currentPage', 1);
+            $this->set('perPage', 10);
+            $this->set('totalGroups', 0);
         }
     }
 }

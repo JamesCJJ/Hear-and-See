@@ -312,8 +312,91 @@ $this->set('embedResultCount', $sessionCount);
                     <p>There are no accessible sessions available for the selected date. Try selecting a different date or clearing your filters.</p>
                 </div>
             <?php endif; ?>
+
+            <?php if (!empty($hasMore)):
+                // Build the next-page URL preserving every active filter.
+                // gridonly=1 makes the response chrome-less so we can splat
+                // the returned movie-group divs straight into the grid.
+                $nextParams = array_filter([
+                    'date'          => $dateFilter,
+                    'q'             => $q,
+                    'state'         => $stateFilter,
+                    'cinema'        => $cinemaFilter,
+                    'chain'         => $chainFilter ?? null,
+                    'accessibility' => $captionFilter,
+                    'sort'          => $sort ?? null,
+                    'per_page'      => $perPage,
+                    'page'          => $currentPage + 1,
+                    'gridonly'      => 1,
+                ], fn($v) => $v !== null && $v !== '' && $v !== []);
+                $nextUrl = $this->Url->build('/sessions?' . http_build_query($nextParams));
+                $remaining = max(0, ($totalGroups ?? 0) - ($currentPage * $perPage));
+            ?>
+                <div class="ca-load-more-row" data-ca-load-more-row>
+                    <button type="button"
+                            class="ca-load-more-btn"
+                            data-ca-load-more
+                            data-next-url="<?= h($nextUrl) ?>">
+                        Show <?= $remaining > $perPage ? $perPage : $remaining ?> more <?= ($remaining > 1) ? 'movies' : 'movie' ?> (<?= $remaining ?> remaining)
+                    </button>
+                </div>
+            <?php endif; ?>
         </main>
 <?php if (!$gridonly): ?>
     </div>
 </div>
+
+<script>
+// Sessions iframe lazy-load. Sits inside the iframe document — no
+// dependencies on hs-iframes.js. Each click fetches the next page as
+// a gridonly fragment and appends its session-group divs into our
+// <main>. The fragment carries its own next-page button so the chain
+// continues until there's no more.
+(function () {
+    function wireLoadMore() {
+        var btn = document.querySelector('[data-ca-load-more]');
+        if (!btn) return;
+        btn.addEventListener('click', function onClick() {
+            var url = btn.getAttribute('data-next-url');
+            if (!url) return;
+            btn.disabled = true;
+            btn.textContent = 'Loading…';
+            fetch(url, { credentials: 'same-origin' })
+                .then(function (r) { return r.ok ? r.text() : Promise.reject('HTTP ' + r.status); })
+                .then(function (html) {
+                    // Parse the fragment, lift out its session-group cards
+                    // and the next load-more row (if present), and append
+                    // them into our grid. The button removes itself either
+                    // way; if the fragment carries a new one it takes over.
+                    var parser = new DOMParser();
+                    var doc    = parser.parseFromString(html, 'text/html');
+                    var main   = document.querySelector('main.ca-main-content');
+                    var row    = btn.closest('[data-ca-load-more-row]');
+                    if (row) row.remove();
+                    if (!main) return;
+
+                    var groups = doc.querySelectorAll('.ca-session-group');
+                    groups.forEach(function (g) { main.appendChild(g); });
+
+                    var nextRow = doc.querySelector('[data-ca-load-more-row]');
+                    if (nextRow) {
+                        main.appendChild(nextRow);
+                        wireLoadMore();
+                    }
+
+                    // Tell the iframe-resize parent that we got taller.
+                    if (window.parent && window.parent.postMessage) {
+                        window.parent.postMessage({ type: 'hs:iframe-resize' }, '*');
+                    }
+                })
+                .catch(function (err) {
+                    console.warn('[sessions] load-more failed:', err);
+                    btn.disabled = false;
+                    btn.textContent = 'Show more (retry)';
+                });
+        });
+    }
+    wireLoadMore();
+})();
+</script>
 <?php endif; ?>
