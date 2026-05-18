@@ -67,16 +67,45 @@ class CinemasController extends AppController
             }
             $cinemaRows = $query->all()->toList();
 
+            // Data-driven accessibility badges: one DISTINCT query per page
+            // load that tells us which caption types each cinema actually has
+            // sessions for in the future. The hardcoded OC/♿/CC triple on
+            // every card was lying — a Palace venue with no AD shown an AD-
+            // capable icon; a Hoyts venue running a Sensory Screening next
+            // week showed nothing about it.
+            $captionTypesByCinema = [];
+            $cinemaIds = array_map(fn($r) => (int)$r->id, $cinemaRows);
+            if (!empty($cinemaIds)) {
+                $movieSessionsTable = FactoryLocator::get('Table')->get('MovieSessions');
+                $now = date('Y-m-d H:i:s');
+                $rows = $movieSessionsTable->find()
+                    ->select(['cinema_source_id', 'caption_type'])
+                    ->where([
+                        'cinema_source_id IN' => $cinemaIds,
+                        'session_start >='    => $now,
+                        'caption_type !='     => '',
+                    ])
+                    ->distinct(['cinema_source_id', 'caption_type'])
+                    ->all();
+                foreach ($rows as $r) {
+                    $cid = (int)$r->cinema_source_id;
+                    $captionTypesByCinema[$cid] ??= [];
+                    $captionTypesByCinema[$cid][] = (string)$r->caption_type;
+                }
+            }
+
             $cinemas = [];
             foreach ($cinemaRows as $row) {
+                $cid = (int)$row->id;
                 $cinemas[] = [
-                    'id' => (int)$row->id,
+                    'id' => $cid,
                     'chain' => (string)($row->chain ?? ''),
                     'name' => (string)($row->cinema_name ?? ''),
                     'address' => (string)($row->address ?? ''),
                     'state_code' => (string)($row->state_code ?? ''),
                     'url' => (string)($row->cinema_url ?? ''),
                     'distance_km' => isset($row->distance_km) ? round((float)$row->distance_km, 1) : null,
+                    'caption_types' => $captionTypesByCinema[$cid] ?? [],
                 ];
             }
 

@@ -91,11 +91,18 @@ $iconPin = '<svg width="12" height="12" viewBox="0 0 14 14" fill="none" xmlns="h
                 $location = trim($cinema['address'] . ($cinema['state_code'] ? ', ' . $cinema['state_code'] : ''));
                 $location = $location ?: $cinema['state_code'];
                 ?>
+                <?php
+                    // Poster now links to the sessions list filtered by this
+                    // cinema, not the cinema's external website. Sharon wanted
+                    // a click on a cinema card to take the user *into* the
+                    // app, not bounce them out to hoyts.com.au. The external
+                    // site is still reachable via the Website button in the
+                    // actions row below.
+                    $sessionsUrl = $this->Url->build('/sessions?cinema=' . $cinemaId);
+                ?>
                 <article class="ca-cinema-card<?= $isFavourite ? ' ca-cinema-card--favourite' : '' ?>">
                     <div class="ca-cinema-photo">
-                        <?php if ($hasUrl): ?>
-                        <a href="<?= h($cinema['url']) ?>" target="_blank" rel="noopener" aria-label="Open <?= h($cinema['name']) ?> website">
-                            <?php endif; ?>
+                        <a href="<?= h($sessionsUrl) ?>" aria-label="See accessible sessions at <?= h($cinema['name']) ?>">
                             <?php
                                 // Chain badge: brand-coloured tile + wordmark.
                                 // Real per-cinema photos / official chain logos
@@ -121,9 +128,7 @@ $iconPin = '<svg width="12" height="12" viewBox="0 0 14 14" fill="none" xmlns="h
                                     <span class="ca-cinema-chain__mark"><?= h($cinema['chain'] ?: 'Cinema') ?></span>
                                 <?php endif; ?>
                             </div>
-                            <?php if ($hasUrl): ?>
                         </a>
-                    <?php endif; ?>
                     </div>
 
                     <div class="ca-cinema-card-body">
@@ -142,11 +147,41 @@ $iconPin = '<svg width="12" height="12" viewBox="0 0 14 14" fill="none" xmlns="h
                             </div>
                         <?php endif; ?>
 
-                        <div class="ca-cinema-card-icons">
-                            <span class="ca-cinema-icon" title="Open Captions">OC</span>
-                            <span class="ca-cinema-icon" title="Wheelchair Access">♿</span>
-                            <span class="ca-cinema-icon" title="Closed Captions">CC</span>
-                        </div>
+                        <?php
+                            // Data-driven badges. Each pill only renders if
+                            // the cinema has at least one upcoming session
+                            // matching that caption type. Dropped wheelchair
+                            // — we have no per-cinema source for building
+                            // accessibility (vs session accessibility), and a
+                            // uniform icon on every card was just noise.
+                            // OC/CC/AD/SS map onto labels via stripos so the
+                            // various phrasings ("Sensory Screening",
+                            // "Sensory-Friendly", "Open Captions", "OC") all
+                            // collapse onto the right pill.
+                            $captionMap = [
+                                'OC'  => ['needle' => 'open',     'class' => 'ca-cinema-icon ca-cinema-icon--oc', 'title' => 'Open Captions'],
+                                'CC'  => ['needle' => 'closed',   'class' => 'ca-cinema-icon ca-cinema-icon--cc', 'title' => 'Closed Captions'],
+                                'AD'  => ['needle' => 'audio',    'class' => 'ca-cinema-icon ca-cinema-icon--ad', 'title' => 'Audio Description'],
+                                'SS'  => ['needle' => 'sensory',  'class' => 'ca-cinema-icon ca-cinema-icon--ss', 'title' => 'Sensory Screening'],
+                                'SUB' => ['needle' => 'subtitle', 'class' => 'ca-cinema-icon ca-cinema-icon--sub','title' => 'English Subtitles'],
+                            ];
+                            $hits = [];
+                            foreach ($cinema['caption_types'] as $ct) {
+                                $low = strtolower((string)$ct);
+                                foreach ($captionMap as $abbr => $cfg) {
+                                    if (str_contains($low, $cfg['needle']) && !isset($hits[$abbr])) {
+                                        $hits[$abbr] = $cfg;
+                                    }
+                                }
+                            }
+                        ?>
+                        <?php if (!empty($hits)): ?>
+                            <div class="ca-cinema-card-icons">
+                                <?php foreach ($hits as $abbr => $cfg): ?>
+                                    <span class="<?= h($cfg['class']) ?>" title="<?= h($cfg['title']) ?>"><?= h($abbr) ?></span>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
 
                         <div class="ca-cinema-card-actions">
                             <!-- JS button: hits /api/customer/save-cinema via fetch (cookie auth).
@@ -159,6 +194,8 @@ $iconPin = '<svg width="12" height="12" viewBox="0 0 14 14" fill="none" xmlns="h
                                     aria-pressed="<?= $isFavourite ? 'true' : 'false' ?>">
                                 <span class="ca-cinema-fav-label"><?= $isFavourite ? '♥ Saved' : '♡ Save cinema' ?></span>
                             </button>
+
+                            <a href="<?= h($sessionsUrl) ?>" class="ca-cinema-sessions-link">View sessions</a>
 
                             <?php if ($hasUrl): ?>
                                 <a href="<?= h($cinema['url']) ?>" target="_blank" rel="noopener" class="ca-cinema-site-link">Website</a>

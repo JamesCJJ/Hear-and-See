@@ -911,6 +911,12 @@ a.button.db-danger-btn:hover,
     border-radius: var(--radius);
     overflow: hidden;
     transition: box-shadow .2s, transform .2s;
+    /* Make cards in a row line up their action buttons regardless of how
+       much address / icon content sits above. Without this the Save /
+       Website / View sessions row floats at whatever Y the text ends. */
+    display: flex;
+    flex-direction: column;
+    height: 100%;
 }
 .ca-cinema-card:hover {
     box-shadow: var(--shadow);
@@ -947,7 +953,13 @@ a.button.db-danger-btn:hover,
 .ca-cinema-photo-placeholder svg { opacity: .35; }
 .ca-cinema-photo-placeholder span { font-size: .75rem; color: var(--gray-500); }
 
-.ca-cinema-card-body { padding: 14px; }
+.ca-cinema-card-body {
+    padding: 14px;
+    /* Grow to fill the card so the actions row can sit at the bottom. */
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+}
 .ca-cinema-card-name {
     font-size: .95rem;
     font-weight: 600;
@@ -981,10 +993,17 @@ a.button.db-danger-btn:hover,
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: .65rem;
+    font-size: .62rem;
+    font-weight: 700;
     color: var(--gray-600, #4b5563);
-    title: attr(title);
 }
+/* Per-type colours match the slot badges so the legend the WP side
+   shows on /cinemas (Elementor block) agrees visually with the pills. */
+.ca-cinema-icon--oc  { background: #dbeafe; color: #1d4ed8; }
+.ca-cinema-icon--cc  { background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; }
+.ca-cinema-icon--ad  { background: #d1fae5; color: #065f46; }
+.ca-cinema-icon--ss  { background: #fce7f3; color: #9d174d; }
+.ca-cinema-icon--sub { background: #ede9fe; color: #5b21b6; }
 
 /* ── Sessions page ────────────────────────────────────────── */
 .ca-date-tabs {
@@ -1689,8 +1708,28 @@ html.ca-high-contrast .mv-poster-placeholder {
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
-    margin-top: 14px;
+    /* margin-top: auto pushes the row to the bottom of the (flex-column)
+       card body, so action buttons line up across cards with different
+       address lengths. The 14px keeps the spacing above intact. */
+    margin-top: auto;
+    padding-top: 14px;
 }
+.ca-cinema-sessions-link {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--blue, #1d4ed8);
+    background: var(--blue, #1d4ed8);
+    color: #fff !important;
+    font-size: .82rem;
+    font-weight: 800;
+    line-height: 1;
+    text-decoration: none;
+}
+.ca-cinema-sessions-link:hover { filter: brightness(1.05); }
 
 .ca-cinema-favourite-form {
     margin: 0;
