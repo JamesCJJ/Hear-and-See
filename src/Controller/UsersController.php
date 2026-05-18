@@ -624,6 +624,67 @@ class UsersController extends AppController
         return $this->redirect($this->safeRedirectTarget());
     }
 
+    /**
+     * One-click HMAC unsubscribe — no login challenge.
+     *
+     * Australian spam law (Spam Act 2003) requires unsubscribe to work
+     * "with a single electronic communication" and not demand the user
+     * sign in. The token in the URL carries a signed user_id + channel
+     * + expiry; we verify the signature, flip the relevant pref off, and
+     * show a confirmation page.
+     *
+     * Hitting the URL is the action — there's no separate Confirm form.
+     * That's what "one-click" means.
+     */
+    public function unsubscribe()
+    {
+        $token  = (string)$this->request->getQuery('token');
+        $parsed = \App\Service\UnsubscribeTokenService::verify($token);
+
+        if ($parsed === null) {
+            $this->set('ok', false);
+            $this->set('reason', 'This unsubscribe link is invalid or has expired. If you keep receiving emails you don\'t want, contact admin@hearandsee.com.au.');
+            $this->viewBuilder()->setTemplate('unsubscribe');
+            return $this->render('unsubscribe');
+        }
+
+        $userId  = $parsed['user_id'];
+        $channel = $parsed['channel'];
+
+        // 'all' is the catch-all link in manual broadcasts: turn every
+        // email channel off. Single-channel tokens flip just their one
+        // pref so we don't accidentally mute alerts the user does want.
+        $patch = match ($channel) {
+            'weekly_digest', 'broadcast' => ['alert_weekly_digest' => false],
+            'new_session_alerts'         => ['alert_new_releases' => false],
+            'all'                        => [
+                'alert_weekly_digest' => false,
+                'alert_new_releases'  => false,
+            ],
+            default                      => [],
+        };
+
+        if ($patch !== []) {
+            try {
+                \App\Service\UserPreferenceService::save($userId, $patch);
+            } catch (\Throwable $e) {
+                \Cake\Log\Log::warning('Unsubscribe save failed for user ' . $userId . ': ' . $e->getMessage());
+            }
+        }
+
+        $this->set('ok', true);
+        $this->set('channel', $channel);
+        $this->set('channelLabel', match ($channel) {
+            'weekly_digest'      => 'the weekly digest',
+            'new_session_alerts' => 'new-session alerts',
+            'broadcast'          => 'broadcast emails from the Hear and See team',
+            'all'                => 'all Hear and See email notifications',
+            default              => 'this email category',
+        });
+        $this->viewBuilder()->setTemplate('unsubscribe');
+        return $this->render('unsubscribe');
+    }
+
     public function resetPassword(string $token)
     {
         $user = $this->Users->find()

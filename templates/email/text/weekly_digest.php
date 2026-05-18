@@ -35,3 +35,9 @@ Your favourite cinemas:
 <?php endif; ?>
 
 You can update your alert preferences from your Hear and See dashboard.
+
+<?php if (!empty($unsubscribeUrl)): ?>
+---
+Don't want this weekly? Unsubscribe in one click:
+<?= $unsubscribeUrl ?>
+<?php endif; ?>

@@ -52,3 +52,11 @@
 <?php endif; ?>
 
 <p>You can update your alert preferences from your Hear and See dashboard.</p>
+
+<?php if (!empty($unsubscribeUrl)): ?>
+    <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
+    <p style="font-size:12px;color:#6b7280;margin:0;">
+        Don't want this weekly?
+        <a href="<?= h($unsubscribeUrl) ?>" style="color:#6b7280;">Unsubscribe in one click</a>.
+    </p>
+<?php endif; ?>

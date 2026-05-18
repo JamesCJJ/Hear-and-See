@@ -1759,6 +1759,123 @@ class AdminController extends AppController
         return $this->redirect('/admin/settings');
     }
 
+    /* ───────────────── Manual broadcast (Sharon's one-off blast) ──────────
+       /admin/digest renders a compose form; /admin/digest/send fans it out
+       to everyone with alert_weekly_digest = 1. The same HMAC unsubscribe
+       link rides on the email so the legal requirement holds.
+
+       Fingerprint idempotency: the same subject+body within a 5-minute
+       window is treated as a duplicate-click and rejected. Kept in session
+       rather than a DB table to avoid a migration; the consequence is the
+       guard only spans a single admin's session, which is the realistic
+       scenario for a double-click anyway. */
+
+    public function digestCompose(): void
+    {
+        $this->requireAdmin();
+
+        $usersTable = FactoryLocator::get('Table')->get('Users');
+        $prefsTable = FactoryLocator::get('Table')->get('UserPreferences');
+
+        // Recipient count = users with active=1 AND alert_weekly_digest=1.
+        $recipientCount = $usersTable->find()
+            ->innerJoinWith('UserPreferences', function ($q) {
+                return $q->where(['UserPreferences.alert_weekly_digest' => true]);
+            })
+            ->where(['Users.status' => 'active'])
+            ->count();
+
+        $this->set('recipientCount', $recipientCount);
+        $this->set('subject', (string)$this->request->getQuery('subject'));
+        $this->set('body', (string)$this->request->getQuery('body'));
+        $this->viewBuilder()->setTemplate('digest');
+    }
+
+    public function digestSend(): \Cake\Http\Response
+    {
+        $this->requireAdmin();
+        $this->request->allowMethod(['post']);
+
+        $subject = trim((string)$this->request->getData('subject'));
+        $body    = trim((string)$this->request->getData('body'));
+        $preview = (bool)$this->request->getData('preview');
+
+        if ($subject === '' || $body === '') {
+            $this->Flash->error('Subject and body are both required.');
+            return $this->redirect('/admin/digest');
+        }
+
+        // Preview: send just to the logged-in admin. Same code path,
+        // single-recipient filter.
+        if ($preview) {
+            $session  = $this->request->getSession();
+            $authUser = (array)$session->read('Auth.user');
+            $usersTable = FactoryLocator::get('Table')->get('Users');
+            $me = $usersTable->find()->where(['id' => (int)($authUser['id'] ?? 0)])->first();
+            if (!$me) {
+                $this->Flash->error('Could not resolve your account for preview.');
+                return $this->redirect('/admin/digest');
+            }
+            try {
+                $mailer = new \App\Mailer\UserNotificationMailer();
+                $mailer->manualBroadcast($me, $subject, $body);
+                $mailer->deliver();
+                $this->Flash->success('Preview sent to ' . (string)$me->email . '.');
+            } catch (\Throwable $e) {
+                \Cake\Log\Log::error('Broadcast preview failed: ' . $e->getMessage());
+                $this->Flash->error('Preview failed: ' . $e->getMessage());
+            }
+            return $this->redirect('/admin/digest');
+        }
+
+        // Fingerprint = subject + body. Block a second send of the same
+        // content within 5 minutes of the previous successful one.
+        $fingerprint = hash('sha256', $subject . "\n----\n" . $body);
+        $session     = $this->request->getSession();
+        $lastBroadcast = (array)$session->read('Admin.lastBroadcast');
+        if (
+            isset($lastBroadcast['fingerprint'], $lastBroadcast['at'])
+            && $lastBroadcast['fingerprint'] === $fingerprint
+            && (time() - (int)$lastBroadcast['at']) < 300
+        ) {
+            $this->Flash->error('That same message was just sent. Wait 5 minutes before re-sending, or change the subject.');
+            return $this->redirect('/admin/digest');
+        }
+
+        $usersTable = FactoryLocator::get('Table')->get('Users');
+        $recipients = $usersTable->find()
+            ->innerJoinWith('UserPreferences', function ($q) {
+                return $q->where(['UserPreferences.alert_weekly_digest' => true]);
+            })
+            ->where(['Users.status' => 'active'])
+            ->all();
+
+        $sent = 0; $failed = 0;
+        foreach ($recipients as $recipient) {
+            try {
+                $mailer = new \App\Mailer\UserNotificationMailer();
+                $mailer->manualBroadcast($recipient, $subject, $body);
+                $mailer->deliver();
+                $sent++;
+            } catch (\Throwable $e) {
+                $failed++;
+                \Cake\Log\Log::warning('Broadcast to ' . (string)($recipient->email ?? '?') . ' failed: ' . $e->getMessage());
+            }
+        }
+
+        $session->write('Admin.lastBroadcast', [
+            'fingerprint' => $fingerprint,
+            'at'          => time(),
+        ]);
+
+        $this->Flash->success(sprintf(
+            'Broadcast sent. %d delivered, %d failed.',
+            $sent,
+            $failed
+        ));
+        return $this->redirect('/admin/digest');
+    }
+
     public function settingsSendAlerts(): \Cake\Http\Response
     {
         $this->requireAdmin();
