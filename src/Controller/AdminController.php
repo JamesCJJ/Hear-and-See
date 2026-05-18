@@ -400,26 +400,33 @@ class AdminController extends AppController
 
         // Phase 4: same validator the B2B path uses. Admin path passes
         // null pinnedCinemaId so the spreadsheet's own cinema_source_id
-        // is honoured (admins can edit any cinema's data).
-        $validator = new \App\Service\SessionsImportValidator(null);
+        // is honoured (admins can edit any cinema's data), and strict=false
+        // so a single bad row doesn't tank a 2000-row import. The bad
+        // rows come back in `errors` for the operator to fix in a later
+        // upload.
+        $validator = new \App\Service\SessionsImportValidator(null, strict: false);
         $result    = $validator->validate($rowsRead);
-        if (!$result['ok']) {
+
+        // Lenient mode: ok is false only when there's literally nothing
+        // to apply (zero valid rows OR a header-level problem). Per-row
+        // errors alone don't fail the request.
+        if (!$result['ok'] && empty($result['rows'])) {
             return $this->jsonResponse(400, [
-                'error'  => 'Validation failed. Fix the highlighted rows and resubmit.',
+                'error'  => empty($result['errors'])
+                    ? 'Validation failed. Fix the file and resubmit.'
+                    : 'Every row in the file failed validation. See errors for details.',
                 'errors' => $result['errors'],
             ]);
         }
 
         // Full-replace scope: the xlsx is canonical for the entire
-        // movie_sessions table. Any row in the DB whose id isn't in
-        // the upload gets deleted. The dry-run preview shows the
-        // delete count so the admin can cancel if a partial xlsx
-        // would nuke too much.
+        // movie_sessions table. Any row in the DB whose id isn't in the
+        // upload (valid OR invalid) gets deleted. We use seen_ids — not
+        // just successfully-validated row ids — so a row that's in the
+        // sheet but has e.g. a malformed date doesn't get deleted from
+        // the DB just because the operator's getting around to fixing it.
         $tbl = FactoryLocator::get('Table')->get('MovieSessions');
-        $xlsxIds = array_values(array_filter(array_map(
-            fn ($r) => (int)($r['id'] ?? 0),
-            $result['rows']
-        ), fn ($v) => $v > 0));
+        $seenIds = array_map('intval', $result['seen_ids'] ?? []);
 
         $currentIds = $tbl->find()
             ->select(['id'])
@@ -429,10 +436,11 @@ class AdminController extends AppController
             ->toList();
         $currentIds = array_map('intval', $currentIds);
 
-        $deleteIds   = array_values(array_diff($currentIds, $xlsxIds));
+        $deleteIds   = array_values(array_diff($currentIds, $seenIds));
         $wouldInsert = count(array_filter($result['rows'], fn ($r) => (int)($r['id'] ?? 0) === 0));
-        $wouldUpdate = count($xlsxIds);
+        $wouldUpdate = count(array_filter($result['rows'], fn ($r) => (int)($r['id'] ?? 0) > 0));
         $wouldDelete = count($deleteIds);
+        $wouldSkip   = count($result['errors']);
 
         if (!$this->request->getData('apply')) {
             return $this->jsonResponse(200, [
@@ -440,7 +448,8 @@ class AdminController extends AppController
                 'would_insert' => $wouldInsert,
                 'would_update' => $wouldUpdate,
                 'would_delete' => $wouldDelete,
-                'errors'       => [],
+                'would_skip'   => $wouldSkip,
+                'errors'       => $result['errors'],
             ]);
         }
 
@@ -494,6 +503,10 @@ class AdminController extends AppController
             'created' => $created,
             'updated' => $updated,
             'deleted' => $deleted,
+            // skipped = row-level validation rejects from the lenient pass.
+            // errors  = post-apply failures (rare; rolled-back transactions
+            //           never reach this point since they throw).
+            'skipped' => $result['errors'],
             'errors'  => $errors,
         ]);
     }
@@ -1402,24 +1415,27 @@ class AdminController extends AppController
             return $this->jsonResponse(400, ['error' => 'Could not parse file: ' . $e->getMessage()]);
         }
 
-        $validator = new \App\Service\CinemasImportValidator(null);
+        // Lenient: bad rows surface in `errors`, good rows ship. See the
+        // sessions importer for the rationale + delete-scope notes.
+        $validator = new \App\Service\CinemasImportValidator(null, strict: false);
         $result    = $validator->validate($rowsRead);
-        if (!$result['ok']) {
+        if (!$result['ok'] && empty($result['rows'])) {
             return $this->jsonResponse(400, [
-                'error'  => 'Validation failed. Fix the highlighted rows and resubmit.',
+                'error'  => empty($result['errors'])
+                    ? 'Validation failed. Fix the file and resubmit.'
+                    : 'Every row in the file failed validation. See errors for details.',
                 'errors' => $result['errors'],
             ]);
         }
 
         // Full-replace scope: the xlsx is canonical for the whole
-        // cinema_sources table. Cinemas in the DB whose id isn't in
-        // the upload get deleted, with cascade to their sessions and
-        // favourite-cinema references.
+        // cinema_sources table. Cinemas in the DB whose id isn't in the
+        // upload (valid OR invalid) get deleted, with cascade to their
+        // sessions and favourite-cinema references. Using seen_ids
+        // protects in-sheet rows that just failed validation from
+        // accidental nuke.
         $tbl = FactoryLocator::get('Table')->get('CinemaSources');
-        $xlsxIds = array_values(array_filter(array_map(
-            fn ($r) => (int)($r['id'] ?? 0),
-            $result['rows']
-        ), fn ($v) => $v > 0));
+        $seenIds = array_map('intval', $result['seen_ids'] ?? []);
 
         $currentIds = $tbl->find()
             ->select(['id'])
@@ -1428,11 +1444,12 @@ class AdminController extends AppController
             ->extract('id')
             ->toList();
         $currentIds = array_map('intval', $currentIds);
-        $deleteIds  = array_values(array_diff($currentIds, $xlsxIds));
+        $deleteIds  = array_values(array_diff($currentIds, $seenIds));
 
         $wouldInsert = count(array_filter($result['rows'], fn ($r) => (int)($r['id'] ?? 0) === 0));
-        $wouldUpdate = count($xlsxIds);
+        $wouldUpdate = count(array_filter($result['rows'], fn ($r) => (int)($r['id'] ?? 0) > 0));
         $wouldDelete = count($deleteIds);
+        $wouldSkip   = count($result['errors']);
 
         if (!$this->request->getData('apply')) {
             return $this->jsonResponse(200, [
@@ -1440,7 +1457,8 @@ class AdminController extends AppController
                 'would_insert' => $wouldInsert,
                 'would_update' => $wouldUpdate,
                 'would_delete' => $wouldDelete,
-                'errors'       => [],
+                'would_skip'   => $wouldSkip,
+                'errors'       => $result['errors'],
             ]);
         }
 
@@ -1490,7 +1508,13 @@ class AdminController extends AppController
             return $this->jsonResponse(500, ['error' => 'Apply failed: ' . $e->getMessage()]);
         }
 
-        return $this->jsonResponse(200, ['created' => $created, 'updated' => $updated, 'deleted' => $deleted, 'errors' => $errors]);
+        return $this->jsonResponse(200, [
+            'created' => $created,
+            'updated' => $updated,
+            'deleted' => $deleted,
+            'skipped' => $result['errors'],
+            'errors'  => $errors,
+        ]);
     }
 
     /**
@@ -1522,24 +1546,25 @@ class AdminController extends AppController
             return $this->jsonResponse(400, ['error' => 'Could not parse file: ' . $e->getMessage()]);
         }
 
-        $validator = new \App\Service\MoviesImportValidator();
+        // Lenient: bad rows surface in `errors`, good rows ship.
+        $validator = new \App\Service\MoviesImportValidator(strict: false);
         $result    = $validator->validate($rowsRead);
-        if (!$result['ok']) {
+        if (!$result['ok'] && empty($result['rows'])) {
             return $this->jsonResponse(400, [
-                'error'  => 'Validation failed. Fix the highlighted rows and resubmit.',
+                'error'  => empty($result['errors'])
+                    ? 'Validation failed. Fix the file and resubmit.'
+                    : 'Every row in the file failed validation. See errors for details.',
                 'errors' => $result['errors'],
             ]);
         }
 
-        // Full-replace scope: the xlsx is canonical for the whole
-        // movies table. Movies in the DB whose id isn't in the upload
-        // get deleted, with cascade to their sessions and saved-movie
-        // references.
+        // Full-replace scope: the xlsx is canonical for the whole movies
+        // table. Movies in the DB whose id isn't in the upload (valid OR
+        // invalid) get deleted, with cascade to their sessions and
+        // saved-movie references. seen_ids protects in-sheet rows that
+        // just failed validation from accidental nuke.
         $tbl = FactoryLocator::get('Table')->get('Movies');
-        $xlsxIds = array_values(array_filter(array_map(
-            fn ($r) => (int)($r['id'] ?? 0),
-            $result['rows']
-        ), fn ($v) => $v > 0));
+        $seenIds = array_map('intval', $result['seen_ids'] ?? []);
 
         $currentIds = $tbl->find()
             ->select(['id'])
@@ -1548,11 +1573,12 @@ class AdminController extends AppController
             ->extract('id')
             ->toList();
         $currentIds = array_map('intval', $currentIds);
-        $deleteIds  = array_values(array_diff($currentIds, $xlsxIds));
+        $deleteIds  = array_values(array_diff($currentIds, $seenIds));
 
         $wouldInsert = count(array_filter($result['rows'], fn ($r) => (int)($r['id'] ?? 0) === 0));
-        $wouldUpdate = count($xlsxIds);
+        $wouldUpdate = count(array_filter($result['rows'], fn ($r) => (int)($r['id'] ?? 0) > 0));
         $wouldDelete = count($deleteIds);
+        $wouldSkip   = count($result['errors']);
 
         if (!$this->request->getData('apply')) {
             return $this->jsonResponse(200, [
@@ -1560,7 +1586,8 @@ class AdminController extends AppController
                 'would_insert' => $wouldInsert,
                 'would_update' => $wouldUpdate,
                 'would_delete' => $wouldDelete,
-                'errors'       => [],
+                'would_skip'   => $wouldSkip,
+                'errors'       => $result['errors'],
             ]);
         }
 
@@ -1605,7 +1632,13 @@ class AdminController extends AppController
             return $this->jsonResponse(500, ['error' => 'Apply failed: ' . $e->getMessage()]);
         }
 
-        return $this->jsonResponse(200, ['created' => $created, 'updated' => $updated, 'deleted' => $deleted, 'errors' => $errors]);
+        return $this->jsonResponse(200, [
+            'created' => $created,
+            'updated' => $updated,
+            'deleted' => $deleted,
+            'skipped' => $result['errors'],
+            'errors'  => $errors,
+        ]);
     }
 
 

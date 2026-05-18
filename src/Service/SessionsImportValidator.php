@@ -11,9 +11,19 @@ use Cake\Datasource\FactoryLocator;
  * fix. On success, returns cleaned rows ready to upsert (derived fields
  * like session_day / iso_date_t already filled in).
  *
- * Strict by default: a single bad row causes the whole upload to be
- * rejected. The reasoning is that mixed-state imports are hard to
- * reason about, and the operator can fix the spreadsheet and resubmit.
+ * Two modes:
+ *
+ *   Strict (default, B2B path): a single bad row causes the whole upload
+ *   to be rejected. Mixed-state imports are hard to reason about for an
+ *   operator editing their own venue's sessions; the operator fixes the
+ *   spreadsheet and resubmits.
+ *
+ *   Lenient (admin path): valid rows still come back in `rows`; bad rows
+ *   surface in `errors`. The caller applies the good and shows the bad
+ *   so a 2000-row import isn't aborted by one malformed cell. `seen_ids`
+ *   carries every id that appeared in the file (valid or not) so the
+ *   full-replace delete-scope calculation doesn't accidentally nuke a
+ *   DB row that was in the spreadsheet but failed validation.
  */
 class SessionsImportValidator
 {
@@ -26,6 +36,8 @@ class SessionsImportValidator
         'Closed Captions',
         'Open Captions',
         'English Subtitles',
+        'Audio Description',
+        'Sensory Screening',
     ];
 
     /**
@@ -35,24 +47,30 @@ class SessionsImportValidator
      */
     private ?int $pinnedCinemaId;
 
+    /** Whether the whole upload aborts on any row failure (strict) or
+     *  valid rows still ship through with errors reported (lenient). */
+    private bool $strict;
+
     /** @var array<int,bool> Cached lookup of valid movie_id values. */
     private array $movieIdCache = [];
 
     /** @var array<int,bool> Cached lookup of valid cinema_source_id values. */
     private array $cinemaIdCache = [];
 
-    public function __construct(?int $pinnedCinemaId = null)
+    public function __construct(?int $pinnedCinemaId = null, bool $strict = true)
     {
         $this->pinnedCinemaId = $pinnedCinemaId;
+        $this->strict         = $strict;
     }
 
     /**
      * Validate a parsed sheet (header row at index 0, data from index 1).
      *
      * @return array{
-     *   ok:    bool,
-     *   rows:  array<int,array<string,mixed>>,  cleaned rows (only on ok)
-     *   errors:array<int,array{row:int,field:string,message:string}>
+     *   ok:        bool,
+     *   rows:      array<int,array<string,mixed>>,  cleaned rows the caller can persist
+     *   errors:    array<int,array{row:int,field:string,message:string}>,
+     *   seen_ids:  array<int,int>  every id present in the sheet (valid or not)
      * }
      */
     public function validate(array $sheet): array
@@ -60,7 +78,7 @@ class SessionsImportValidator
         if (count($sheet) < 2) {
             return ['ok' => false, 'rows' => [], 'errors' => [
                 ['row' => 1, 'field' => '_file', 'message' => 'File has no data rows'],
-            ]];
+            ], 'seen_ids' => []];
         }
 
         $header = array_map(static fn ($h) => trim((string)$h), $sheet[0]);
@@ -74,11 +92,12 @@ class SessionsImportValidator
         if ($missing) {
             return ['ok' => false, 'rows' => [], 'errors' => [
                 ['row' => 1, 'field' => '_header', 'message' => 'Missing required columns: ' . implode(', ', $missing)],
-            ]];
+            ], 'seen_ids' => []];
         }
 
-        $cleaned = [];
-        $errors  = [];
+        $cleaned  = [];
+        $errors   = [];
+        $seenIds  = [];
 
         // Sheet row N -> spreadsheet display row (1-based, header is row 1).
         for ($i = 1; $i < count($sheet); $i++) {
@@ -90,6 +109,13 @@ class SessionsImportValidator
             $rowErrors = [];
             $rec       = $this->extractRow($row, $idx, $displayRow, $rowErrors);
 
+            // Track every id we saw before any validation outcome, so the
+            // caller can preserve in-sheet rows from the full-replace
+            // delete-scope even if validation rejected them.
+            if (($rec['id'] ?? 0) > 0) {
+                $seenIds[(int)$rec['id']] = (int)$rec['id'];
+            }
+
             // Cross-field checks once the per-field ones have run.
             $this->validateRow($rec, $displayRow, $rowErrors);
 
@@ -100,17 +126,29 @@ class SessionsImportValidator
             }
         }
 
-        if ($errors) {
-            return ['ok' => false, 'rows' => [], 'errors' => $errors];
+        $seenIds = array_values($seenIds);
+
+        // Strict mode: any per-row error tanks the whole batch. Lenient
+        // mode (admin): valid rows ship, errors surface for the operator
+        // to fix and re-upload at their own pace.
+        if ($this->strict && $errors) {
+            return ['ok' => false, 'rows' => [], 'errors' => $errors, 'seen_ids' => $seenIds];
         }
 
-        if (!$cleaned) {
+        if (!$cleaned && !$errors) {
             return ['ok' => false, 'rows' => [], 'errors' => [
                 ['row' => 1, 'field' => '_file', 'message' => 'No valid data rows in file'],
-            ]];
+            ], 'seen_ids' => $seenIds];
         }
 
-        return ['ok' => true, 'rows' => $cleaned, 'errors' => []];
+        // Lenient: ok = "anything to apply". Strict-with-no-errors falls
+        // through here too with errors === [].
+        return [
+            'ok'       => $cleaned !== [],
+            'rows'     => $cleaned,
+            'errors'   => $errors,
+            'seen_ids' => $seenIds,
+        ];
     }
 
     /**
@@ -255,12 +293,19 @@ class SessionsImportValidator
         foreach (self::CAPTION_TYPES as $canon) {
             if (mb_strtolower($canon) === $needle) return $canon;
         }
-        // Common shorthand the catalogue used in older imports.
+        // Common shorthand the catalogue used in older imports + the new
+        // AD/SS additions from the scraper overhaul.
         $aliases = [
-            'cc'         => 'Closed Captions',
-            'oc'         => 'Open Captions',
-            'subtitles'  => 'English Subtitles',
-            'english'    => 'English Subtitles',
+            'cc'                 => 'Closed Captions',
+            'oc'                 => 'Open Captions',
+            'subtitles'          => 'English Subtitles',
+            'english'            => 'English Subtitles',
+            'ad'                 => 'Audio Description',
+            'audio description'  => 'Audio Description',
+            'ss'                 => 'Sensory Screening',
+            'sensory'            => 'Sensory Screening',
+            'sensory friendly'   => 'Sensory Screening',
+            'sensory-friendly'   => 'Sensory Screening',
         ];
         return $aliases[$needle] ?? null;
     }

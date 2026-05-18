@@ -24,13 +24,15 @@ class CinemasImportValidator
      *                                  permitted.
      */
     private ?int $pinnedCinemaId;
+    private bool $strict;
 
     /** @var array<int,bool> */
     private array $cinemaIdCache = [];
 
-    public function __construct(?int $pinnedCinemaId = null)
+    public function __construct(?int $pinnedCinemaId = null, bool $strict = true)
     {
         $this->pinnedCinemaId = $pinnedCinemaId;
+        $this->strict         = $strict;
     }
 
     public function validate(array $sheet): array
@@ -38,7 +40,7 @@ class CinemasImportValidator
         if (count($sheet) < 2) {
             return ['ok' => false, 'rows' => [], 'errors' => [
                 ['row' => 1, 'field' => '_file', 'message' => 'File has no data rows'],
-            ]];
+            ], 'seen_ids' => []];
         }
 
         $header = array_map(static fn ($h) => trim((string)$h), $sheet[0]);
@@ -52,10 +54,10 @@ class CinemasImportValidator
         if ($missing) {
             return ['ok' => false, 'rows' => [], 'errors' => [
                 ['row' => 1, 'field' => '_header', 'message' => 'Missing required columns: ' . implode(', ', $missing)],
-            ]];
+            ], 'seen_ids' => []];
         }
 
-        $cleaned = []; $errors = [];
+        $cleaned = []; $errors = []; $seenIds = [];
 
         for ($i = 1; $i < count($sheet); $i++) {
             $displayRow = $i + 1;
@@ -64,21 +66,31 @@ class CinemasImportValidator
 
             $rowErrors = [];
             $rec = $this->extractRow($row, $idx, $displayRow, $rowErrors);
+            if (($rec['id'] ?? 0) > 0) {
+                $seenIds[(int)$rec['id']] = (int)$rec['id'];
+            }
             $this->validateRow($rec, $displayRow, $rowErrors);
 
             if ($rowErrors) array_push($errors, ...$rowErrors);
             else $cleaned[] = $rec;
         }
 
-        if ($errors) {
-            return ['ok' => false, 'rows' => [], 'errors' => $errors];
+        $seenIds = array_values($seenIds);
+
+        if ($this->strict && $errors) {
+            return ['ok' => false, 'rows' => [], 'errors' => $errors, 'seen_ids' => $seenIds];
         }
-        if (!$cleaned) {
+        if (!$cleaned && !$errors) {
             return ['ok' => false, 'rows' => [], 'errors' => [
                 ['row' => 1, 'field' => '_file', 'message' => 'No valid data rows in file'],
-            ]];
+            ], 'seen_ids' => $seenIds];
         }
-        return ['ok' => true, 'rows' => $cleaned, 'errors' => []];
+        return [
+            'ok'       => $cleaned !== [],
+            'rows'     => $cleaned,
+            'errors'   => $errors,
+            'seen_ids' => $seenIds,
+        ];
     }
 
     private function extractRow(array $row, array $idx, int $displayRow, array &$errors): array

@@ -15,15 +15,22 @@ use Cake\Datasource\FactoryLocator;
  */
 class MoviesImportValidator
 {
+    private bool $strict;
+
     /** @var array<int,bool> */
     private array $movieIdCache = [];
+
+    public function __construct(bool $strict = true)
+    {
+        $this->strict = $strict;
+    }
 
     public function validate(array $sheet): array
     {
         if (count($sheet) < 2) {
             return ['ok' => false, 'rows' => [], 'errors' => [
                 ['row' => 1, 'field' => '_file', 'message' => 'File has no data rows'],
-            ]];
+            ], 'seen_ids' => []];
         }
 
         $header = array_map(static fn ($h) => trim((string)$h), $sheet[0]);
@@ -32,10 +39,10 @@ class MoviesImportValidator
         if (!isset($idx['title'])) {
             return ['ok' => false, 'rows' => [], 'errors' => [
                 ['row' => 1, 'field' => '_header', 'message' => 'Missing required column: title'],
-            ]];
+            ], 'seen_ids' => []];
         }
 
-        $cleaned = []; $errors = [];
+        $cleaned = []; $errors = []; $seenIds = [];
 
         for ($i = 1; $i < count($sheet); $i++) {
             $displayRow = $i + 1;
@@ -54,6 +61,9 @@ class MoviesImportValidator
             ];
 
             $id = (int)$rec['id'];
+            if ($id > 0) {
+                $seenIds[$id] = $id;
+            }
 
             if ($rec['title'] === '') {
                 $rowErrors[] = ['row' => $displayRow, 'field' => 'title', 'message' => 'title is required'];
@@ -84,13 +94,22 @@ class MoviesImportValidator
             else $cleaned[] = $rec;
         }
 
-        if ($errors) return ['ok' => false, 'rows' => [], 'errors' => $errors];
-        if (!$cleaned) {
+        $seenIds = array_values($seenIds);
+
+        if ($this->strict && $errors) {
+            return ['ok' => false, 'rows' => [], 'errors' => $errors, 'seen_ids' => $seenIds];
+        }
+        if (!$cleaned && !$errors) {
             return ['ok' => false, 'rows' => [], 'errors' => [
                 ['row' => 1, 'field' => '_file', 'message' => 'No valid data rows in file'],
-            ]];
+            ], 'seen_ids' => $seenIds];
         }
-        return ['ok' => true, 'rows' => $cleaned, 'errors' => []];
+        return [
+            'ok'       => $cleaned !== [],
+            'rows'     => $cleaned,
+            'errors'   => $errors,
+            'seen_ids' => $seenIds,
+        ];
     }
 
     private function movieExists(int $id): bool
