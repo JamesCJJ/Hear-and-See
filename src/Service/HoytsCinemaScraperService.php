@@ -136,8 +136,13 @@ class HoytsCinemaScraperService
                         continue;
                     }
 
-                    $captionType = $this->extractCaptionType((array)($sessionPayload['originalTags'] ?? []));
-                    if ($captionType === null) {
+                    // One Hoyts session can carry multiple accessibility
+                    // tags (e.g. CC + AD on the same showing). Older code
+                    // here returned the first match and threw the rest away.
+                    // Now we write one DB row per type so /sessions can
+                    // filter accurately and AD/SS surface in the counts.
+                    $captionTypes = $this->extractCaptionTypes((array)($sessionPayload['originalTags'] ?? []));
+                    if ($captionTypes === []) {
                         continue;
                     }
 
@@ -151,25 +156,27 @@ class HoytsCinemaScraperService
                     $movieEntity = $this->upsertMovie($moviePayload);
                     $moviesUpserted++;
 
-                    $saved = $this->upsertSession(
-                        movieId: (int)$movieEntity->id,
-                        cinemaSourceId: (int)$source->id,
-                        sourceChain: 'Hoyts',
-                        captionType: $captionType,
-                        startTime: $startTime,
-                        bookingUrl: (string)($source->cinema_url ?? ''),
-                        rawPayload: [
-                            'movie' => $moviePayload,
-                            'session' => $sessionPayload,
-                            'source_cinema' => $source->cinema_name ?? null,
-                            'call_url' => $callUrl,
-                        ]
-                    );
+                    foreach ($captionTypes as $captionType) {
+                        $saved = $this->upsertSession(
+                            movieId: (int)$movieEntity->id,
+                            cinemaSourceId: (int)$source->id,
+                            sourceChain: 'Hoyts',
+                            captionType: $captionType,
+                            startTime: $startTime,
+                            bookingUrl: (string)($source->cinema_url ?? ''),
+                            rawPayload: [
+                                'movie' => $moviePayload,
+                                'session' => $sessionPayload,
+                                'source_cinema' => $source->cinema_name ?? null,
+                                'call_url' => $callUrl,
+                            ]
+                        );
 
-                    if ($saved) {
-                        $sessionsSaved++;
-                    } else {
-                        $sessionsSkipped++;
+                        if ($saved) {
+                            $sessionsSaved++;
+                        } else {
+                            $sessionsSkipped++;
+                        }
                     }
                 }
             } catch (Throwable $e) {
@@ -251,22 +258,34 @@ class HoytsCinemaScraperService
 
     /**
      * @param list<mixed> $tags
+     * @return list<string>
      */
-    protected function extractCaptionType(array $tags): ?string
+    protected function extractCaptionTypes(array $tags): array
     {
+        // Hoyts tags come through verbatim from the booking system. The
+        // canonical short codes the site itself shows are CC / OC / AD / SS,
+        // but we substring-match the longer words too so any future rename
+        // doesn't silently drop sessions.
+        $found = [];
         foreach ($tags as $tag) {
             $code = trim((string)$tag);
+            $low  = strtolower($code);
 
-            if ($code === 'CC') {
-                return 'Closed Captions';
+            if ($code === 'CC' || str_contains($low, 'closed cap')) {
+                $found['Closed Captions'] = true;
             }
-
-            if ($code === 'OC') {
-                return 'Open Captions';
+            if ($code === 'OC' || str_contains($low, 'open cap')) {
+                $found['Open Captions'] = true;
+            }
+            if ($code === 'AD' || str_contains($low, 'audio descrip')) {
+                $found['Audio Description'] = true;
+            }
+            if ($code === 'SS' || str_contains($low, 'sensory')) {
+                $found['Sensory Screening'] = true;
             }
         }
 
-        return null;
+        return array_keys($found);
     }
 
     /**

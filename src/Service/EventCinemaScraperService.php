@@ -219,20 +219,34 @@ class EventCinemaScraperService
      */
     protected function extractCaptionTypes(array $attributes): array
     {
+        // Event's attribute objects expose Code (short id) + sometimes
+        // Description. We match on Code for the canonical paths and fall
+        // back to a substring search on Description so a rename upstream
+        // doesn't silently drop sessions. AD + SS were missing here before
+        // — Event has plenty of both (164 AD / 0 SS at last count).
         $types = [];
         foreach ($attributes as $attribute) {
             if (!is_array($attribute)) {
                 continue;
             }
 
-            $code = trim((string)($attribute['Code'] ?? ''));
+            $code   = trim((string)($attribute['Code'] ?? ''));
+            $desc   = strtolower(trim((string)($attribute['Description'] ?? $attribute['Name'] ?? '')));
 
-            if ($code === 'CC') {
+            if ($code === 'CC' || str_contains($desc, 'closed cap')) {
                 $types['Closed Captions'] = true;
-            } elseif ($code === 'ENG SUBS') {
+            }
+            if ($code === 'ENG SUBS' || str_contains($desc, 'english sub') || str_contains($desc, 'eng sub')) {
                 $types['English Subtitles'] = true;
-            } elseif ($code === 'Open Captions') {
+            }
+            if ($code === 'Open Captions' || $code === 'OC' || str_contains($desc, 'open cap')) {
                 $types['Open Captions'] = true;
+            }
+            if ($code === 'AD' || str_contains($desc, 'audio descrip')) {
+                $types['Audio Description'] = true;
+            }
+            if ($code === 'SS' || str_contains($desc, 'sensory')) {
+                $types['Sensory Screening'] = true;
             }
         }
 

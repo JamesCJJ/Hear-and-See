@@ -249,6 +249,12 @@ class VillageCinemaScraperService
      */
     protected function extractCaptionTypes(array $attributes): array
     {
+        // Village's vistaAttributeCode is the canonical identifier; the
+        // accompanying `type` segment ("Accessibility" / "Language" / etc.)
+        // keeps us from confusing e.g. "CC" the format with "CC" something
+        // else. AD + OC + SS were missing here before — Village reportedly
+        // does ~143 AD sessions and the odd OC, so the scraper was hiding
+        // real bookable content.
         $found = [];
         foreach ($attributes as $attr) {
             if (!is_array($attr)) {
@@ -256,10 +262,23 @@ class VillageCinemaScraperService
             }
             $code = trim((string)($attr['vistaAttributeCode'] ?? ''));
             $type = trim((string)($attr['type'] ?? ''));
+            $desc = strtolower(trim((string)($attr['description'] ?? $attr['name'] ?? '')));
 
-            if ($code === 'CC' && $type === 'Accessibility') {
-                $found['Closed Captions'] = true;
-            } elseif ($code === 'English' && $type === 'Language') {
+            if ($type === 'Accessibility') {
+                if ($code === 'CC' || str_contains($desc, 'closed cap')) {
+                    $found['Closed Captions'] = true;
+                }
+                if ($code === 'OC' || str_contains($desc, 'open cap')) {
+                    $found['Open Captions'] = true;
+                }
+                if ($code === 'AD' || str_contains($desc, 'audio descrip')) {
+                    $found['Audio Description'] = true;
+                }
+                if ($code === 'SS' || str_contains($desc, 'sensory')) {
+                    $found['Sensory Screening'] = true;
+                }
+            }
+            if ($code === 'English' && $type === 'Language') {
                 $found['English Subtitles'] = true;
             }
         }
