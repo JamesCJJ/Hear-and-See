@@ -34,7 +34,7 @@ class MoviesController extends AppController
             }
 
             $sessions = $movieSessions->find()
-                ->contain(['CinemaSources'])
+                ->contain(['CinemaSources' => ['strategy' => 'select']])
                 ->where([
                     'movie_id' => $movie->id,
                     'session_start >=' => date('Y-m-d H:i:s'),
@@ -210,7 +210,10 @@ class MoviesController extends AppController
                 $cCond = [];
                 if ($cinemaId !== '')  { $cCond['id']         = $cinemaId; }
                 if ($stateCode !== '') { $cCond['state_code'] = $stateCode; }
-                $cinemaIds = $cinemaSourcesTable->find()->select(['id'])->where($cCond);
+                // Materialise — see SessionsController for why subquery IN
+                // is catastrophically slow here.
+                $cinemaIds = $cinemaSourcesTable->find()->select(['id'])->where($cCond)
+                    ->all()->extract('id')->toList();
                 $conditions['cinema_source_id IN'] = $cinemaIds;
             }
 
@@ -226,7 +229,7 @@ class MoviesController extends AppController
             }
 
             $rows = $movieSessions->find()
-                ->contain(['CinemaSources'])
+                ->contain(['CinemaSources' => ['strategy' => 'select']])
                 ->where($conditions)
                 ->orderByDesc('session_start')
                 ->limit($limit)
@@ -394,7 +397,9 @@ class MoviesController extends AppController
             if (!empty($cinemaFilter))    { $cinemaConditions['id IN'] = $cinemaFilter; }
             if (!empty($chainFilter))     { $cinemaConditions['chain IN'] = $chainFilter; }
             if (!empty($cinemaConditions)) {
-                $cinemaIds = $cinemaSourcesTable->find()->select(['id'])->where($cinemaConditions);
+                // Materialise — same subquery-IN trap as SessionsController.
+                $cinemaIds = $cinemaSourcesTable->find()->select(['id'])->where($cinemaConditions)
+                    ->all()->extract('id')->toList();
                 $sessionConditions['cinema_source_id IN'] = $cinemaIds;
             }
 

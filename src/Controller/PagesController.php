@@ -93,10 +93,14 @@ class PagesController extends AppController
                 $cinemaConditions['chain IN'] = $chainFilter;
             }
             if (!empty($cinemaConditions)) {
+                // Materialise the id list — Cake subqueries in IN clauses
+                // make MySQL re-evaluate per outer row on this dataset.
+                // 300× faster as an inline IN(...). Same trap as
+                // SessionsController.
                 $cinemaIds = $cinemaSourcesTable->find()
                     ->select(['id'])
-                    ->where($cinemaConditions);
-
+                    ->where($cinemaConditions)
+                    ->all()->extract('id')->toList();
                 $sessionConditions['cinema_source_id IN'] = $cinemaIds;
             }
 
@@ -120,7 +124,7 @@ class PagesController extends AppController
             $featuredMovies = [];
             foreach ($movies as $movie) {
                 $sessions = $movieSessionsTable->find()
-                    ->contain(['CinemaSources'])
+                    ->contain(['CinemaSources' => ['strategy' => 'select']])
                     ->where([
                             'movie_id' => $movie->id,
                         ] + $sessionConditions)
@@ -174,7 +178,7 @@ class PagesController extends AppController
             }
 
             $recentSessionsData = $movieSessionsTable->find()
-                ->contain(['Movies', 'CinemaSources'])
+                ->contain(['Movies' => ['strategy' => 'select'], 'CinemaSources' => ['strategy' => 'select']])
                 ->where(['session_start >=' => $now])
                 ->orderByAsc('session_start')
                 ->limit(6)
@@ -185,7 +189,7 @@ class PagesController extends AppController
 
             if ($recentSessionsData === []) {
                 $recentSessionsData = $movieSessionsTable->find()
-                    ->contain(['Movies', 'CinemaSources'])
+                    ->contain(['Movies' => ['strategy' => 'select'], 'CinemaSources' => ['strategy' => 'select']])
                     ->orderByDesc('MovieSessions.created')
                     ->orderByDesc('MovieSessions.session_start')
                     ->limit(6)
