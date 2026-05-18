@@ -360,18 +360,19 @@ $this->set('embedResultCount', $totalSessionsAll);
 <?php if (!$gridonly): ?>
     </div>
 </div>
+<?php endif; ?>
 
+<?php /* Load-more script must run inside the iframe's document too —
+        the iframe loads with gridonly=1, so it has its own button to
+        wire. The script must NOT be gated by !$gridonly. */ ?>
 <script>
-// Sessions iframe lazy-load. Sits inside the iframe document — no
-// dependencies on hs-iframes.js. Each click fetches the next page as
-// a gridonly fragment and appends its session-group divs into our
-// <main>. The fragment carries its own next-page button so the chain
-// continues until there's no more.
 (function () {
     function wireLoadMore() {
         var btn = document.querySelector('[data-ca-load-more]');
-        if (!btn) return;
-        btn.addEventListener('click', function onClick() {
+        if (!btn || btn.dataset.caLoadMoreWired === '1') return;
+        btn.dataset.caLoadMoreWired = '1';
+
+        btn.addEventListener('click', function () {
             var url = btn.getAttribute('data-next-url');
             if (!url) return;
             btn.disabled = true;
@@ -379,21 +380,32 @@ $this->set('embedResultCount', $totalSessionsAll);
             fetch(url, { credentials: 'same-origin' })
                 .then(function (r) { return r.ok ? r.text() : Promise.reject('HTTP ' + r.status); })
                 .then(function (html) {
-                    // Parse the fragment, lift out its session-group cards
-                    // and the next load-more row (if present), and append
-                    // them into our grid. The button removes itself either
-                    // way; if the fragment carries a new one it takes over.
                     var parser = new DOMParser();
                     var doc    = parser.parseFromString(html, 'text/html');
-                    var main   = document.querySelector('main.ca-main-content');
-                    var row    = btn.closest('[data-ca-load-more-row]');
-                    if (row) row.remove();
-                    if (!main) return;
+                    // Anchor: prefer <main>, fall back to whatever holds
+                    // .ca-session-group (the iframe template doesn't
+                    // always wrap in <main> depending on gridonly).
+                    var main = document.querySelector('main.ca-main-content');
+                    if (!main) {
+                        var any = document.querySelector('.ca-session-group');
+                        main = any ? any.parentElement : document.body;
+                    }
+                    var row = btn.closest('[data-ca-load-more-row]');
 
                     var groups = doc.querySelectorAll('.ca-session-group');
-                    groups.forEach(function (g) { main.appendChild(g); });
-
                     var nextRow = doc.querySelector('[data-ca-load-more-row]');
+
+                    // Insert new groups right before the current button row
+                    // so visual order stays sensible. Then replace the row
+                    // with the next-page row (or drop it if we're done).
+                    groups.forEach(function (g) {
+                        if (row && row.parentElement) {
+                            row.parentElement.insertBefore(g, row);
+                        } else {
+                            main.appendChild(g);
+                        }
+                    });
+                    if (row) row.remove();
                     if (nextRow) {
                         main.appendChild(nextRow);
                         wireLoadMore();
@@ -411,7 +423,11 @@ $this->set('embedResultCount', $totalSessionsAll);
                 });
         });
     }
-    wireLoadMore();
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', wireLoadMore);
+    } else {
+        wireLoadMore();
+    }
 })();
 </script>
-<?php endif; ?>

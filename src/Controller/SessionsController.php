@@ -211,6 +211,23 @@ class SessionsController extends AppController
             if (!empty($chainFilter)) {
                 $cinemaConditions['chain IN'] = $chainFilter;
             }
+            // cinema_q comes from the hero "Cinema name or postcode" input
+            // (split from the single search bar per client meeting). Match
+            // against cinema_name / address / chain LIKE, and treat a
+            // 4-digit string as a postcode lookup (same logic as
+            // CinemasController::index).
+            $cinemaQ = trim((string)$this->request->getQuery('cinema_q'));
+            if ($cinemaQ !== '') {
+                $orConds = [
+                    'cinema_name LIKE' => '%' . $cinemaQ . '%',
+                    'address LIKE'     => '%' . $cinemaQ . '%',
+                    'cinema LIKE'      => '%' . $cinemaQ . '%',
+                ];
+                if (preg_match('/^\d{4}$/', $cinemaQ)) {
+                    $orConds['postcode'] = $cinemaQ;
+                }
+                $cinemaConditions['OR'] = $orConds;
+            }
             // Materialise the cinema ID list rather than passing a Cake
             // subquery. The subquery path makes MySQL re-evaluate the cinema
             // filter per outer row (or something equally cursed) — measured
