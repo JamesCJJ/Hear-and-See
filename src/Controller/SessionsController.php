@@ -170,8 +170,21 @@ class SessionsController extends AppController
             }
 
             // "Upcoming" mode: skip the per-date filter and just take the
-            // next N sessions chronologically. Used by the homepage strip.
-            $upcomingMode = $this->request->getQuery('upcoming') === '1';
+            // next N sessions chronologically. Used by the homepage strip,
+            // and auto-enabled for the movie / cinema detail iframes
+            // (?movie=slug or ?cinema=id) when no explicit date was
+            // requested — those embed /sessions and the user expects "all
+            // sessions for this thing", not "sessions for this thing
+            // today only". Without this, niche titles with sessions only
+            // on Wed+Sat showed "no sessions found" even though the
+            // movie-card badge promised 4 sessions. Explicit ?date= still
+            // wins, so date tabs continue to work for users browsing by
+            // cinema in the sidebar.
+            $dateInUrl    = trim((string)$this->request->getQuery('date')) !== '';
+            $narrowingSet = trim((string)$this->request->getQuery('movie')) !== ''
+                          || !empty($cinemaFilter);
+            $upcomingMode = $this->request->getQuery('upcoming') === '1'
+                          || (!$dateInUrl && $narrowingSet);
             $dateFrom = trim((string)$this->request->getQuery('date_from'));
             $dateTo   = trim((string)$this->request->getQuery('date_to'));
             $rangeMode = preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)
