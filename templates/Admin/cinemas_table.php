@@ -212,13 +212,7 @@ window.HS_TABLE_CONFIG = '__cinemas_table__';
                     return r.blob().then(function (blob) { return { blob: blob, name: name }; });
                 })
                 .then(function (out) {
-                    var url = URL.createObjectURL(out.blob);
-                    var a = document.createElement('a');
-                    a.href = url; a.download = out.name;
-                    document.body.appendChild(a);
-                    a.click();
-                    a.remove();
-                    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+                    triggerDownload(out.blob, out.name);
                     setStatus('Exported ' + out.name + '.', 'ok');
                 })
                 .catch(function (e) {
@@ -226,6 +220,27 @@ window.HS_TABLE_CONFIG = '__cinemas_table__';
                 })
                 .finally(stopLoading);
         });
+    }
+
+    // See sessions_table.php — Chrome blocks anchor.click() downloads in
+    // cross-origin iframes; delegate to the parent when there is one.
+    function triggerDownload(blob, name) {
+        if (window.parent && window.parent !== window) {
+            try {
+                window.parent.postMessage(
+                    { type: 'hs:download-blob', blob: blob, name: name },
+                    '*'
+                );
+                return;
+            } catch (e) { /* fall through */ }
+        }
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url; a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     }
 }());
 </script>

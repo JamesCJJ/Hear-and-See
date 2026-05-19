@@ -222,13 +222,7 @@ $this->assign('title', 'Sessions Table');
                 return r.blob().then(function (blob) { return { blob: blob, name: name }; });
             })
             .then(function (out) {
-                var url = URL.createObjectURL(out.blob);
-                var a = document.createElement('a');
-                a.href = url; a.download = out.name;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+                triggerDownload(out.blob, out.name);
                 setStatus('Exported ' + out.name + '.', 'ok');
             })
             .catch(function (e) {
@@ -236,5 +230,30 @@ $this->assign('title', 'Sessions Table');
             })
             .finally(stopLoading);
     });
+
+    // Cross-origin iframe download bridge. Chrome blocks anchor.click()
+    // downloads from inside cross-origin iframes regardless of the
+    // allow="downloads" attribute, so when we're embedded (the WP admin
+    // shell is the normal case) we hand the blob to the top frame via
+    // postMessage and let it do the click in its own document context.
+    // Direct-access path (no parent) still uses the anchor trick.
+    function triggerDownload(blob, name) {
+        if (window.parent && window.parent !== window) {
+            try {
+                window.parent.postMessage(
+                    { type: 'hs:download-blob', blob: blob, name: name },
+                    '*'
+                );
+                return;
+            } catch (e) { /* fall through to direct */ }
+        }
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url; a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    }
 }());
 </script>
