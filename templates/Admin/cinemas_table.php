@@ -171,7 +171,15 @@ window.HS_TABLE_CONFIG = '__cinemas_table__';
                     '  Delete ' + b.would_delete + ' cinema(s) missing from the spreadsheet',
                 ];
                 if (b.would_skip > 0) {
-                    lines.push('  Skip ' + b.would_skip + ' row(s) with validation errors');
+                    lines.push('  Skip ' + b.would_skip + ' row(s) with validation errors:');
+                    var SHOW = 8;
+                    var errs = (b.errors || []).slice(0, SHOW);
+                    errs.forEach(function (e) {
+                        lines.push('      row ' + e.row + ' / ' + e.field + ': ' + e.message);
+                    });
+                    if ((b.errors || []).length > SHOW) {
+                        lines.push('      ... and ' + ((b.errors.length) - SHOW) + ' more (see status bar after this dialog)');
+                    }
                 }
                 lines.push('');
                 if (b.would_delete > 0) {

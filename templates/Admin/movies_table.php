@@ -173,16 +173,30 @@ window.HS_TABLE_CONFIG = '__movies_table__';
                 }
                 var b = r.body;
                 stopLoading();
-                var ok = confirm(
-                    'About to apply changes to the database:\n\n'
-                    + '  Insert ' + b.would_insert + ' new row(s)\n'
-                    + '  Update ' + b.would_update + ' existing row(s)\n'
-                    + '  Delete ' + b.would_delete + ' row(s) missing from the spreadsheet\n\n'
-                    + (b.would_delete > 0
-                        ? 'DELETIONS ARE PERMANENT. Make sure the spreadsheet is the complete source of truth for the rows in scope.\n\n'
-                        : '')
-                    + 'Continue?'
-                );
+                var lines = [
+                    'About to apply changes to movies:',
+                    '',
+                    '  Insert ' + b.would_insert + ' new row(s)',
+                    '  Update ' + b.would_update + ' existing row(s)',
+                    '  Delete ' + b.would_delete + ' row(s) missing from the spreadsheet',
+                ];
+                if (b.would_skip > 0) {
+                    lines.push('  Skip ' + b.would_skip + ' row(s) with validation errors:');
+                    var SHOW = 8;
+                    (b.errors || []).slice(0, SHOW).forEach(function (e) {
+                        lines.push('      row ' + e.row + ' / ' + e.field + ': ' + e.message);
+                    });
+                    if ((b.errors || []).length > SHOW) {
+                        lines.push('      ... and ' + ((b.errors.length) - SHOW) + ' more');
+                    }
+                }
+                lines.push('');
+                if (b.would_delete > 0) {
+                    lines.push('DELETIONS ARE PERMANENT. Make sure the spreadsheet is the complete source of truth for the rows in scope.');
+                    lines.push('');
+                }
+                lines.push('Continue?');
+                var ok = confirm(lines.join('\n'));
                 if (!ok) { setStatus('Cancelled. No changes applied.', null); return null; }
                 setStatus('Applying\u2026');
                 startLoading('Applying ' + (b.would_insert + b.would_update + b.would_delete) + ' changes\u2026',
