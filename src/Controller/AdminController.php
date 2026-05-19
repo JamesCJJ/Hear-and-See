@@ -325,6 +325,14 @@ class AdminController extends AppController
             $sheet->setCellValue([$ci + 1, 1], $h);
         }
 
+        // Force the date/time-shaped columns to STRING cells so Excel
+        // doesn't auto-coerce them on open + save. Otherwise "7:30 PM"
+        // in session_time_display becomes a time-typed cell that
+        // serialises as 0.8125 (= 19:30 as a fraction of a day) when
+        // the admin re-uploads, and the importer can't tell what they
+        // meant. The validator now copes either way, but exporting as
+        // strings means the round-trip is byte-identical.
+        $stringTypedCols = ['H', 'I', 'J']; // session_date, time_display, start
         $rowIdx = 2;
         foreach ($rows as $r) {
             $sd = $r['session_date']  instanceof \DateTimeInterface ? $r['session_date']->format('Y-m-d')      : (string)$r['session_date'];
@@ -344,7 +352,16 @@ class AdminController extends AppController
                 (int)$r['is_accessible'],
             ];
             foreach ($cells as $ci => $v) {
-                $sheet->setCellValue([$ci + 1, $rowIdx], $v);
+                $col = chr(ord('A') + $ci);
+                if (in_array($col, $stringTypedCols, true)) {
+                    $sheet->setCellValueExplicit(
+                        [$ci + 1, $rowIdx],
+                        (string)$v,
+                        \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING
+                    );
+                } else {
+                    $sheet->setCellValue([$ci + 1, $rowIdx], $v);
+                }
             }
             $rowIdx++;
         }
@@ -1428,20 +1445,29 @@ class AdminController extends AppController
             ]);
         }
 
-        // UPSERT-ONLY scope (cinemas only). Different to sessions which
-        // are full-replace: cinemas are a stable, hand-curated list with
-        // no scraper repopulating them after a delete. The team imported
-        // a partial sheet (3 of 153 rows) expecting to edit those 3,
-        // and the old full-replace dry-run proposed deleting the other
-        // 150 — they cancelled, understandably. To delete a cinema, the
-        // admin uses the individual delete action from the row UI;
-        // imports never delete.
+        // Full-replace scope (client requirement). Cinemas missing from
+        // the sheet are deleted, with cascade to their movie_sessions
+        // and favourite-cinema references. The client signed off on
+        // this destructive behaviour - they want to be able to remove
+        // closed venues by trimming the sheet rather than clicking
+        // through the row UI. seen_ids protects in-sheet rows that
+        // failed validation so they're not accidentally nuked while
+        // the admin is still fixing the file.
         $tbl = FactoryLocator::get('Table')->get('CinemaSources');
-        $deleteIds = [];
+        $seenIds = array_map('intval', $result['seen_ids'] ?? []);
+
+        $currentIds = $tbl->find()
+            ->select(['id'])
+            ->disableHydration()
+            ->all()
+            ->extract('id')
+            ->toList();
+        $currentIds = array_map('intval', $currentIds);
+        $deleteIds  = array_values(array_diff($currentIds, $seenIds));
 
         $wouldInsert = count(array_filter($result['rows'], fn ($r) => (int)($r['id'] ?? 0) === 0));
         $wouldUpdate = count(array_filter($result['rows'], fn ($r) => (int)($r['id'] ?? 0) > 0));
-        $wouldDelete = 0;
+        $wouldDelete = count($deleteIds);
         $wouldSkip   = count($result['errors']);
 
         if (!$this->request->getData('apply')) {

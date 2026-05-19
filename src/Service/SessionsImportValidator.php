@@ -164,7 +164,11 @@ class SessionsImportValidator
             'cinema_source_id'     => $this->pickInt($row, $idx, 'cinema_source_id', 0),
             'caption_type'         => trim((string)($row[$idx['caption_type']] ?? '')),
             'session_date'         => $this->parseDate($row[$idx['session_date']] ?? null),
-            'session_time_display' => trim((string)($row[$idx['session_time_display']] ?? '')),
+            // Excel auto-coerces "7:30 PM" cells into time-typed values
+            // which serialize as a fraction of a day (0.8125 = 19:30).
+            // parseTimeDisplay normalises that back to "g:i A" so the
+            // imported row matches what the exporter writes out.
+            'session_time_display' => $this->parseTimeDisplay($row[$idx['session_time_display']] ?? null),
             'session_start'        => isset($idx['session_start'])
                                         ? $this->parseDateTime($row[$idx['session_start']] ?? null)
                                         : null,
@@ -226,7 +230,15 @@ class SessionsImportValidator
             $rec['session_day'] = $when->format('D');
         }
 
-        // session_time_display presence + length.
+        // session_time_display: required, but if blank and we have a
+        // session_start datetime, derive from there rather than rejecting
+        // the row. Excel imports that lose the display string still
+        // round-trip cleanly that way.
+        if ($rec['session_time_display'] === '' && $rec['session_start'] !== null) {
+            try {
+                $rec['session_time_display'] = (new \DateTimeImmutable($rec['session_start']))->format('g:i A');
+            } catch (\Throwable) { /* leave blank, error below */ }
+        }
         if ($rec['session_time_display'] === '') {
             $errors[] = ['row' => $displayRow, 'field' => 'session_time_display', 'message' => 'session_time_display is required'];
         } elseif (mb_strlen($rec['session_time_display']) > 20) {
@@ -333,6 +345,42 @@ class SessionsImportValidator
         if (!isset($idx[$key])) return $default;
         $v = $row[$idx[$key]] ?? null;
         return ($v === '' || $v === null) ? $default : (int)$v;
+    }
+
+    /**
+     * Coerce whatever Excel handed us into a human-readable time string
+     * like "7:30 PM". The input might be:
+     *   - already a sensible string ("7:30 PM", "19:30", "1930")    => trim and return
+     *   - a fraction-of-day float (0.8125 = 19:30)                  => format from Excel time
+     *   - a DateTime / PhpSpreadsheet date cell                     => format()
+     *   - blank                                                     => empty string (caller derives from session_start)
+     */
+    private function parseTimeDisplay($v): string
+    {
+        if ($v === null || $v === '') return '';
+        if ($v instanceof \DateTimeInterface) return $v->format('g:i A');
+        // Numeric values are Excel's serialisation of time-typed cells —
+        // 0.5 = noon, 0.8125 = 19:30. Anything <= 1.0 is a same-day time
+        // fraction (Excel sometimes also stores full datetime as
+        // days-since-epoch, which is well above 1).
+        if (is_numeric($v)) {
+            $f = (float)$v;
+            if ($f >= 0 && $f < 1) {
+                $totalSeconds = (int)round($f * 86400);
+                $h = intdiv($totalSeconds, 3600);
+                $m = intdiv($totalSeconds % 3600, 60);
+                try {
+                    return (new \DateTimeImmutable(sprintf('@%d', $h * 3600 + $m * 60)))
+                        ->setTimezone(new \DateTimeZone('UTC'))->format('g:i A');
+                } catch (\Throwable) { return ''; }
+            }
+            // Larger numerics are likely Excel serial datetimes — let
+            // the shared helper handle them.
+            try {
+                return \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($f)->format('g:i A');
+            } catch (\Throwable) { return ''; }
+        }
+        return trim((string)$v);
     }
 
     private function parseDate($v): ?string

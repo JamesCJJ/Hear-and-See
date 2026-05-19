@@ -163,20 +163,23 @@ window.HS_TABLE_CONFIG = '__cinemas_table__';
                 }
                 var b = r.body;
                 stopLoading();
-                // Cinemas import is upsert-only — see AdminController
-                // for why. No would_delete line in this dialog.
                 var lines = [
                     'About to apply changes to cinema_sources:',
                     '',
                     '  Insert ' + b.would_insert + ' new cinema(s)',
                     '  Update ' + b.would_update + ' existing cinema(s)',
+                    '  Delete ' + b.would_delete + ' cinema(s) missing from the spreadsheet',
                 ];
                 if (b.would_skip > 0) {
                     lines.push('  Skip ' + b.would_skip + ' row(s) with validation errors');
                 }
                 lines.push('');
-                lines.push('Rows missing from the spreadsheet are left alone — use the row-level delete action in the table for that.');
-                lines.push('');
+                if (b.would_delete > 0) {
+                    lines.push('DELETIONS ARE PERMANENT and will also remove every');
+                    lines.push('session and saved-favourite tied to each deleted cinema.');
+                    lines.push('Make sure the spreadsheet is the complete list you want kept.');
+                    lines.push('');
+                }
                 lines.push('Continue?');
                 var ok = confirm(lines.join('\n'));
                 if (!ok) { setStatus('Cancelled. No changes applied.', null); return null; }
