@@ -36,13 +36,38 @@ class AppController extends Controller
     {
         parent::beforeRender($event);
 
+        // Single-session-per-user enforcement (writer side lives in
+        // ApiController::login and UsersController::auth). If a newer
+        // login on a different device has rotated this user's
+        // current_session_id, this older session is now stale — kill
+        // it before rendering so the displaced user isn't shown
+        // someone else's dashboard / settings / etc.
+        $session  = $this->request->getSession();
+        $authUser = $session->read('Auth.user');
+        if (!empty($authUser['id'])) {
+            try {
+                $row = \Cake\Datasource\FactoryLocator::get('Table')->get('Users')->find()
+                    ->select(['current_session_id'])
+                    ->where(['id' => (int)$authUser['id']])
+                    ->disableHydration()
+                    ->first();
+                $stored = $row['current_session_id'] ?? null;
+                if ($stored !== null && $stored !== '' && $stored !== $session->id()) {
+                    $session->destroy();
+                    $authUser = null;
+                }
+            } catch (\Throwable) {
+                // DB hiccup — fall through with the existing session
+                // intact rather than locking the user out.
+            }
+        }
+
         // Switch to the bare layout when this request was loaded
         // inside a WP iframe slot (?embed=1). Sticky across redirects:
         // we set a session flag so the layout choice persists through
         // a POST -> 302 -> GET chain (form submit on /admin/sessions/edit
         // would otherwise land on /admin/sessions without ?embed=1 and
         // render full chrome, blowing up the iframe).
-        $session = $this->request->getSession();
         $qEmbed  = $this->request->getQuery('embed');
         if ($qEmbed === '1') {
             $session->write('Embed.layout', true);

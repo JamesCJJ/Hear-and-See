@@ -113,6 +113,7 @@ class UsersController extends AppController
                     }
 
                     $session = $this->request->getSession();
+                    $session->renew();
                     $session->write('Auth.user', [
                         'id' => $user->id,
                         'email' => $user->email,
@@ -120,6 +121,11 @@ class UsersController extends AppController
                         'created' => $user->created,
                         'role' => $role,
                     ]);
+                    // Single-session enforcement — see ApiController::login.
+                    $this->Users->updateAll(
+                        ['current_session_id' => $session->id()],
+                        ['id' => (int)$user->id]
+                    );
 
                     $this->Flash->success('Logged in successfully.');
 

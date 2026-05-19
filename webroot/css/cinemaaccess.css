@@ -1221,6 +1221,54 @@ a.button.db-danger-btn:hover,
     color: var(--gray-500, #6b7280);
     font-size: .82rem;
 }
+
+/* Admin-table loading overlay. Used by all three admin/*-table pages
+   to show that an xlsx/csv import or export is in flight — without it
+   the page just sat silent for the 10-60 seconds those round-trips
+   take on a 20k-row sheet. */
+.ca-loading-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, .55);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 99999;
+}
+.ca-loading-overlay.is-on { display: flex; }
+.ca-loading-overlay__card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 22px 28px;
+    box-shadow: 0 24px 48px rgba(0, 0, 0, .25);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    max-width: 90vw;
+}
+.ca-loading-overlay__spinner {
+    width: 28px;
+    height: 28px;
+    border: 3px solid #e5e7eb;
+    border-top-color: #1d4ed8;
+    border-radius: 50%;
+    animation: ca-spin .9s linear infinite;
+    flex: 0 0 auto;
+}
+.ca-loading-overlay__text {
+    font-size: .95rem;
+    font-weight: 600;
+    color: #1f2937;
+}
+.ca-loading-overlay__hint {
+    font-size: .8rem;
+    color: #6b7280;
+    font-weight: 400;
+    margin-top: 2px;
+}
+@keyframes ca-spin { to { transform: rotate(360deg); } }
 .ca-badge-default { background: #f3f4f6; color: #374151; }
 
 /* ── Empty state ──────────────────────────────────────────── */
@@ -1313,6 +1361,15 @@ a.button.db-danger-btn:hover,
     font-size: .8rem;
     font-weight: 700;
     letter-spacing: .04em;
+}
+/* Unrated variant — muted slate so it reads as "data missing" rather
+   than competing with the real classification colour. Help-cursor +
+   title attribute gives a tooltip explaining why. */
+.mv-rating-badge--unrated {
+    background: #e5e7eb;
+    color: #4b5563;
+    border: 1px dashed #9ca3af;
+    cursor: help;
 }
 .mv-content-warning {
     font-size: .82rem;

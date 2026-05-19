@@ -95,6 +95,16 @@ $baseParams = array_filter(['cinema' => $cinemaFilter, 'state' => $stateFilter]
             <div class="mv-rating-row">
                 <?php if (!empty($movie['rating'])): ?>
                     <span class="mv-rating-badge"><?= h($movie['rating']) ?></span>
+                <?php else: ?>
+                    <?php /* Some scrapers (Moving Stories, festival cuts)
+                              hand us movies with no AU classification at
+                              all and TMDB has no fallback either — show
+                              an explicit "not rated" pill so users don't
+                              read the absence as an oversight. */ ?>
+                    <span class="mv-rating-badge mv-rating-badge--unrated"
+                          title="No classification provided by the cinema or TMDB. Treat with caution and check the booking page for content warnings.">
+                        Not rated
+                    </span>
                 <?php endif; ?>
                 <?php if (!empty($movie['content_warning'])): ?>
                     <span class="mv-content-warning"><?= h($movie['content_warning']) ?></span>

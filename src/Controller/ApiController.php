@@ -109,6 +109,17 @@ class ApiController extends AppController
             'cinema_source_id' => $user->cinema_source_id ?? null,
             'created'          => $user->created,
         ]);
+        // Single-session-per-account: stamp this session's id onto the
+        // user row so any OTHER device that's already logged into this
+        // account gets booted on its next /api/me call. Fixes the
+        // concurrent-login race where the second login froze the UI
+        // mid-state (header showed both "My account" AND "Sign in")
+        // because two Cake sessions for the same Auth.user were
+        // fighting over write order.
+        FactoryLocator::get('Table')->get('Users')->updateAll(
+            ['current_session_id' => $session->id()],
+            ['id' => (int)$user->id]
+        );
 
         $redirect = match ($role) {
             'admin'  => '/admin-dashboard/',
@@ -126,7 +137,27 @@ class ApiController extends AppController
 
     public function me(): ?Response
     {
-        $auth = $this->request->getSession()->read('Auth.user');
+        $session = $this->request->getSession();
+        $auth    = $session->read('Auth.user');
+
+        // Single-session enforcement (see login() for the writer side).
+        // If a newer login on a different device has rotated the user's
+        // current_session_id, this older session is now stale — destroy
+        // it and report unauthenticated so hs-auth.js can swap the UI
+        // back to the logged-out state without the user touching anything.
+        if (!empty($auth['id'])) {
+            $row = FactoryLocator::get('Table')->get('Users')->find()
+                ->select(['current_session_id'])
+                ->where(['id' => (int)$auth['id']])
+                ->disableHydration()
+                ->first();
+            $stored = $row['current_session_id'] ?? null;
+            if ($stored !== null && $stored !== '' && $stored !== $session->id()) {
+                $session->destroy();
+                $auth = null;
+            }
+        }
+
         $payload = empty($auth['id'])
             ? ['authenticated' => false]
             : [

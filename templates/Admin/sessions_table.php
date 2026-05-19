@@ -49,20 +49,50 @@ $this->assign('title', 'Sessions Table');
 
 <div class="ca-table-toolbar">
     <h2>Sessions table (read-only view)</h2>
-    <a href="<?= $this->Url->build('/admin/sessions-table/export') ?>" target="_blank" rel="noopener" class="ca-btn ca-btn--primary">⬇ Export to Excel</a>
+    <button type="button" class="ca-btn ca-btn--primary" id="ca-export-btn">⬇ Export to Excel</button>
     <button type="button" class="ca-btn ca-btn--secondary" id="ca-import-btn">⬆ Import from Excel/CSV</button>
     <input type="file" id="ca-import-file" accept=".xlsx,.csv" style="display:none">
 </div>
 <p id="ca-table-status">Loading…</p>
 <div id="sessions-table"></div>
 
+<div id="ca-loading-overlay" class="ca-loading-overlay" role="status" aria-live="polite">
+    <div class="ca-loading-overlay__card">
+        <div class="ca-loading-overlay__spinner" aria-hidden="true"></div>
+        <div>
+            <div class="ca-loading-overlay__text" id="ca-loading-text">Working…</div>
+            <div class="ca-loading-overlay__hint" id="ca-loading-hint">This can take a while for big files — please keep the tab open.</div>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/tabulator-tables@5.5.2/dist/js/tabulator.min.js"></script>
 <script>
 (function () {
-    var statusEl = document.getElementById('ca-table-status');
+    var statusEl  = document.getElementById('ca-table-status');
+    var overlay   = document.getElementById('ca-loading-overlay');
+    var overlayT  = document.getElementById('ca-loading-text');
+    var overlayH  = document.getElementById('ca-loading-hint');
     function setStatus(msg, kind) {
         statusEl.textContent = msg || '';
         statusEl.className = kind ? ('is-' + kind) : '';
+    }
+    // Loading overlay: shown for any import phase + the export download
+    // so the admin can see the page is working through a long-running
+    // xlsx/csv round-trip (20k-row sheets take 30-60s on the HDD box).
+    // Both buttons are disabled while the overlay's up so a stray
+    // double-click can't fire two parallel imports.
+    function startLoading(text, hint) {
+        overlayT.textContent = text || 'Working…';
+        overlayH.textContent = hint || 'This can take a while for big files — please keep the tab open.';
+        overlay.classList.add('is-on');
+        document.getElementById('ca-import-btn').disabled = true;
+        document.getElementById('ca-export-btn').disabled = true;
+    }
+    function stopLoading() {
+        overlay.classList.remove('is-on');
+        document.getElementById('ca-import-btn').disabled = false;
+        document.getElementById('ca-export-btn').disabled = false;
     }
 
     var table = new Tabulator('#sessions-table', {
@@ -108,8 +138,8 @@ $this->assign('title', 'Sessions Table');
             input.value = '';
             return;
         }
-        btn.disabled = true;
         setStatus('Importing ' + file.name + '…');
+        startLoading('Reading ' + file.name + '…', 'Validating rows — no changes yet.');
 
         var fd = new FormData();
         fd.append('file', file);
@@ -140,6 +170,10 @@ $this->assign('title', 'Sessions Table');
                     return null;
                 }
                 var b = r.body;
+                // Stop the spinner before the blocking confirm so the
+                // admin can read the numbers and decide. Re-armed for
+                // the apply phase below.
+                stopLoading();
                 var ok = confirm(
                     'About to apply changes to the database:\n\n'
                     + '  Insert ' + b.would_insert + ' new row(s)\n'
@@ -152,6 +186,8 @@ $this->assign('title', 'Sessions Table');
                 );
                 if (!ok) { setStatus('Cancelled. No changes applied.', null); return null; }
                 setStatus('Applying\u2026');
+                startLoading('Applying ' + (b.would_insert + b.would_update + b.would_delete) + ' changes\u2026',
+                             'Writing to the database \u2014 do not close this tab.');
                 return doRequest(true);
             }).then(function (r) {
                 if (!r) return;
@@ -165,9 +201,40 @@ $this->assign('title', 'Sessions Table');
             }).catch(function (e) {
                 setStatus('Network error: ' + e.message, 'error');
             }).finally(function () {
-                btn.disabled = false;
+                stopLoading();
                 input.value = '';
             });
+    });
+
+    // Export flow — fetch as a blob so we can show the spinner during
+    // the wait. With an <a target=_blank> the browser just opens a blank
+    // tab while the server takes 10s+ on a 20k-row sheet and the admin
+    // has no idea anything's happening.
+    document.getElementById('ca-export-btn').addEventListener('click', function () {
+        startLoading('Building Excel export…', 'Streaming rows out of the database — keep the tab open.');
+        setStatus('Exporting…');
+        fetch('<?= $this->Url->build('/admin/sessions-table/export') ?>', { credentials: 'include' })
+            .then(function (r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                var cd   = r.headers.get('Content-Disposition') || '';
+                var m    = cd.match(/filename="?([^";]+)"?/);
+                var name = m ? m[1] : 'sessions-export.xlsx';
+                return r.blob().then(function (blob) { return { blob: blob, name: name }; });
+            })
+            .then(function (out) {
+                var url = URL.createObjectURL(out.blob);
+                var a = document.createElement('a');
+                a.href = url; a.download = out.name;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+                setStatus('Exported ' + out.name + '.', 'ok');
+            })
+            .catch(function (e) {
+                setStatus('Export failed: ' + e.message, 'error');
+            })
+            .finally(stopLoading);
     });
 }());
 </script>

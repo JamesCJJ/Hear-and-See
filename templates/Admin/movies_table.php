@@ -31,22 +31,46 @@ $this->assign('title', ucfirst(str_replace('_', ' ', 'movies_table')));
 </style>
 <div class="ca-table-toolbar">
     <h2 data-table-title>Loading…</h2>
-    <a href="<?= $this->Url->build('/admin/movies-table/export') ?>"
-       target="_blank" rel="noopener"
-       class="ca-btn ca-btn--primary">⬇ Export to Excel</a>
+    <button type="button" class="ca-btn ca-btn--primary" id="ca-export-btn">⬇ Export to Excel</button>
     <button type="button" class="ca-btn ca-btn--secondary" id="ca-import-btn">⬆ Import from Excel/CSV</button>
     <input type="file" id="ca-import-file" accept=".xlsx,.csv" style="display:none">
 </div>
 <p id="ca-status">Loading…</p>
 <div id="ca-grid"></div>
+
+<div id="ca-loading-overlay" class="ca-loading-overlay" role="status" aria-live="polite">
+    <div class="ca-loading-overlay__card">
+        <div class="ca-loading-overlay__spinner" aria-hidden="true"></div>
+        <div>
+            <div class="ca-loading-overlay__text" id="ca-loading-text">Working…</div>
+            <div class="ca-loading-overlay__hint" id="ca-loading-hint">This can take a while for big files — please keep the tab open.</div>
+        </div>
+    </div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/tabulator-tables@5.5.2/dist/js/tabulator.min.js"></script>
 <script id="ca-table-config">
 window.HS_TABLE_CONFIG = '__movies_table__';
 </script>
 <script>
 (function () {
-    var status = document.getElementById('ca-status');
+    var status   = document.getElementById('ca-status');
+    var overlay  = document.getElementById('ca-loading-overlay');
+    var overlayT = document.getElementById('ca-loading-text');
+    var overlayH = document.getElementById('ca-loading-hint');
     function set(msg, kind) { status.textContent = msg; status.className = kind ? 'is-'+kind : ''; }
+    var setStatus = set; // aliased — older code in this file used setStatus()
+    function startLoading(text, hint) {
+        overlayT.textContent = text || 'Working…';
+        overlayH.textContent = hint || 'This can take a while for big files — please keep the tab open.';
+        overlay.classList.add('is-on');
+        var ib = document.getElementById('ca-import-btn'); if (ib) ib.disabled = true;
+        var eb = document.getElementById('ca-export-btn'); if (eb) eb.disabled = true;
+    }
+    function stopLoading() {
+        overlay.classList.remove('is-on');
+        var ib = document.getElementById('ca-import-btn'); if (ib) ib.disabled = false;
+        var eb = document.getElementById('ca-export-btn'); if (eb) eb.disabled = false;
+    }
     var configs = {
         'movies_table': {
             title: 'Movies',
@@ -117,8 +141,8 @@ window.HS_TABLE_CONFIG = '__movies_table__';
                 importInput.value = '';
                 return;
             }
-            importBtn.disabled = true;
             set('Importing ' + file.name + '…');
+            startLoading('Reading ' + file.name + '…', 'Validating rows — no changes yet.');
             var fd = new FormData();
             fd.append('file', file);
             // Two-phase upload. First POST is a dry-run that returns
@@ -148,6 +172,7 @@ window.HS_TABLE_CONFIG = '__movies_table__';
                     return null;
                 }
                 var b = r.body;
+                stopLoading();
                 var ok = confirm(
                     'About to apply changes to the database:\n\n'
                     + '  Insert ' + b.would_insert + ' new row(s)\n'
@@ -160,6 +185,8 @@ window.HS_TABLE_CONFIG = '__movies_table__';
                 );
                 if (!ok) { setStatus('Cancelled. No changes applied.', null); return null; }
                 setStatus('Applying\u2026');
+                startLoading('Applying ' + (b.would_insert + b.would_update + b.would_delete) + ' changes\u2026',
+                             'Writing to the database \u2014 do not close this tab.');
                 return doRequest(true);
             }).then(function (r) {
                 if (!r) return;
@@ -173,9 +200,41 @@ window.HS_TABLE_CONFIG = '__movies_table__';
             }).catch(function (e) {
                 setStatus('Network error: ' + e.message, 'error');
             }).finally(function () {
-                importBtn.disabled = false;
+                stopLoading();
                 importInput.value = '';
             });
+        });
+    }
+
+    // Export flow — fetch as a blob so we can show the spinner while
+    // the server churns through 20k rows of xlsx serialisation.
+    var exportBtn = document.getElementById('ca-export-btn');
+    if (exportBtn) {
+        exportBtn.addEventListener('click', function () {
+            startLoading('Building Excel export…', 'Streaming rows out of the database — keep the tab open.');
+            setStatus('Exporting…');
+            fetch('<?= $this->Url->build('/admin/movies-table/export') ?>', { credentials: 'include' })
+                .then(function (r) {
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    var cd   = r.headers.get('Content-Disposition') || '';
+                    var m    = cd.match(/filename="?([^";]+)"?/);
+                    var name = m ? m[1] : 'movies-export.xlsx';
+                    return r.blob().then(function (blob) { return { blob: blob, name: name }; });
+                })
+                .then(function (out) {
+                    var url = URL.createObjectURL(out.blob);
+                    var a = document.createElement('a');
+                    a.href = url; a.download = out.name;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+                    setStatus('Exported ' + out.name + '.', 'ok');
+                })
+                .catch(function (e) {
+                    setStatus('Export failed: ' + e.message, 'error');
+                })
+                .finally(stopLoading);
         });
     }
 }());

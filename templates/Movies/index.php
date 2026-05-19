@@ -216,7 +216,14 @@ $this->set('embedResultCount', count($movies));
                         $isAbsolute = preg_match('#^https?://#', $posterPath) === 1;
                         $posterSrc  = $isAbsolute ? $posterPath : ($posterPath !== '' ? '/img/' . ltrim($posterPath, '/') : '');
                         $isPoster   = $posterSrc !== '';
-                        $metaParts  = array_filter([$movie['rating'] ?? '', $movie['runtime'] ?? '', $movie['release_year'] ?? '']);
+                        // Replace blank rating with an explicit "Not rated"
+                        // chip so the absence is visible (rather than the
+                        // meta row silently dropping the field). Same
+                        // rationale as the movie view page.
+                        $ratingDisplay = trim((string)($movie['rating'] ?? '')) !== ''
+                            ? (string)$movie['rating']
+                            : 'Not rated';
+                        $metaParts  = array_filter([$ratingDisplay, $movie['runtime'] ?? '', $movie['release_year'] ?? '']);
                         ?>
                         <article
                             class="ca-movie-card"
