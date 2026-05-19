@@ -70,7 +70,7 @@ class CinemasController extends AppController
             // Data-driven accessibility badges: one DISTINCT query per page
             // load that tells us which caption types each cinema actually has
             // sessions for in the future. The hardcoded OC/♿/CC triple on
-            // every card was lying — a Palace venue with no AD shown an AD-
+            // every card was lying - a Palace venue with no AD shown an AD-
             // capable icon; a Hoyts venue running a Sensory Screening next
             // week showed nothing about it.
             $captionTypesByCinema = [];

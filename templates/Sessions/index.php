@@ -29,7 +29,7 @@ $captionFilter = $captionFilter ?? [];
 // ?cinema=42, so we always treat them as lists here.
 $cinemaFilter  = is_array($cinemaFilter) ? $cinemaFilter : ((string)$cinemaFilter === '' ? [] : [$cinemaFilter]);
 
-// Sign Language is dead — no scraper ever emitted it, Sharon never wanted it.
+// Sign Language is dead - no scraper ever emitted it, Sharon never wanted it.
 // Sensory Screening is the real fourth category (autism-friendly sessions).
 $accessTypes = ['Open Captions', 'Closed Captions', 'Audio Description', 'Sensory Screening'];
 $genres      = ['Action', 'Comedy', 'Drama', 'Horror', 'Thriller', 'Documentary', 'Family', 'Animation'];
@@ -57,7 +57,7 @@ $this->set('embedResultCount', $totalSessionsAll);
 <div class="ca-container">
     <div class="ca-page-header">
         <h1>All Sessions</h1>
-        <p>Cross-cinema session finder – find accessible sessions across all venues</p>
+        <p>Cross-cinema session finder - find accessible sessions across all venues</p>
     </div>
 
     <div class="ca-layout-with-sidebar">
@@ -137,7 +137,7 @@ $this->set('embedResultCount', $totalSessionsAll);
                 <div class="ca-sidebar-section">
                     <span class="ca-sidebar-label">Accessibility</span>
                     <?php /* Hidden marker so a form submission with zero ticks
-                             still puts accessibility in the URL — the controller
+                             still puts accessibility in the URL - the controller
                              needs to distinguish "fresh visit (default to OC)"
                              from "user unticked everything (show nothing)". */ ?>
                     <input type="hidden" name="accessibility[]" value="">
@@ -362,7 +362,7 @@ $this->set('embedResultCount', $totalSessionsAll);
 </div>
 <?php endif; ?>
 
-<?php /* Load-more script must run inside the iframe's document too —
+<?php /* Load-more script must run inside the iframe's document too -
         the iframe loads with gridonly=1, so it has its own button to
         wire. The script must NOT be gated by !$gridonly. */ ?>
 <script>

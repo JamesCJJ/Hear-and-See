@@ -124,7 +124,7 @@ return [
         'cinema_sessions_url' => 'https://readingcinemas.com.au/cinemas/jindalee',
         'cinema_url' => 'https://readingcinemas.com.au/cinemas/jindalee',
         'website_path' => '/cinemas/jindalee',
-        'address' => 'DFO Jindalee – 16 Amazons Place, Jindalee, Brisbane, QLD, 4074',
+        'address' => 'DFO Jindalee - 16 Amazons Place, Jindalee, Brisbane, QLD, 4074',
         'directions' => null,
         'is_active' => true,
     ],

@@ -18,9 +18,9 @@ $code = (int)($code ?? 400);
 $is404 = $code === 404;
 
 if ($is404) {
-    $this->assign('title', 'Page not found – Hear and See');
+    $this->assign('title', 'Page not found - Hear and See');
 } else {
-    $this->assign('title', 'Request error (' . $code . ') – Hear and See');
+    $this->assign('title', 'Request error (' . $code . ') - Hear and See');
 }
 ?>
 <div class="error-panel">

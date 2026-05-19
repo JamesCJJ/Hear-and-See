@@ -11,7 +11,7 @@
  */
 
 $this->assign('title', 'CinemaAccess | All Movies');
-$this->assign('metaDescription', 'Browse all accessible movies – filter by genre, rating, accessibility feature, date, and cinema.');
+$this->assign('metaDescription', 'Browse all accessible movies - filter by genre, rating, accessibility feature, date, and cinema.');
 
 $movies      = $movies ?? [];
 $states      = $states ?? [];
@@ -35,7 +35,7 @@ $genres      = [
 // Sign Language is dead; SS (sensory) is the real fourth category.
 $accessTypes = ['Open Captions', 'Closed Captions', 'Audio Description', 'Sensory Screening'];
 
-// "Was this filter in the URL?" — the controller defaults captionFilter
+// "Was this filter in the URL?" - the controller defaults captionFilter
 // to ['Open Captions'] when absent, but rating + genre have no such
 // controller-side default. Per Sharon: on a fresh visit every rating and
 // genre is pre-ticked (visually); the user un-ticks to narrow. We detect
@@ -145,7 +145,7 @@ $this->set('embedResultCount', count($movies));
                 <div class="ca-sidebar-section">
                     <span class="ca-sidebar-label">Accessibility</span>
                     <?php /* Hidden marker so an empty submission lands as an
-                             empty array — see SessionsController docblock. */ ?>
+                             empty array - see SessionsController docblock. */ ?>
                     <input type="hidden" name="accessibility[]" value="">
                     <ul class="ca-checkbox-list">
                         <?php foreach ($accessTypes as $a): ?>

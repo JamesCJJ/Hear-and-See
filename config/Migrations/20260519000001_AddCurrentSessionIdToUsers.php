@@ -24,7 +24,7 @@ class AddCurrentSessionIdToUsers extends AbstractMigration
         $t = $this->table('users');
         if (!$t->hasColumn('current_session_id')) {
             // Cake's session ids are 40 hex chars by default (see sessions.id
-            // in the existing schema — char(40) primary key).
+            // in the existing schema - char(40) primary key).
             $t->addColumn('current_session_id', 'string', [
                 'limit'   => 40,
                 'null'    => true,

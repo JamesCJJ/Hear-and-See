@@ -11,7 +11,7 @@
  * @var string $date
  */
 
-$this->assign('title', 'Session Management – Hear and See');
+$this->assign('title', 'Session Management - Hear and See');
 $this->append('css', $this->Html->css('admin'));
 $this->append('css', $this->Html->css('admin-tools'));
 ?>

@@ -93,7 +93,7 @@ class PagesController extends AppController
                 $cinemaConditions['chain IN'] = $chainFilter;
             }
             if (!empty($cinemaConditions)) {
-                // Materialise the id list — Cake subqueries in IN clauses
+                // Materialise the id list - Cake subqueries in IN clauses
                 // make MySQL re-evaluate per outer row on this dataset.
                 // 300× faster as an inline IN(...). Same trap as
                 // SessionsController.

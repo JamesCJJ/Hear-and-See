@@ -128,7 +128,7 @@ class SessionsController extends AppController
             }
             // The OC default ONLY applies to the main browse view. Movie /
             // cinema detail iframes never send accessibility params and need
-            // to see all caption types — defaulting them to OC-only is the
+            // to see all caption types - defaulting them to OC-only is the
             // same UX bug as the empty-zero rule applied without the
             // narrowing escape hatch.
             $hasNarrowingHint = trim((string)$this->request->getQuery('movie')) !== ''
@@ -173,7 +173,7 @@ class SessionsController extends AppController
             // next N sessions chronologically. Used by the homepage strip,
             // and auto-enabled for the movie / cinema detail iframes
             // (?movie=slug or ?cinema=id) when no explicit date was
-            // requested — those embed /sessions and the user expects "all
+            // requested - those embed /sessions and the user expects "all
             // sessions for this thing", not "sessions for this thing
             // today only". Without this, niche titles with sessions only
             // on Wed+Sat showed "no sessions found" even though the
@@ -243,7 +243,7 @@ class SessionsController extends AppController
             }
             // Materialise the cinema ID list rather than passing a Cake
             // subquery. The subquery path makes MySQL re-evaluate the cinema
-            // filter per outer row (or something equally cursed) — measured
+            // filter per outer row (or something equally cursed) - measured
             // 6.0s vs 0.02s on the same WHERE clause with LIMIT 20. The
             // extra round-trip is 152 rows; negligible.
             $cinemaIds = $cinemaSourcesTable->find()
@@ -273,7 +273,7 @@ class SessionsController extends AppController
             // Honour the empty-accessibility = empty-results contract: user
             // ticked nothing in the sidebar, so they want nothing back. The
             // movie/cinema detail iframes never send accessibility params, so
-            // they're exempt — empty there means "any caption".
+            // they're exempt - empty there means "any caption".
             $hasNarrowingFilter = $movieSlugFilter !== '' || !empty($cinemaFilter);
 
             // Decide pagination mode up front because the new two-pass query
@@ -294,7 +294,7 @@ class SessionsController extends AppController
                 $sessions = [];
             } elseif (!$paginationOff) {
                 // Two-pass query for paginated requests. Pass 1 picks just
-                // the movie IDs that should appear on this page (cheap —
+                // the movie IDs that should appear on this page (cheap -
                 // grouped by movie_id, indexed by session_date). Pass 2
                 // fetches sessions only for those movies. The old "load
                 // 1656 session rows, then pick 10 movies" approach burns
@@ -328,7 +328,7 @@ class SessionsController extends AppController
                 $hasMore  = count($pickRows) > $perPage;
                 $paginatedMovieIds = array_slice(array_column($pickRows, 'movie_id'), 0, $perPage);
 
-                // Real totals — the toolbar wants "Showing 10 of 32 movies
+                // Real totals - the toolbar wants "Showing 10 of 32 movies
                 // with 1247 sessions in total", not "10 movies with the
                 // 800 sessions on this page". Two cheap aggregate queries
                 // share the same WHERE clause as Pass 1.
@@ -359,7 +359,7 @@ class SessionsController extends AppController
                     $sessions = [];
                 } else {
                     // Force the 'select' contain strategy. Cake's default
-                    // for belongsTo is INNER JOIN — which for ~800 sessions
+                    // for belongsTo is INNER JOIN - which for ~800 sessions
                     // duplicates the wide movies.raw_payload column on every
                     // row and ends up 4× slower than running a separate
                     // SELECT for the ~10 distinct movies. We hit a 5.7s vs
@@ -537,7 +537,7 @@ class SessionsController extends AppController
                 );
             }
             // Non-paginated paths (movie iframe, range, upcoming) didn't
-            // run the totals queries above — fall back to the current
+            // run the totals queries above - fall back to the current
             // page's data since they always return everything anyway.
             $totalMoviesAll   = $totalMoviesAll   ?? count($sessionGroups);
             $totalSessionsAll = $totalSessionsAll ?? array_sum(array_map(

@@ -98,7 +98,7 @@ $this->assign('title', 'Change requests');
     function renderDetail(d) {
         var rows = d.proposed || [];
         var cur  = d.current || {};
-        var head = '<h3>Request #' + d.id + ' — ' + d.entity_type + ' ' + statusPill(d.status) + '</h3>'
+        var head = '<h3>Request #' + d.id + ' - ' + d.entity_type + ' ' + statusPill(d.status) + '</h3>'
                  + '<p class="cr-detail__meta">From ' + (d.submitter && d.submitter.email || '?') + ' for ' + (d.cinema && d.cinema.cinema_name || '?') + ' · ' + d.summary + '</p>';
         var cols = d.entity_type === 'cinemas' ? CINEMA_COLS : SESSION_COLS;
         var html = '<div class="cr-detail__rows"><table><thead><tr><th>State</th>';

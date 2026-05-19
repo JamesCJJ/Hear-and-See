@@ -4,7 +4,7 @@
  */
 
 $this->assign('title', 'CinemaAccess | About Us');
-$this->assign('metaDescription', 'Learn about CinemaAccess – our mission to make finding captioned and subtitled movies across Australia effortless.');
+$this->assign('metaDescription', 'Learn about CinemaAccess - our mission to make finding captioned and subtitled movies across Australia effortless.');
 ?>
 
 <div class="ca-container">
@@ -13,7 +13,7 @@ $this->assign('metaDescription', 'Learn about CinemaAccess – our mission to ma
 
         <div class="ca-about-body">
             <p>
-                At Hear and See – HAS Captions, our mission is simple: to make finding captioned and subtitled movies
+                At Hear and See - HAS Captions, our mission is simple: to make finding captioned and subtitled movies
                 across Australia effortless.
             </p>
 

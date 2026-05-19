@@ -83,7 +83,7 @@ class SendWeeklyDigestEmailsCommand extends Command
             }
 
             if (!$force && $service->hasEmailLog($userId, 'weekly_digest', $fingerprint)) {
-                $io->out('Skipped user #' . $userId . ' — weekly digest already sent.');
+                $io->out('Skipped user #' . $userId . ' - weekly digest already sent.');
                 $skipped++;
                 continue;
             }
@@ -93,7 +93,7 @@ class SendWeeklyDigestEmailsCommand extends Command
             $favouriteCinemas = $service->buildFavouriteCinemaSummary($userId);
 
             if ($items === [] && $favouriteCinemas === []) {
-                $io->out('Skipped user #' . $userId . ' — no matching sessions or favourite cinemas.');
+                $io->out('Skipped user #' . $userId . ' - no matching sessions or favourite cinemas.');
                 $skipped++;
                 continue;
             }

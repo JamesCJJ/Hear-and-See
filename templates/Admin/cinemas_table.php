@@ -32,7 +32,7 @@ $this->assign('title', ucfirst(str_replace('_', ' ', 'cinemas_table')));
         <div class="ca-loading-overlay__spinner" aria-hidden="true"></div>
         <div>
             <div class="ca-loading-overlay__text" id="ca-loading-text">Working…</div>
-            <div class="ca-loading-overlay__hint" id="ca-loading-hint">This can take a while for big files — please keep the tab open.</div>
+            <div class="ca-loading-overlay__hint" id="ca-loading-hint">This can take a while for big files - please keep the tab open.</div>
         </div>
     </div>
 </div>
@@ -50,7 +50,7 @@ window.HS_TABLE_CONFIG = '__cinemas_table__';
     var setStatus = set;
     function startLoading(text, hint) {
         overlayT.textContent = text || 'Working…';
-        overlayH.textContent = hint || 'This can take a while for big files — please keep the tab open.';
+        overlayH.textContent = hint || 'This can take a while for big files - please keep the tab open.';
         overlay.classList.add('is-on');
         var ib = document.getElementById('ca-import-btn'); if (ib) ib.disabled = true;
         var eb = document.getElementById('ca-export-btn'); if (eb) eb.disabled = true;
@@ -132,7 +132,7 @@ window.HS_TABLE_CONFIG = '__cinemas_table__';
                 return;
             }
             set('Importing ' + file.name + '…');
-            startLoading('Reading ' + file.name + '…', 'Validating rows — no changes yet.');
+            startLoading('Reading ' + file.name + '…', 'Validating rows - no changes yet.');
             var fd = new FormData();
             fd.append('file', file);
             // Two-phase upload. First POST is a dry-run that returns
@@ -196,12 +196,12 @@ window.HS_TABLE_CONFIG = '__cinemas_table__';
         });
     }
 
-    // Export flow — fetch as blob so the spinner is visible during
+    // Export flow - fetch as blob so the spinner is visible during
     // the wait.
     var exportBtn = document.getElementById('ca-export-btn');
     if (exportBtn) {
         exportBtn.addEventListener('click', function () {
-            startLoading('Building Excel export…', 'Streaming rows out of the database — keep the tab open.');
+            startLoading('Building Excel export…', 'Streaming rows out of the database - keep the tab open.');
             setStatus('Exporting…');
             fetch('<?= $this->Url->build('/admin/cinemas-table/export') ?>', { credentials: 'include' })
                 .then(function (r) {

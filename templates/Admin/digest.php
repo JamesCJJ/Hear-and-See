@@ -42,9 +42,9 @@ $gridonly = $this->request->getQuery('gridonly') === '1';
                 <textarea name="body"
                           rows="12"
                           required
-                          placeholder="Plain text. Blank line = new paragraph, single newline = line break.&#10;&#10;The unsubscribe footer is added automatically — don't include your own."
+                          placeholder="Plain text. Blank line = new paragraph, single newline = line break.&#10;&#10;The unsubscribe footer is added automatically - don't include your own."
                           style="padding:10px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:0.95rem;font-family:inherit;line-height:1.45;"><?= h($body) ?></textarea>
-                <small style="color:#6b7280;">Plain text only. Markdown / HTML isn't rendered — &lt;p&gt; tags would appear literally. Use blank lines for paragraphs.</small>
+                <small style="color:#6b7280;">Plain text only. Markdown / HTML isn't rendered - &lt;p&gt; tags would appear literally. Use blank lines for paragraphs.</small>
             </label>
 
             <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;">

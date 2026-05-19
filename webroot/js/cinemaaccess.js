@@ -1,4 +1,4 @@
-/* CinemaAccess – client-side interactions */
+/* CinemaAccess - client-side interactions */
 
 (function () {
     'use strict';
@@ -345,7 +345,7 @@
 
 }());
 
-/* Save-cinema button — fetches /api/customer/save-cinema with cookies.
+/* Save-cinema button - fetches /api/customer/save-cinema with cookies.
    Works inside the WP iframe and on direct /cinemas visits.
    On 401 (not logged in) redirects the top window to /login. */
 (function () {
@@ -383,7 +383,7 @@
     });
 }());
 
-/* Save-movie button on /movies grid — same pattern as save-cinema. */
+/* Save-movie button on /movies grid - same pattern as save-cinema. */
 (function () {
     document.addEventListener('click', function (ev) {
         var btn = ev.target.closest && ev.target.closest('[data-action="toggle-movie-card"]');

@@ -390,7 +390,7 @@ class AdminController extends AppController
             $reader = $ext === 'csv'
                 ? new \PhpOffice\PhpSpreadsheet\Reader\Csv()
                 : new \PhpOffice\PhpSpreadsheet\Reader\Xlsx();
-            // setReadDataOnly skips style + formula parsing — much lighter
+            // setReadDataOnly skips style + formula parsing - much lighter
             // on memory for the 20k+ row session sheets.
             $reader->setReadDataOnly(true);
             $rowsRead = $reader->load($tmp)->getActiveSheet()->toArray();
@@ -421,8 +421,8 @@ class AdminController extends AppController
 
         // Full-replace scope: the xlsx is canonical for the entire
         // movie_sessions table. Any row in the DB whose id isn't in the
-        // upload (valid OR invalid) gets deleted. We use seen_ids — not
-        // just successfully-validated row ids — so a row that's in the
+        // upload (valid OR invalid) gets deleted. We use seen_ids - not
+        // just successfully-validated row ids - so a row that's in the
         // sheet but has e.g. a malformed date doesn't get deleted from
         // the DB just because the operator's getting around to fixing it.
         $tbl = FactoryLocator::get('Table')->get('MovieSessions');
@@ -1407,7 +1407,7 @@ class AdminController extends AppController
             $reader = $ext === 'csv'
                 ? new \PhpOffice\PhpSpreadsheet\Reader\Csv()
                 : new \PhpOffice\PhpSpreadsheet\Reader\Xlsx();
-            // setReadDataOnly skips style + formula parsing — much lighter
+            // setReadDataOnly skips style + formula parsing - much lighter
             // on memory for the 20k+ row session sheets.
             $reader->setReadDataOnly(true);
             $rowsRead = $reader->load($tmp)->getActiveSheet()->toArray();
@@ -1538,7 +1538,7 @@ class AdminController extends AppController
             $reader = $ext === 'csv'
                 ? new \PhpOffice\PhpSpreadsheet\Reader\Csv()
                 : new \PhpOffice\PhpSpreadsheet\Reader\Xlsx();
-            // setReadDataOnly skips style + formula parsing — much lighter
+            // setReadDataOnly skips style + formula parsing - much lighter
             // on memory for the 20k+ row session sheets.
             $reader->setReadDataOnly(true);
             $rowsRead = $reader->load($tmp)->getActiveSheet()->toArray();
@@ -1897,7 +1897,7 @@ class AdminController extends AppController
         try {
             (new \Cake\Mailer\Mailer('default'))
                 ->setTo($to)
-                ->setSubject('Hear and See — test email')
+                ->setSubject('Hear and See - test email')
                 ->deliver("This is a test email from the Hear and See admin settings panel.\n\nSent at " . date('Y-m-d H:i:s') . ".\n\nIf you got this, SMTP is working.");
             $this->Flash->success('Test email sent to ' . h($to) . '. Check inbox (and spam).');
         } catch (\Throwable $e) {

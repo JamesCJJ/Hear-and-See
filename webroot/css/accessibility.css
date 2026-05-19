@@ -1,5 +1,5 @@
 /* ============================================================
-   CinemaAccess – accessibility and high contrast overrides
+   CinemaAccess - accessibility and high contrast overrides
    Loaded after page-specific CSS.
 
    Purpose:
@@ -947,7 +947,7 @@ html.ca-high-contrast :where(
 }
 
 /* ============================================================
-   Final high contrast sweep – button/link contrast and smoother UI
+   Final high contrast sweep - button/link contrast and smoother UI
    Addresses remaining yellow-on-white/white-on-light cases, especially
    legacy CakePHP links and dashboard empty states.
    ============================================================ */

@@ -7,7 +7,7 @@
 $liteUrl = 'https://hearandsee.com.au/';
 $pageTitle = trim((string)$this->fetch('title'));
 if ($pageTitle === '') {
-    $pageTitle = 'Something went wrong – Hear and See';
+    $pageTitle = 'Something went wrong - Hear and See';
 }
 ?>
 <!DOCTYPE html>

@@ -13,7 +13,7 @@ use Throwable;
 
 /**
  * Backfill missing genres / rating / director / synopsis / runtime on
- * movies using TMDB. Fill-on-blank only — we never overwrite a scraper-
+ * movies using TMDB. Fill-on-blank only - we never overwrite a scraper-
  * supplied value, so re-running on a refreshed catalogue is safe.
  *
  * Writes the enriched fields back into movies.raw_payload under the same
@@ -25,7 +25,7 @@ use Throwable;
  *   bin/cake enrich_movies_metadata
  *   bin/cake enrich_movies_metadata --limit 25 --dry-run
  *   bin/cake enrich_movies_metadata --refresh-all  (overwrite even fields
- *                                                   the scraper had —
+ *                                                   the scraper had -
  *                                                   useful after a rating
  *                                                   normalisation tweak)
  *   bin/cake enrich_movies_metadata --slug some-movie  (single movie)
@@ -130,7 +130,7 @@ class EnrichMoviesMetadataCommand extends Command
             try {
                 $meta = $service->findMetadata($title, $year);
             } catch (Throwable $e) {
-                $io->warning("  [#{$movie->id}] {$title}: error fetching TMDB — {$e->getMessage()}");
+                $io->warning("  [#{$movie->id}] {$title}: error fetching TMDB - {$e->getMessage()}");
                 $stats['errors']++;
                 continue;
             }
@@ -181,7 +181,7 @@ class EnrichMoviesMetadataCommand extends Command
             $io->out(sprintf('  %-15s %d', $k, $v));
         }
         if ($dryRun) {
-            $io->info('Dry run — nothing was written. Drop --dry-run to apply.');
+            $io->info('Dry run - nothing was written. Drop --dry-run to apply.');
         }
         return static::CODE_SUCCESS;
     }
@@ -229,12 +229,12 @@ class EnrichMoviesMetadataCommand extends Command
     ): array {
         $changes = [];
 
-        // Rating — normalised AU set.
+        // Rating - normalised AU set.
         if ($meta['rating'] !== '' && ($refreshAll || $this->extantRating($payload) === '')) {
             $payload['Rating'] = $meta['rating'];
             $changes[] = 'rating';
         }
-        // Genres — write the rich shape MoviesController prefers.
+        // Genres - write the rich shape MoviesController prefers.
         if (!empty($meta['genres']) && ($refreshAll || $this->extantGenres($payload) === [])) {
             $payload['MovieGenres'] = array_map(fn($g) => ['Name' => $g], $meta['genres']);
             $changes[] = 'genres';
@@ -249,13 +249,13 @@ class EnrichMoviesMetadataCommand extends Command
             $payload['MainCast'] = $meta['cast'];
             $changes[] = 'cast';
         }
-        // Synopsis — fill the long form; the controller derives summary
+        // Synopsis - fill the long form; the controller derives summary
         // from it automatically.
         if ($meta['overview'] !== '' && ($refreshAll || (empty($payload['Synopsis']) && empty($payload['summary'])))) {
             $payload['Synopsis'] = $meta['overview'];
             $changes[] = 'synopsis';
         }
-        // Runtime — store as a number; controller appends " min".
+        // Runtime - store as a number; controller appends " min".
         if ($meta['runtime'] !== null && ($refreshAll || (empty($payload['RunningTime']) && empty($payload['duration'])))) {
             $payload['RunningTime'] = $meta['runtime'];
             $changes[] = 'runtime';
@@ -268,7 +268,7 @@ class EnrichMoviesMetadataCommand extends Command
             $changes[] = 'poster_url';
         }
 
-        // Track that this row was enriched, with a timestamp + tmdb id —
+        // Track that this row was enriched, with a timestamp + tmdb id -
         // makes the next dry-run report-only easier to read.
         if ($changes !== []) {
             $payload['_tmdb_enriched_at'] = gmdate('c');

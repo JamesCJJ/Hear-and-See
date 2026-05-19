@@ -210,7 +210,7 @@ class MoviesController extends AppController
                 $cCond = [];
                 if ($cinemaId !== '')  { $cCond['id']         = $cinemaId; }
                 if ($stateCode !== '') { $cCond['state_code'] = $stateCode; }
-                // Materialise — see SessionsController for why subquery IN
+                // Materialise - see SessionsController for why subquery IN
                 // is catastrophically slow here.
                 $cinemaIds = $cinemaSourcesTable->find()->select(['id'])->where($cCond)
                     ->all()->extract('id')->toList();
@@ -397,7 +397,7 @@ class MoviesController extends AppController
             if (!empty($cinemaFilter))    { $cinemaConditions['id IN'] = $cinemaFilter; }
             if (!empty($chainFilter))     { $cinemaConditions['chain IN'] = $chainFilter; }
             if (!empty($cinemaConditions)) {
-                // Materialise — same subquery-IN trap as SessionsController.
+                // Materialise - same subquery-IN trap as SessionsController.
                 $cinemaIds = $cinemaSourcesTable->find()->select(['id'])->where($cinemaConditions)
                     ->all()->extract('id')->toList();
                 $sessionConditions['cinema_source_id IN'] = $cinemaIds;
@@ -436,7 +436,7 @@ class MoviesController extends AppController
             // Session count per movie, in one grouped query. Sharon wants a
             // little badge ("12 sessions") on each card. The dedup step
             // below collapses chains by title, so the displayed count is
-            // for the winning row's chain only — not the title's total
+            // for the winning row's chain only - not the title's total
             // across chains. Good enough for v1; refactor if Sharon
             // complains. Falls back to 0 for any movie with no rows.
             $sessionCountByMovie = [];
@@ -464,7 +464,7 @@ class MoviesController extends AppController
                     ? array_column($payload['MovieGenres'] ?? [], 'Name')
                     : [];
 
-                // Lenient filters — the previous strict in_array / intersect
+                // Lenient filters - the previous strict in_array / intersect
                 // dropped a chunk of legitimately bookable movies whose
                 // metadata was thin. New contract: the filter only excludes
                 // a movie when the movie HAS metadata that doesn't match.

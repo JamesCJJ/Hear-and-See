@@ -11,13 +11,13 @@
 use Cake\Core\Configure;
 
 $this->setLayout('error');
-$this->assign('title', 'Something went wrong – Hear and See');
+$this->assign('title', 'Something went wrong - Hear and See');
 ?>
 <div class="error-panel">
     <p class="error-code" aria-hidden="true">500</p>
     <h1 class="error-title">Something went wrong on our side</h1>
     <p class="error-lead">
-        We’re sorry — a server error stopped this page from loading. Please try again in a moment, or go back to the home page.
+        We’re sorry - a server error stopped this page from loading. Please try again in a moment, or go back to the home page.
     </p>
 
     <?php if (!Configure::read('debug') && !empty($message)) : ?>

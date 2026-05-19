@@ -5,7 +5,7 @@
  * @var array<int, \App\Model\Entity\ContentBlock> $blocks
  */
 
-$this->assign('title', 'CMS Content Blocks – Hear and See');
+$this->assign('title', 'CMS Content Blocks - Hear and See');
 $this->append('css', $this->Html->css('admin'));
 $this->append('css', $this->Html->css('admin-tools'));
 ?>

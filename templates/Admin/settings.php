@@ -127,7 +127,7 @@ $csrfToken = (string)$this->request->getAttribute('csrfToken');
                 <?php foreach ($perChain as $row): ?>
                     <tr>
                         <td><?= htmlspecialchars($row['chain'], ENT_QUOTES) ?></td>
-                        <td><?= htmlspecialchars($row['last'] ?: '—', ENT_QUOTES) ?></td>
+                        <td><?= htmlspecialchars($row['last'] ?: '-', ENT_QUOTES) ?></td>
                     </tr>
                 <?php endforeach ?>
                 </tbody>
@@ -186,8 +186,8 @@ $csrfToken = (string)$this->request->getAttribute('csrfToken');
         </header>
         <div class="hs-set-section__body">
             <dl class="hs-set-kv">
-                <dt>SMTP host</dt>      <dd><?= htmlspecialchars($smtpHost ?: '—', ENT_QUOTES) ?></dd>
-                <dt>From address</dt>   <dd><?= htmlspecialchars(is_array($smtpFrom) ? array_key_first($smtpFrom) : $smtpFrom, ENT_QUOTES) ?: '—' ?></dd>
+                <dt>SMTP host</dt>      <dd><?= htmlspecialchars($smtpHost ?: '-', ENT_QUOTES) ?></dd>
+                <dt>From address</dt>   <dd><?= htmlspecialchars(is_array($smtpFrom) ? array_key_first($smtpFrom) : $smtpFrom, ENT_QUOTES) ?: '-' ?></dd>
                 <dt>Total sent</dt>     <dd><?= number_format($emailsSent) ?> emails logged</dd>
                 <dt>Last sent</dt>      <dd>
                     <?php if ($lastEmail): ?>
@@ -195,7 +195,7 @@ $csrfToken = (string)$this->request->getAttribute('csrfToken');
                         to <?= htmlspecialchars($lastEmail['recipient_email'], ENT_QUOTES) ?>
                         at <?= $lastEmail['sent_at'] instanceof \DateTimeInterface ? $lastEmail['sent_at']->format('D j M, H:i') : htmlspecialchars((string)$lastEmail['sent_at'], ENT_QUOTES) ?>
                     <?php else: ?>
-                        —
+                        -
                     <?php endif ?>
                 </dd>
             </dl>

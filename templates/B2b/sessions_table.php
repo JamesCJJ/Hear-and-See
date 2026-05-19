@@ -39,7 +39,7 @@ $this->assign('title', 'Your sessions');
         paginationSize: 50,
         paginationSizeSelector: [25, 50, 100, 200],
         movableColumns: true,
-        placeholder: 'No sessions yet — use the Import button to add some.',
+        placeholder: 'No sessions yet - use the Import button to add some.',
         initialSort: [{ column: 'session_start', dir: 'asc' }],
         columns: [
             { title: 'id',           field: 'id',                   width: 70,  sorter: 'number', frozen: true },

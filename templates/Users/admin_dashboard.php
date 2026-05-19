@@ -10,7 +10,7 @@
  * @var array<int, array<string, string>> $activityFeed
  */
 
-$this->assign('title', 'Admin Dashboard – Hear and See');
+$this->assign('title', 'Admin Dashboard - Hear and See');
 $this->append('css', $this->Html->css('dashboard'));
 $this->append('css', $this->Html->css('admin-dashboard'));
 $this->append('css', $this->Html->css('admin'));

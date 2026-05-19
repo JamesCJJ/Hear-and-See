@@ -1,5 +1,5 @@
 /* ============================================================
-   CinemaAccess – design system
+   CinemaAccess - design system
    ============================================================ */
 
 /* ── Reset / base ─────────────────────────────────────────── */
@@ -645,7 +645,7 @@ a.button.db-danger-btn:hover,
 .ca-movie-poster-placeholder svg { opacity: .4; }
 .ca-movie-poster-placeholder span { font-size: .75rem; color: var(--gray-500); }
 
-/* Session-count badge — sits top-right of every poster. Sharon wanted
+/* Session-count badge - sits top-right of every poster. Sharon wanted
    visible "how many sessions" without clicking into the title. */
 .ca-movie-session-count {
     position: absolute;
@@ -1182,11 +1182,11 @@ a.button.db-danger-btn:hover,
 .ca-badge-oc   { background: #dbeafe; color: #1d4ed8; }
 .ca-badge-cc   { background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; }
 .ca-badge-ad   { background: #d1fae5; color: #065f46; }
-.ca-badge-ss   { background: #fce7f3; color: #9d174d; } /* sensory screening — pink */
+.ca-badge-ss   { background: #fce7f3; color: #9d174d; } /* sensory screening - pink */
 .ca-badge-vmax { background: #fef3c7; color: #92400e; }
 .ca-badge-sub  { background: #ede9fe; color: #5b21b6; }
 
-/* Sessions iframe lazy-load — full-width button under the last visible
+/* Sessions iframe lazy-load - full-width button under the last visible
    movie group. Mirrors the visual weight of ca-sidebar-apply so it feels
    like the same family of action. */
 .ca-load-more-row {
@@ -1223,7 +1223,7 @@ a.button.db-danger-btn:hover,
 }
 
 /* Admin-table loading overlay. Used by all three admin/*-table pages
-   to show that an xlsx/csv import or export is in flight — without it
+   to show that an xlsx/csv import or export is in flight - without it
    the page just sat silent for the 10-60 seconds those round-trips
    take on a 20k-row sheet. */
 .ca-loading-overlay {
@@ -1362,7 +1362,7 @@ a.button.db-danger-btn:hover,
     font-weight: 700;
     letter-spacing: .04em;
 }
-/* Unrated variant — muted slate so it reads as "data missing" rather
+/* Unrated variant - muted slate so it reads as "data missing" rather
    than competing with the real classification colour. Help-cursor +
    title attribute gives a tooltip explaining why. */
 .mv-rating-badge--unrated {
@@ -1972,7 +1972,7 @@ html.ca-high-contrast .mv-poster-placeholder {
     }
 }
 
-/* Chain badges — fallback when no real cinema photo is available.
+/* Chain badges - fallback when no real cinema photo is available.
    Renders the chain wordmark on a brand-coloured tile. */
 .ca-cinema-chain {
     display: flex;
@@ -2043,7 +2043,7 @@ html.ca-high-contrast .mv-poster-placeholder {
 }
 /* Logos arrive pre-framed at 4:3 with a transparent background, so
    the brand-colour fallback bg only shows through to fill any remaining
-   transparent pixels — keep it but let the logo breathe edge-to-edge. */
+   transparent pixels - keep it but let the logo breathe edge-to-edge. */
 /* Real logo present: drop the per-chain brand colour and let the
    transparent PNG sit on a neutral white tile. The branded bg only
    plays nicely with text-only wordmarks (the fallback path). */

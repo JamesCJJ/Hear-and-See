@@ -98,7 +98,7 @@ $baseParams = array_filter(['cinema' => $cinemaFilter, 'state' => $stateFilter]
                 <?php else: ?>
                     <?php /* Some scrapers (Moving Stories, festival cuts)
                               hand us movies with no AU classification at
-                              all and TMDB has no fallback either — show
+                              all and TMDB has no fallback either - show
                               an explicit "not rated" pill so users don't
                               read the absence as an oversight. */ ?>
                     <span class="mv-rating-badge mv-rating-badge--unrated"

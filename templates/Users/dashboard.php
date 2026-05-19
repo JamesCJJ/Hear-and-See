@@ -10,7 +10,7 @@
  * @var int $activeAlertCount
  */
 
-$this->assign('title', 'My Account – Hear and See');
+$this->assign('title', 'My Account - Hear and See');
 $this->append('css', $this->Html->css('dashboard'));
 
 $firstName = explode(' ', trim((string)($authUser['name'] ?? '')))[0] ?: 'there';
@@ -102,7 +102,7 @@ $currentContrastPreference = !empty($userPreferences['high_contrast']) ? 'High c
                     <p class="db-eyebrow">Dashboard</p>
                     <h1 class="db-welcome-heading">Good to see you, <?= h($firstName) ?></h1>
                     <p class="db-welcome-sub">
-                        Your personalised captioned movie hub — saved titles, favourite cinemas, upcoming sessions and alert preferences all in one place.
+                        Your personalised captioned movie hub - saved titles, favourite cinemas, upcoming sessions and alert preferences all in one place.
                     </p>
                 </div>
                 <div class="db-welcome-actions">

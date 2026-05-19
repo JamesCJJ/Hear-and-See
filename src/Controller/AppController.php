@@ -39,7 +39,7 @@ class AppController extends Controller
         // Single-session-per-user enforcement (writer side lives in
         // ApiController::login and UsersController::auth). If a newer
         // login on a different device has rotated this user's
-        // current_session_id, this older session is now stale — kill
+        // current_session_id, this older session is now stale - kill
         // it before rendering so the displaced user isn't shown
         // someone else's dashboard / settings / etc.
         $session  = $this->request->getSession();
@@ -57,7 +57,7 @@ class AppController extends Controller
                     $authUser = null;
                 }
             } catch (\Throwable) {
-                // DB hiccup — fall through with the existing session
+                // DB hiccup - fall through with the existing session
                 // intact rather than locking the user out.
             }
         }

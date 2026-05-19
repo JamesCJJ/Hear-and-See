@@ -88,7 +88,7 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/dashboard/save-movie', ['controller' => 'Users', 'action' => 'saveMovie']);
         $builder->connect('/reset-password/*', ['controller' => 'Users', 'action' => 'resetPassword']);
 
-        // One-click HMAC unsubscribe — rides on every digest/broadcast email.
+        // One-click HMAC unsubscribe - rides on every digest/broadcast email.
         $builder->connect('/unsubscribe', ['controller' => 'Users', 'action' => 'unsubscribe']);
 
         // Manual broadcast compose + send (admin only).

@@ -61,7 +61,7 @@ $this->assign('title', 'Sessions Table');
         <div class="ca-loading-overlay__spinner" aria-hidden="true"></div>
         <div>
             <div class="ca-loading-overlay__text" id="ca-loading-text">Working…</div>
-            <div class="ca-loading-overlay__hint" id="ca-loading-hint">This can take a while for big files — please keep the tab open.</div>
+            <div class="ca-loading-overlay__hint" id="ca-loading-hint">This can take a while for big files - please keep the tab open.</div>
         </div>
     </div>
 </div>
@@ -84,7 +84,7 @@ $this->assign('title', 'Sessions Table');
     // double-click can't fire two parallel imports.
     function startLoading(text, hint) {
         overlayT.textContent = text || 'Working…';
-        overlayH.textContent = hint || 'This can take a while for big files — please keep the tab open.';
+        overlayH.textContent = hint || 'This can take a while for big files - please keep the tab open.';
         overlay.classList.add('is-on');
         document.getElementById('ca-import-btn').disabled = true;
         document.getElementById('ca-export-btn').disabled = true;
@@ -139,7 +139,7 @@ $this->assign('title', 'Sessions Table');
             return;
         }
         setStatus('Importing ' + file.name + '…');
-        startLoading('Reading ' + file.name + '…', 'Validating rows — no changes yet.');
+        startLoading('Reading ' + file.name + '…', 'Validating rows - no changes yet.');
 
         var fd = new FormData();
         fd.append('file', file);
@@ -206,12 +206,12 @@ $this->assign('title', 'Sessions Table');
             });
     });
 
-    // Export flow — fetch as a blob so we can show the spinner during
+    // Export flow - fetch as a blob so we can show the spinner during
     // the wait. With an <a target=_blank> the browser just opens a blank
     // tab while the server takes 10s+ on a 20k-row sheet and the admin
     // has no idea anything's happening.
     document.getElementById('ca-export-btn').addEventListener('click', function () {
-        startLoading('Building Excel export…', 'Streaming rows out of the database — keep the tab open.');
+        startLoading('Building Excel export…', 'Streaming rows out of the database - keep the tab open.');
         setStatus('Exporting…');
         fetch('<?= $this->Url->build('/admin/sessions-table/export') ?>', { credentials: 'include' })
             .then(function (r) {

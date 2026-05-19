@@ -82,7 +82,7 @@ class SendNewSessionAlertEmailsCommand extends Command
             $items = $service->buildNewSessionAlertItems($userId, $preferences, $hours, $perUserLimit);
 
             if ($items === []) {
-                $io->out('Skipped user #' . $userId . ' — no new matching sessions.');
+                $io->out('Skipped user #' . $userId . ' - no new matching sessions.');
                 $skipped++;
                 continue;
             }

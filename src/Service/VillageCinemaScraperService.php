@@ -252,7 +252,7 @@ class VillageCinemaScraperService
         // Village's vistaAttributeCode is the canonical identifier; the
         // accompanying `type` segment ("Accessibility" / "Language" / etc.)
         // keeps us from confusing e.g. "CC" the format with "CC" something
-        // else. AD + OC + SS were missing here before — Village reportedly
+        // else. AD + OC + SS were missing here before - Village reportedly
         // does ~143 AD sessions and the odd OC, so the scraper was hiding
         // real bookable content.
         $found = [];

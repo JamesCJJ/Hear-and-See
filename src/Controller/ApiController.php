@@ -142,7 +142,7 @@ class ApiController extends AppController
 
         // Single-session enforcement (see login() for the writer side).
         // If a newer login on a different device has rotated the user's
-        // current_session_id, this older session is now stale — destroy
+        // current_session_id, this older session is now stale - destroy
         // it and report unauthenticated so hs-auth.js can swap the UI
         // back to the logged-out state without the user touching anything.
         if (!empty($auth['id'])) {
@@ -897,7 +897,7 @@ class ApiController extends AppController
     }
 
     /**
-     * GET /api/b2b/cinemas.xlsx — operator-scoped export. Re-uses the same
+     * GET /api/b2b/cinemas.xlsx - operator-scoped export. Re-uses the same
      * column order as the admin export so admins can copy/paste between
      * sheets without column shuffling.
      */
@@ -957,7 +957,7 @@ class ApiController extends AppController
     }
 
     /**
-     * GET /api/b2b/sessions.xlsx — operator-scoped sessions export. Same
+     * GET /api/b2b/sessions.xlsx - operator-scoped sessions export. Same
      * columns as admin sessionsTableExport so the operator can edit and
      * upload it back later (Phase 3 import side).
      */
@@ -1081,7 +1081,7 @@ class ApiController extends AppController
             $reader = $ext === 'csv'
                 ? new \PhpOffice\PhpSpreadsheet\Reader\Csv()
                 : new \PhpOffice\PhpSpreadsheet\Reader\Xlsx();
-            // setReadDataOnly skips style + formula parsing — much lighter
+            // setReadDataOnly skips style + formula parsing - much lighter
             // on memory for the 20k+ row session sheets.
             $reader->setReadDataOnly(true);
             $rowsRead = $reader->load($tmp)->getActiveSheet()->toArray();
@@ -1201,7 +1201,7 @@ class ApiController extends AppController
             $reader = $ext === 'csv'
                 ? new \PhpOffice\PhpSpreadsheet\Reader\Csv()
                 : new \PhpOffice\PhpSpreadsheet\Reader\Xlsx();
-            // setReadDataOnly skips style + formula parsing — much lighter
+            // setReadDataOnly skips style + formula parsing - much lighter
             // on memory for the 20k+ row session sheets.
             $reader->setReadDataOnly(true);
             $rowsRead = $reader->load($tmp)->getActiveSheet()->toArray();

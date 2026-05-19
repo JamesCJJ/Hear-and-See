@@ -13,7 +13,7 @@ $this->assign('title', $ok ? 'Unsubscribed' : 'Unsubscribe link expired');
         <h1 style="font-size:1.5rem;margin-bottom:12px;">You've been unsubscribed.</h1>
         <p style="color:#374151;line-height:1.5;">
             We've turned off <strong><?= h($channelLabel) ?></strong> for your account.
-            You may still receive transactional emails (password resets, contact-form confirmations) — those aren't promotional and aren't covered by this link.
+            You may still receive transactional emails (password resets, contact-form confirmations) - those aren't promotional and aren't covered by this link.
         </p>
         <p style="color:#374151;line-height:1.5;margin-top:16px;">
             Changed your mind? You can re-enable notifications any time from

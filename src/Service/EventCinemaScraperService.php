@@ -223,7 +223,7 @@ class EventCinemaScraperService
         // Description. We match on Code for the canonical paths and fall
         // back to a substring search on Description so a rename upstream
         // doesn't silently drop sessions. AD + SS were missing here before
-        // — Event has plenty of both (164 AD / 0 SS at last count).
+        // - Event has plenty of both (164 AD / 0 SS at last count).
         $types = [];
         foreach ($attributes as $attribute) {
             if (!is_array($attribute)) {

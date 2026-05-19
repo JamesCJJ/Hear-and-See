@@ -121,7 +121,7 @@ class UsersController extends AppController
                         'created' => $user->created,
                         'role' => $role,
                     ]);
-                    // Single-session enforcement — see ApiController::login.
+                    // Single-session enforcement - see ApiController::login.
                     $this->Users->updateAll(
                         ['current_session_id' => $session->id()],
                         ['id' => (int)$user->id]
@@ -444,7 +444,7 @@ class UsersController extends AppController
             }
 
             $this->Flash->success(
-                'Saved "' . (string)$movie->title . '" — open your dashboard to see it in Saved movies.'
+                'Saved "' . (string)$movie->title . '" - open your dashboard to see it in Saved movies.'
             );
         } catch (\Throwable $e) {
             Log::warning('Save movie failed: ' . $e->getMessage(), ['scope' => ['saved_movies']]);
@@ -631,7 +631,7 @@ class UsersController extends AppController
     }
 
     /**
-     * One-click HMAC unsubscribe — no login challenge.
+     * One-click HMAC unsubscribe - no login challenge.
      *
      * Australian spam law (Spam Act 2003) requires unsubscribe to work
      * "with a single electronic communication" and not demand the user
@@ -639,7 +639,7 @@ class UsersController extends AppController
      * + expiry; we verify the signature, flip the relevant pref off, and
      * show a confirmation page.
      *
-     * Hitting the URL is the action — there's no separate Confirm form.
+     * Hitting the URL is the action - there's no separate Confirm form.
      * That's what "one-click" means.
      */
     public function unsubscribe()

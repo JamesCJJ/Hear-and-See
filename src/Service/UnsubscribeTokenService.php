@@ -8,8 +8,8 @@ use Cake\Utility\Security;
 
 /**
  * Signs and verifies the HMAC tokens that ride along on the
- * unsubscribe links in every outbound email. One-click — no login
- * challenge — because Australian spam law demands the unsubscribe
+ * unsubscribe links in every outbound email. One-click - no login
+ * challenge - because Australian spam law demands the unsubscribe
  * journey can't have meaningful friction.
  *
  * Token shape: base64url("<user_id>.<channel>.<expiry>.<hmac>")

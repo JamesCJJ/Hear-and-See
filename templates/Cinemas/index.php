@@ -151,7 +151,7 @@ $iconPin = '<svg width="12" height="12" viewBox="0 0 14 14" fill="none" xmlns="h
                             // Data-driven badges. Each pill only renders if
                             // the cinema has at least one upcoming session
                             // matching that caption type. Dropped wheelchair
-                            // — we have no per-cinema source for building
+                            // - we have no per-cinema source for building
                             // accessibility (vs session accessibility), and a
                             // uniform icon on every card was just noise.
                             // OC/CC/AD/SS map onto labels via stripos so the
