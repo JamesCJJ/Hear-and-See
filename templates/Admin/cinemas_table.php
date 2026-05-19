@@ -163,16 +163,22 @@ window.HS_TABLE_CONFIG = '__cinemas_table__';
                 }
                 var b = r.body;
                 stopLoading();
-                var ok = confirm(
-                    'About to apply changes to the database:\n\n'
-                    + '  Insert ' + b.would_insert + ' new row(s)\n'
-                    + '  Update ' + b.would_update + ' existing row(s)\n'
-                    + '  Delete ' + b.would_delete + ' row(s) missing from the spreadsheet\n\n'
-                    + (b.would_delete > 0
-                        ? 'DELETIONS ARE PERMANENT. Make sure the spreadsheet is the complete source of truth for the rows in scope.\n\n'
-                        : '')
-                    + 'Continue?'
-                );
+                // Cinemas import is upsert-only — see AdminController
+                // for why. No would_delete line in this dialog.
+                var lines = [
+                    'About to apply changes to cinema_sources:',
+                    '',
+                    '  Insert ' + b.would_insert + ' new cinema(s)',
+                    '  Update ' + b.would_update + ' existing cinema(s)',
+                ];
+                if (b.would_skip > 0) {
+                    lines.push('  Skip ' + b.would_skip + ' row(s) with validation errors');
+                }
+                lines.push('');
+                lines.push('Rows missing from the spreadsheet are left alone — use the row-level delete action in the table for that.');
+                lines.push('');
+                lines.push('Continue?');
+                var ok = confirm(lines.join('\n'));
                 if (!ok) { setStatus('Cancelled. No changes applied.', null); return null; }
                 setStatus('Applying\u2026');
                 startLoading('Applying ' + (b.would_insert + b.would_update + b.would_delete) + ' changes\u2026',

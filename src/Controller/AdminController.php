@@ -1428,27 +1428,20 @@ class AdminController extends AppController
             ]);
         }
 
-        // Full-replace scope: the xlsx is canonical for the whole
-        // cinema_sources table. Cinemas in the DB whose id isn't in the
-        // upload (valid OR invalid) get deleted, with cascade to their
-        // sessions and favourite-cinema references. Using seen_ids
-        // protects in-sheet rows that just failed validation from
-        // accidental nuke.
+        // UPSERT-ONLY scope (cinemas only). Different to sessions which
+        // are full-replace: cinemas are a stable, hand-curated list with
+        // no scraper repopulating them after a delete. The team imported
+        // a partial sheet (3 of 153 rows) expecting to edit those 3,
+        // and the old full-replace dry-run proposed deleting the other
+        // 150 — they cancelled, understandably. To delete a cinema, the
+        // admin uses the individual delete action from the row UI;
+        // imports never delete.
         $tbl = FactoryLocator::get('Table')->get('CinemaSources');
-        $seenIds = array_map('intval', $result['seen_ids'] ?? []);
-
-        $currentIds = $tbl->find()
-            ->select(['id'])
-            ->disableHydration()
-            ->all()
-            ->extract('id')
-            ->toList();
-        $currentIds = array_map('intval', $currentIds);
-        $deleteIds  = array_values(array_diff($currentIds, $seenIds));
+        $deleteIds = [];
 
         $wouldInsert = count(array_filter($result['rows'], fn ($r) => (int)($r['id'] ?? 0) === 0));
         $wouldUpdate = count(array_filter($result['rows'], fn ($r) => (int)($r['id'] ?? 0) > 0));
-        $wouldDelete = count($deleteIds);
+        $wouldDelete = 0;
         $wouldSkip   = count($result['errors']);
 
         if (!$this->request->getData('apply')) {
