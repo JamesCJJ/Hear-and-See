@@ -187,7 +187,7 @@ $this->assign('title', 'Sessions Table');
                 if (!ok) { setStatus('Cancelled. No changes applied.', null); return null; }
                 setStatus('Applying\u2026');
                 startLoading('Applying ' + (b.would_insert + b.would_update + b.would_delete) + ' changes\u2026',
-                             'Writing to the database \u2014 do not close this tab.');
+                             'Writing to the database - do not close this tab.');
                 return doRequest(true);
             }).then(function (r) {
                 if (!r) return;

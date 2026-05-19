@@ -186,7 +186,7 @@ window.HS_TABLE_CONFIG = '__movies_table__';
                 if (!ok) { setStatus('Cancelled. No changes applied.', null); return null; }
                 setStatus('Applying\u2026');
                 startLoading('Applying ' + (b.would_insert + b.would_update + b.would_delete) + ' changes\u2026',
-                             'Writing to the database \u2014 do not close this tab.');
+                             'Writing to the database - do not close this tab.');
                 return doRequest(true);
             }).then(function (r) {
                 if (!r) return;
@@ -232,7 +232,7 @@ window.HS_TABLE_CONFIG = '__movies_table__';
         });
     }
 
-    // See sessions_table.php — Chrome blocks anchor.click() downloads in
+    // See sessions_table.php - Chrome blocks anchor.click() downloads in
     // cross-origin iframes; delegate to the parent when there is one.
     function triggerDownload(blob, name) {
         if (window.parent && window.parent !== window) {
