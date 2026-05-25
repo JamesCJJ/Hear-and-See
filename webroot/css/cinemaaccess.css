@@ -1444,6 +1444,16 @@ a.button.db-danger-btn:hover,
     max-width: 760px;
     margin-bottom: 28px;
 }
+/* Hero variant - synopsis now lives in .mv-info beside the poster on a
+   dark background, so we override the default light-bg colour and pull
+   the margin tighter so it sits between the genre tags and the action
+   row without breaking the rhythm of the rest of the hero. */
+.mv-synopsis--hero {
+    color: rgba(255, 255, 255, 0.86);
+    max-width: none;
+    margin: 16px 0 22px;
+    line-height: 1.65;
+}
 .mv-credits {
     display: flex;
     gap: 60px;

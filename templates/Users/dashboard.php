@@ -53,10 +53,6 @@ $currentContrastPreference = !empty($userPreferences['high_contrast']) ? 'High c
                 <span class="db-nav-icon" aria-hidden="true">★</span>
                 Favourite cinemas
             </a>
-            <a href="#sessions" class="db-nav-item" data-db-nav="sessions">
-                <span class="db-nav-icon" aria-hidden="true">◷</span>
-                Upcoming sessions
-            </a>
             <a href="#alerts" class="db-nav-item" data-db-nav="alerts">
                 <span class="db-nav-icon" aria-hidden="true">◎</span>
                 Alerts
@@ -119,10 +115,6 @@ $currentContrastPreference = !empty($userPreferences['high_contrast']) ? 'High c
                     <span class="db-stat-label">Saved titles</span>
                 </div>
                 <div class="db-stat-card">
-                    <strong class="db-stat-value"><?= count($upcomingSessions) ?></strong>
-                    <span class="db-stat-label">Upcoming sessions</span>
-                </div>
-                <div class="db-stat-card">
                     <strong class="db-stat-value"><?= (int)$activeAlertCount ?></strong>
                     <span class="db-stat-label">Active alerts</span>
                 </div>
@@ -133,7 +125,7 @@ $currentContrastPreference = !empty($userPreferences['high_contrast']) ? 'High c
             </div>
             <p class="db-stats-hint">
                 <strong>Active alerts</strong> matches your <a href="#alerts" data-db-goto="alerts">Alert preferences</a>:
-                each of the four cards there (caption formats, cinemas, weekly digest, new releases) counts as one when at least one option in that card is on. Save preferences to refresh this number.
+                each of the four cards there (caption types, cinemas, weekly digest, new releases) counts as one when at least one option in that card is on. Save preferences to refresh this number.
             </p>
 
             <!-- Quick: Next session -->
@@ -166,12 +158,14 @@ $currentContrastPreference = !empty($userPreferences['high_contrast']) ? 'High c
             <?php endif; ?>
 
             <!-- Quick: saved thumbnails -->
-            <?php if (!empty($savedMovies)) : ?>
-                <div class="db-overview-block">
-                    <div class="db-block-head">
-                        <h2 class="db-block-title">Saved movies</h2>
+            <div class="db-overview-block">
+                <div class="db-block-head">
+                    <h2 class="db-block-title">Saved movies</h2>
+                    <?php if (!empty($savedMovies)) : ?>
                         <a href="#saved" class="db-block-more" data-db-goto="saved">See all</a>
-                    </div>
+                    <?php endif; ?>
+                </div>
+                <?php if (!empty($savedMovies)) : ?>
                     <div class="db-saved-row">
                         <?php foreach ($savedMovies as $m) : ?>
                             <a class="db-saved-thumb" href="/movies/<?= h($m['slug']) ?>" aria-label="<?= h($m['title']) ?>">
@@ -183,15 +177,19 @@ $currentContrastPreference = !empty($userPreferences['high_contrast']) ? 'High c
                             </a>
                         <?php endforeach; ?>
                     </div>
-                </div>
-            <?php endif; ?>
+                <?php else : ?>
+                    <p class="db-overview-empty">No saved movies yet. <?= $this->Html->link('Browse titles', ['controller' => 'Movies', 'action' => 'index']) ?> and tap <strong>Save</strong> on any you want to follow.</p>
+                <?php endif; ?>
+            </div>
 
-            <?php if (!empty($favouriteCinemas)) : ?>
-                <div class="db-overview-block">
-                    <div class="db-block-head">
-                        <h2 class="db-block-title">Favourite cinemas</h2>
+            <div class="db-overview-block">
+                <div class="db-block-head">
+                    <h2 class="db-block-title">Favourite cinemas</h2>
+                    <?php if (!empty($favouriteCinemas)) : ?>
                         <a href="#cinemas" class="db-block-more" data-db-goto="cinemas">See all</a>
-                    </div>
+                    <?php endif; ?>
+                </div>
+                <?php if (!empty($favouriteCinemas)) : ?>
                     <div class="db-favourite-cinema-row">
                         <?php foreach (array_slice($favouriteCinemas, 0, 4) as $cinema) : ?>
                             <div class="db-favourite-cinema-chip">
@@ -200,8 +198,10 @@ $currentContrastPreference = !empty($userPreferences['high_contrast']) ? 'High c
                             </div>
                         <?php endforeach; ?>
                     </div>
-                </div>
-            <?php endif; ?>
+                <?php else : ?>
+                    <p class="db-overview-empty">No cinemas saved yet. <?= $this->Html->link('Find cinemas near you', ['controller' => 'Cinemas', 'action' => 'index']) ?> and tap <strong>Save cinema</strong>.</p>
+                <?php endif; ?>
+            </div>
 
         </section>
 
@@ -306,54 +306,11 @@ $currentContrastPreference = !empty($userPreferences['high_contrast']) ? 'High c
 
         </section>
 
-        <!-- ── Upcoming sessions ── -->
-        <section id="sessions" class="db-section" data-db-section="sessions" hidden>
-
-            <div class="db-section-head">
-                <p class="db-eyebrow">Your schedule</p>
-                <h1 class="db-section-title">Upcoming sessions</h1>
-                <p class="db-section-sub">Captioned sessions matched to your saved titles and alert preferences.</p>
-            </div>
-
-            <?php if (empty($upcomingSessions)) : ?>
-                <div class="db-empty">
-                    <p>
-                        No sample sessions are linked to your saved movies yet. Save titles that appear on the homepage
-                        (for example Wicked or Dune) to see matching sessions listed here.
-                    </p>
-                </div>
-            <?php else : ?>
-                <div class="db-sessions-list">
-                    <?php foreach ($upcomingSessions as $s) : ?>
-                        <article class="db-session-row">
-                            <div class="db-session-poster">
-                                <?= $this->Html->image($s['poster'], [
-                                    'alt' => h($s['movie']) . ' poster',
-                                    'class' => 'db-session-poster-img',
-                                    'loading' => 'lazy',
-                                ]) ?>
-                            </div>
-                            <div class="db-session-info">
-                                <h3 class="db-session-movie"><?= h($s['movie']) ?></h3>
-                                <div class="db-session-meta">
-                                    <span class="caption-badge-db"><?= h($s['caption']) ?></span>
-                                    <span><?= h($s['date']) ?> · <?= h($s['time']) ?></span>
-                                    <span><?= h($s['cinema']) ?>, <?= h($s['suburb']) ?></span>
-                                </div>
-                            </div>
-                            <div class="db-session-actions">
-                                <?= $this->Html->link('Details', '/movies/' . $s['slug'], ['class' => 'button button-secondary db-session-btn']) ?>
-                            </div>
-                        </article>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
-
-            <p class="db-browse-prompt">
-                Looking for more? <?= $this->Html->link('Browse all captioned sessions', ['controller' => 'Pages', 'action' => 'home']) ?>
-            </p>
-
-        </section>
+<?php /* Upcoming sessions section removed per client (May 2026): the header
+        nav already has Sessions which links to /sessions/, and the dashboard
+        was duplicating that browse path. The Overview "Next up" card still
+        renders from $upcomingSessions[0], so the controller's data fetch
+        stays as-is. */ ?>
 
         <!-- ── Alerts ── -->
         <section id="alerts" class="db-section" data-db-section="alerts" hidden>
@@ -361,23 +318,28 @@ $currentContrastPreference = !empty($userPreferences['high_contrast']) ? 'High c
             <div class="db-section-head">
                 <p class="db-eyebrow">Notifications</p>
                 <h1 class="db-section-title">Alert preferences</h1>
-                <p class="db-section-sub">Choose which caption formats and cinemas you want to be notified about, then save. The <strong>Active alerts</strong> number on Overview updates after you save.</p>
+                <p class="db-section-sub">Choose which caption types and cinemas you want to be notified about, then save. The <strong>Active alerts</strong> number on Overview updates after you save.</p>
             </div>
 
             <?= $this->Form->create(null, ['url' => ['action' => 'saveAlerts'], 'class' => 'db-alerts-form']) ?>
 
+            <?php
+            $capOn = !empty($alertPreferences['open_captions']) || !empty($alertPreferences['subtitles']);
+            $cinOn = !empty($alertPreferences['cinema_hoyts']) || !empty($alertPreferences['cinema_village']) || !empty($alertPreferences['cinema_palace']);
+            $digOn = !empty($alertPreferences['weekly_digest']);
+            $newOn = !empty($alertPreferences['new_releases']);
+            $anyOn = $capOn || $cinOn || $digOn || $newOn;
+            ?>
+            <?php if (!$anyOn) : ?>
+                <p class="db-alerts-empty">No alerts yet. Toggle any of the four cards below and save to start receiving notifications.</p>
+            <?php endif; ?>
+
             <div class="db-alert-grid">
 
-                <?php
-                $capOn = !empty($alertPreferences['open_captions']) || !empty($alertPreferences['subtitles']);
-                $cinOn = !empty($alertPreferences['cinema_hoyts']) || !empty($alertPreferences['cinema_village']) || !empty($alertPreferences['cinema_palace']);
-                $digOn = !empty($alertPreferences['weekly_digest']);
-                $newOn = !empty($alertPreferences['new_releases']);
-                ?>
 
                 <div class="db-alert-card">
                     <div class="db-alert-card-head">
-                        <h3>Caption format</h3>
+                        <h3>Caption Type</h3>
                         <span class="db-alert-badge <?= $capOn ? 'db-alert-badge--on' : 'db-alert-badge--off' ?>"><?= $capOn ? 'Active' : 'Off' ?></span>
                     </div>
                     <p>Get notified when new sessions match your preferred caption type.</p>

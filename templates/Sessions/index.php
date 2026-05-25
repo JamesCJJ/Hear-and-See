@@ -28,10 +28,17 @@ $captionFilter = $captionFilter ?? [];
 // still work because the controller normalises to an array even for
 // ?cinema=42, so we always treat them as lists here.
 $cinemaFilter  = is_array($cinemaFilter) ? $cinemaFilter : ((string)$cinemaFilter === '' ? [] : [$cinemaFilter]);
+$awaitCinema   = $awaitCinema ?? false;
 
-// Sign Language is dead - no scraper ever emitted it, Sharon never wanted it.
-// Sensory Screening is the real fourth category (autism-friendly sessions).
-$accessTypes = ['Open Captions', 'Closed Captions', 'Audio Description', 'Sensory Screening'];
+// Per client (May 2026): hide CC, Audio Description and Sensory Screening
+// from the visible filter list - they want only Open Captions and Subtitled
+// surfaced as toggles. Scraping/backend logic still captures the others so
+// the data is intact if Sharon flips back later. value=>label so we can
+// render "Subtitled" while submitting "English Subtitles" to the backend.
+$accessTypes = [
+    'Open Captions'     => 'Open Captions',
+    'English Subtitles' => 'Subtitled',
+];
 $genres      = ['Action', 'Comedy', 'Drama', 'Horror', 'Thriller', 'Documentary', 'Family', 'Animation'];
 $ratings     = ['G', 'PG', 'M', 'MA15+', 'R18+'];
 
@@ -142,12 +149,12 @@ $this->set('embedResultCount', $totalSessionsAll);
                              from "user unticked everything (show nothing)". */ ?>
                     <input type="hidden" name="accessibility[]" value="">
                     <ul class="ca-checkbox-list">
-                        <?php foreach ($accessTypes as $a): ?>
+                        <?php foreach ($accessTypes as $value => $label): ?>
                             <li>
                                 <label class="ca-checkbox-item">
-                                    <input type="checkbox" name="accessibility[]" value="<?= h($a) ?>"
-                                        <?= in_array($a, $captionFilter, true) ? 'checked' : '' ?>>
-                                    <?= h($a) ?>
+                                    <input type="checkbox" name="accessibility[]" value="<?= h($value) ?>"
+                                        <?= in_array($value, $captionFilter, true) ? 'checked' : '' ?>>
+                                    <?= h($label) ?>
                                 </label>
                             </li>
                         <?php endforeach; ?>
@@ -316,6 +323,16 @@ $this->set('embedResultCount', $totalSessionsAll);
                         <?php endif; ?>
                     </div>
                 <?php endforeach; ?>
+            <?php elseif (!empty($awaitCinema)): ?>
+                <?php /* Initial /sessions/ landing - controller short-circuits
+                         and returns nothing until the user picks at least one
+                         cinema in the sidebar dropdown. Without this gate the
+                         iframe would dump every session in the database on
+                         first load. */ ?>
+                <div class="ca-empty-state ca-empty-state--prompt">
+                    <h3><strong>Please select a cinema</strong></h3>
+                    <p>Pick one or more cinemas from the <em>Specific cinema</em> dropdown in the sidebar to see sessions.</p>
+                </div>
             <?php else: ?>
                 <div class="ca-empty-state">
                     <h3>No sessions found</h3>

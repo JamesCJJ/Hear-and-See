@@ -58,7 +58,7 @@ $iconPin = '<svg width="12" height="12" viewBox="0 0 14 14" fill="none" xmlns="h
             value="<?= h($this->request->getQuery('postcode', '')) ?>"
         >
 
-        <select name="state" class="ca-location-select" aria-label="Filter by state">
+        <select name="state" class="ca-location-select" aria-label="Filter by State">
             <option value="">All Locations</option>
             <?php foreach ($states as $state): ?>
                 <option value="<?= h($state) ?>" <?= $stateFilter === $state ? 'selected' : '' ?>>
@@ -88,8 +88,14 @@ $iconPin = '<svg width="12" height="12" viewBox="0 0 14 14" fill="none" xmlns="h
                 $cinemaId = (int)$cinema['id'];
                 $hasUrl = !empty($cinema['url']);
                 $isFavourite = in_array($cinemaId, $favouriteCinemaIds, true);
-                $location = trim($cinema['address'] . ($cinema['state_code'] ? ', ' . $cinema['state_code'] : ''));
-                $location = $location ?: $cinema['state_code'];
+                // The scraped address already includes state + postcode in
+                // every chain's output (formats vary: "..., QLD, 4500" /
+                // "...Midland WA" / "...Hawthorn, VIC, 3122"). Appending
+                // state_code again gave "..., QLD, 4500, QLD" - drop the
+                // tail append and fall back to state_code only when the
+                // address is missing entirely.
+                $location = trim((string)$cinema['address']);
+                if ($location === '') $location = (string)$cinema['state_code'];
                 ?>
                 <?php
                     // Poster now links to the sessions list filtered by this
@@ -147,41 +153,13 @@ $iconPin = '<svg width="12" height="12" viewBox="0 0 14 14" fill="none" xmlns="h
                             </div>
                         <?php endif; ?>
 
-                        <?php
-                            // Data-driven badges. Each pill only renders if
-                            // the cinema has at least one upcoming session
-                            // matching that caption type. Dropped wheelchair
-                            // - we have no per-cinema source for building
-                            // accessibility (vs session accessibility), and a
-                            // uniform icon on every card was just noise.
-                            // OC/CC/AD/SS map onto labels via stripos so the
-                            // various phrasings ("Sensory Screening",
-                            // "Sensory-Friendly", "Open Captions", "OC") all
-                            // collapse onto the right pill.
-                            $captionMap = [
-                                'OC'  => ['needle' => 'open',     'class' => 'ca-cinema-icon ca-cinema-icon--oc', 'title' => 'Open Captions'],
-                                'CC'  => ['needle' => 'closed',   'class' => 'ca-cinema-icon ca-cinema-icon--cc', 'title' => 'Closed Captions'],
-                                'AD'  => ['needle' => 'audio',    'class' => 'ca-cinema-icon ca-cinema-icon--ad', 'title' => 'Audio Description'],
-                                'SS'  => ['needle' => 'sensory',  'class' => 'ca-cinema-icon ca-cinema-icon--ss', 'title' => 'Sensory Screening'],
-                                'SUB' => ['needle' => 'subtitle', 'class' => 'ca-cinema-icon ca-cinema-icon--sub','title' => 'English Subtitles'],
-                            ];
-                            $hits = [];
-                            foreach ($cinema['caption_types'] as $ct) {
-                                $low = strtolower((string)$ct);
-                                foreach ($captionMap as $abbr => $cfg) {
-                                    if (str_contains($low, $cfg['needle']) && !isset($hits[$abbr])) {
-                                        $hits[$abbr] = $cfg;
-                                    }
-                                }
-                            }
-                        ?>
-                        <?php if (!empty($hits)): ?>
-                            <div class="ca-cinema-card-icons">
-                                <?php foreach ($hits as $abbr => $cfg): ?>
-                                    <span class="<?= h($cfg['class']) ?>" title="<?= h($cfg['title']) ?>"><?= h($abbr) ?></span>
-                                <?php endforeach; ?>
-                            </div>
-                        <?php endif; ?>
+                        <?php /* Caption-type badges (OC / CC / AD / SS / SUB)
+                                 removed per client - the legend they keyed
+                                 off was also pulled from this page and the
+                                 abbreviations were confusing readers without
+                                 it. Session-level caption type is still
+                                 surfaced on the /sessions/ grid where it's
+                                 directly actionable. */ ?>
 
                         <div class="ca-cinema-card-actions">
                             <!-- JS button: hits /api/customer/save-cinema via fetch (cookie auth).

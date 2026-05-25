@@ -33,7 +33,13 @@ $genres      = [
     'Drama', 'Family', 'Fantasy', 'Horror', 'Romance', 'Thriller', 'Other',
 ];
 // Sign Language is dead; SS (sensory) is the real fourth category.
-$accessTypes = ['Open Captions', 'Closed Captions', 'Audio Description', 'Sensory Screening'];
+// Hide CC / Audio Description / Sensory Screening per client (May 2026) -
+// data still scraped, just not surfaced as toggles. See Sessions/index.php
+// for the same change + rationale.
+$accessTypes = [
+    'Open Captions'     => 'Open Captions',
+    'English Subtitles' => 'Subtitled',
+];
 
 // "Was this filter in the URL?" - the controller defaults captionFilter
 // to ['Open Captions'] when absent, but rating + genre have no such
@@ -148,12 +154,12 @@ $this->set('embedResultCount', count($movies));
                              empty array - see SessionsController docblock. */ ?>
                     <input type="hidden" name="accessibility[]" value="">
                     <ul class="ca-checkbox-list">
-                        <?php foreach ($accessTypes as $a): ?>
+                        <?php foreach ($accessTypes as $value => $label): ?>
                             <li>
                                 <label class="ca-checkbox-item">
-                                    <input type="checkbox" name="accessibility[]" value="<?= h($a) ?>"
-                                        <?= in_array($a, $activeAccess, true) ? 'checked' : '' ?>>
-                                    <?= h($a) ?>
+                                    <input type="checkbox" name="accessibility[]" value="<?= h($value) ?>"
+                                        <?= in_array($value, $activeAccess, true) ? 'checked' : '' ?>>
+                                    <?= h($label) ?>
                                 </label>
                             </li>
                         <?php endforeach; ?>
@@ -207,8 +213,29 @@ $this->set('embedResultCount', count($movies));
 
             <?php if (!empty($movies)): ?>
                 <div class="ca-movie-grid<?= $viewMode === "list" ? " list-view" : "" ?>" data-ca-movie-grid data-view="<?= h($viewMode) ?>">
+                    <?php
+                    // Carry the current filter state into every movie
+                    // detail link. The "Back to movies" link on the
+                    // detail page reads the same query string to round-
+                    // trip the user back into the filtered grid - without
+                    // this the back link drops to bare /movies and shows
+                    // all titles regardless of what was filtered on the
+                    // way in.
+                    //
+                    // Iframe-only params get stripped because the click
+                    // is forwarded to the WP top frame (via hs-navigate
+                    // postMessage), and `embed=1` on the WP host means
+                    // "render me as oEmbed" - which serves the stripped
+                    // post excerpt instead of the actual movie page.
+                    // gridonly / slot_id / limit are also Cake-iframe-
+                    // internal and don't belong on the top-frame URL.
+                    $listingQs = $this->request->getQueryParams();
+                    $iframeOnly = ['embed', 'gridonly', 'slot_id', 'limit'];
+                    foreach ($iframeOnly as $k) { unset($listingQs[$k]); }
+                    $listingQsString = $listingQs ? '?' . http_build_query($listingQs) : '';
+                    ?>
                     <?php foreach ($movies as $movie):
-                        $movieUrl  = $this->Url->build('/movies/' . $movie['slug']);
+                        $movieUrl  = $this->Url->build('/movies/' . $movie['slug']) . $listingQsString;
                         // Real URL → use as-is. Relative posters/* path → SVG
                         // placeholder shipped under webroot/img/ (festival, live
                         // broadcast, generic missing).

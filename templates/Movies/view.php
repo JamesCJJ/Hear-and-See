@@ -24,7 +24,12 @@ $cinemaFilter  = $cinemaFilter  ?? '';
 $stateFilter   = $stateFilter   ?? '';
 $accessFilter  = $accessFilter  ?? [];
 
-$accessTypes = ['Open Captions', 'Closed Captions', 'Audio Description', 'Sign Language'];
+// Per client (May 2026): only Open Captions + Subtitled shown. Scraping
+// + backend filters still accept CC / AD / SS for direct-URL access.
+$accessTypes = [
+    'Open Captions'     => 'Open Captions',
+    'English Subtitles' => 'Subtitled',
+];
 $genres      = ['Action', 'Comedy', 'Drama', 'Horror', 'Thriller', 'Documentary', 'Family', 'Animation'];
 $ratings     = ['G', 'PG', 'M', 'MA15+', 'R18+'];
 
@@ -132,6 +137,16 @@ $baseParams = array_filter(['cinema' => $cinemaFilter, 'state' => $stateFilter]
                 </div>
             <?php endif; ?>
 
+            <?php /* Synopsis lives next to the poster now (client feedback:
+                     the previous full-width row under the hero wasted space).
+                     Falls back to the short summary if no full synopsis is
+                     available, same precedence as the old mv-body block. */ ?>
+            <?php if (!empty($movie['synopsis'])): ?>
+                <p class="mv-synopsis mv-synopsis--hero"><?= h($movie['synopsis']) ?></p>
+            <?php elseif (!empty($movie['summary'])): ?>
+                <p class="mv-synopsis mv-synopsis--hero"><?= h($movie['summary']) ?></p>
+            <?php endif; ?>
+
             <div class="mv-actions">
                 <?php if ($isMovieSaved): ?>
                     <button type="button" class="mv-btn mv-btn-save is-saved" disabled aria-label="<?= h($movie['title']) ?> is already saved">
@@ -170,33 +185,30 @@ $baseParams = array_filter(['cinema' => $cinemaFilter, 'state' => $stateFilter]
     </div>
 </div>
 
-<!-- Synopsis + credits -->
+<?php /* Credits-only band. Synopsis moved into the hero next to the
+         poster (above), so .mv-body only renders if we actually have
+         director / cast to show - otherwise the empty white strip
+         used to sit between the dark hero and the sessions area. */ ?>
+<?php if (!empty($movie['director']) || !empty($movie['main_cast'])): ?>
 <div class="mv-body">
     <div class="ca-container">
-        <?php if (!empty($movie['synopsis'])): ?>
-            <p class="mv-synopsis"><?= h($movie['synopsis']) ?></p>
-        <?php elseif (!empty($movie['summary'])): ?>
-            <p class="mv-synopsis"><?= h($movie['summary']) ?></p>
-        <?php endif; ?>
-
-        <?php if (!empty($movie['director']) || !empty($movie['main_cast'])): ?>
-            <div class="mv-credits">
-                <?php if (!empty($movie['director'])): ?>
-                    <div class="mv-credit-item">
-                        <span class="mv-credit-label">Director</span>
-                        <span class="mv-credit-value"><?= h($movie['director']) ?></span>
-                    </div>
-                <?php endif; ?>
-                <?php if (!empty($movie['main_cast'])): ?>
-                    <div class="mv-credit-item">
-                        <span class="mv-credit-label">Stars</span>
-                        <span class="mv-credit-value"><?= h($movie['main_cast']) ?></span>
-                    </div>
-                <?php endif; ?>
-            </div>
-        <?php endif; ?>
+        <div class="mv-credits">
+            <?php if (!empty($movie['director'])): ?>
+                <div class="mv-credit-item">
+                    <span class="mv-credit-label">Director</span>
+                    <span class="mv-credit-value"><?= h($movie['director']) ?></span>
+                </div>
+            <?php endif; ?>
+            <?php if (!empty($movie['main_cast'])): ?>
+                <div class="mv-credit-item">
+                    <span class="mv-credit-label">Stars</span>
+                    <span class="mv-credit-value"><?= h($movie['main_cast']) ?></span>
+                </div>
+            <?php endif; ?>
+        </div>
     </div>
 </div>
+<?php endif; ?>
 
 <!-- Session Times (sidebar layout) -->
 <div class="mv-sessions">
@@ -264,11 +276,11 @@ $baseParams = array_filter(['cinema' => $cinemaFilter, 'state' => $stateFilter]
                     <div class="ca-sidebar-section">
                         <span class="ca-sidebar-label">Accessibility</span>
                         <ul class="ca-checkbox-list">
-                            <?php foreach ($accessTypes as $a): ?>
+                            <?php foreach ($accessTypes as $value => $label): ?>
                                 <li><label class="ca-checkbox-item">
-                                        <input type="checkbox" name="accessibility[]" value="<?= h($a) ?>"
-                                            <?= in_array($a, $accessFilter, true) ? 'checked' : '' ?>>
-                                        <?= h($a) ?>
+                                        <input type="checkbox" name="accessibility[]" value="<?= h($value) ?>"
+                                            <?= in_array($value, $accessFilter, true) ? 'checked' : '' ?>>
+                                        <?= h($label) ?>
                                     </label></li>
                             <?php endforeach; ?>
                         </ul>
@@ -367,6 +379,15 @@ $baseParams = array_filter(['cinema' => $cinemaFilter, 'state' => $stateFilter]
     </div>
 </div>
 
+<?php
+// Back link round-trips the filter state. Movies/index.php propagates
+// the query string into the detail URL when the user clicks a poster,
+// so by the time we land here the request already carries cinema /
+// state / accessibility / etc. Just echo them back onto /movies and
+// the grid lands with the same filters applied.
+$backQs = $this->request->getQueryParams();
+$backUrl = $this->Url->build('/movies') . ($backQs ? '?' . http_build_query($backQs) : '');
+?>
 <div class="ca-container" style="padding: 20px 0 48px;">
-    <a href="<?= $this->Url->build('/movies') ?>" class="mv-back-link">← Back to movies</a>
+    <a href="<?= h($backUrl) ?>" class="mv-back-link">← Back to movies</a>
 </div>

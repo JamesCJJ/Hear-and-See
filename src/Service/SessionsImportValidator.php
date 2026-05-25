@@ -84,7 +84,14 @@ class SessionsImportValidator
         $header = array_map(static fn ($h) => trim((string)$h), $sheet[0]);
         $idx    = array_flip($header);
 
-        $required = ['caption_type', 'session_date', 'session_time_display'];
+        // id is required so the upsert path can match rows back to existing
+        // db records. Without it every row reads as id=0 -> "new insert"
+        // and the full-replace delete-scope wipes every existing row.
+        // That was a real near-miss: a 30k-row sheet without an id column
+        // silently full-rewrites movie_sessions, which is almost never
+        // what the operator means by "I removed a column to test the
+        // rejection path".
+        $required = ['id', 'caption_type', 'session_date', 'session_time_display'];
         $missing = [];
         foreach ($required as $col) {
             if (!isset($idx[$col])) $missing[] = $col;

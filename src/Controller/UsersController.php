@@ -989,11 +989,19 @@ class UsersController extends AppController
                 $nextSessionText = $dt->format('D') . ' · ' . $dt->format('g:i A');
             }
 
+            // Same OC+Subtitled-only filter as getRealUpcomingSessions -
+            // the saved-movies grid surfaces caption-type badges per
+            // title, so showing CC/AD/SS badges here would leak the
+            // hidden caption types back into the dashboard.
             $captionTypes = $movieSessions->find()
                 ->select(['caption_type'])
                 ->where([
                     'movie_id' => $movie->id,
                     'session_start >=' => date('Y-m-d H:i:s'),
+                    'OR' => [
+                        ['caption_type LIKE' => '%Open Captions%'],
+                        ['caption_type LIKE' => '%English Subtitles%'],
+                    ],
                 ])
                 ->distinct(['caption_type'])
                 ->all()
@@ -1027,10 +1035,21 @@ class UsersController extends AppController
             $movieSessionsTable = FactoryLocator::get('Table')->get('MovieSessions');
             $moviesTable = FactoryLocator::get('Table')->get('Movies');
 
+            // Per client (May 2026): only Open Captions + English Subtitles
+            // are surfaced as user-facing caption types. CC / Audio
+            // Description / Sensory Screening still get scraped + stored
+            // but mustn't appear on the dashboard until Sharon/Ian flip
+            // them back on. caption_type strings come from scrapers with
+            // varying phrasings ("Open Captions", "OC", "English Subtitles",
+            // "Subtitled") so we LIKE-match the substring.
             $query = $movieSessionsTable->find()
                 ->contain(['Movies', 'CinemaSources'])
                 ->where([
                     'MovieSessions.session_start >=' => date('Y-m-d H:i:s'),
+                    'OR' => [
+                        ['MovieSessions.caption_type LIKE' => '%Open Captions%'],
+                        ['MovieSessions.caption_type LIKE' => '%English Subtitles%'],
+                    ],
                 ])
                 ->orderByAsc('MovieSessions.session_start')
                 ->limit($limit);

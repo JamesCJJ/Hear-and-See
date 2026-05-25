@@ -398,10 +398,10 @@ class ApiController extends AppController
         $cinemaIds  = [];
         foreach ($savedCinemaRows as $r) {
             if (!empty($r->cinema_source)) {
+                // Scraped address already ends with state code - skip the
+                // " · STATE" tail or saved-cinema labels read "..., VIC · VIC".
                 $loc = trim((string)$r->cinema_source->address);
-                if ((string)$r->cinema_source->state_code !== '') {
-                    $loc .= ' · ' . (string)$r->cinema_source->state_code;
-                }
+                if ($loc === '') $loc = (string)$r->cinema_source->state_code;
                 $cinemaList[] = [
                     'cinema_id' => (int)$r->cinema_source->id,
                     'name'      => (string)$r->cinema_source->cinema_name,
@@ -411,7 +411,16 @@ class ApiController extends AppController
             }
         }
 
-        $conds = ['session_start >=' => date('Y-m-d H:i:s')];
+        // Per client (May 2026): only Open Captions + English Subtitles
+        // are surfaced to customers. Same gate used by the dashboard
+        // upcoming-sessions builder and saved-movies caption badges.
+        $captionGate = [
+            'OR' => [
+                ['caption_type LIKE' => '%Open Captions%'],
+                ['caption_type LIKE' => '%English Subtitles%'],
+            ],
+        ];
+        $conds = ['session_start >=' => date('Y-m-d H:i:s')] + $captionGate;
         if ($cinemaIds) {
             $conds['cinema_source_id IN'] = $cinemaIds;
         }
@@ -424,7 +433,7 @@ class ApiController extends AppController
         if (!$rows->count()) {
             $rows = $movieSessions->find()
                 ->contain(['Movies', 'CinemaSources'])
-                ->where(['session_start >=' => date('Y-m-d H:i:s')])
+                ->where(['session_start >=' => date('Y-m-d H:i:s')] + $captionGate)
                 ->orderByAsc('session_start')
                 ->limit(5)
                 ->all();
@@ -684,10 +693,22 @@ class ApiController extends AppController
             ->orderByAsc('chain')
             ->disableHydration();
 
+        // Friendly labels for chain names that read as CamelCase in the
+        // db. Stored value stays as-is so existing URLs / filter params
+        // / scraper rows keep working - only the display label is munged
+        // for the dropdown. Keep this map tiny: most chains (Event,
+        // Hoyts, Palace, Village, Independent) are already one word.
+        $labelOverrides = [
+            'MovingStory' => 'Moving Story',
+        ];
+
         $out = [];
         foreach ($rows as $r) {
             $name = (string)$r['chain'];
-            $out[] = ['value' => $name, 'label' => $name];
+            $out[] = [
+                'value' => $name,
+                'label' => $labelOverrides[$name] ?? $name,
+            ];
         }
         return $this->json(200, $out);
     }
@@ -1419,6 +1440,13 @@ class ApiController extends AppController
             ->where([
                 'session_start <'  => $now,
                 'session_start >=' => $cut,
+                // Per client (May 2026): hide CC / Audio Description /
+                // Sensory Screening from the customer history view too -
+                // same gate as the dashboard upcoming list.
+                'OR' => [
+                    ['caption_type LIKE' => '%Open Captions%'],
+                    ['caption_type LIKE' => '%English Subtitles%'],
+                ],
             ])
             ->orderByDesc('session_start')
             ->limit(50);

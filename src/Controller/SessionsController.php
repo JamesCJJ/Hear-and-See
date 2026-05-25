@@ -276,6 +276,37 @@ class SessionsController extends AppController
             // they're exempt - empty there means "any caption".
             $hasNarrowingFilter = $movieSlugFilter !== '' || !empty($cinemaFilter);
 
+            // Per client (May 2026): every /sessions/ embed (bare landing,
+            // home search redirect, movie-detail iframe) must wait for a
+            // cinema selection before showing rows. Single condition - if
+            // no cinema is chosen, prompt; otherwise filter normally (movie
+            // slug + other filters intersect on top). The movie-detail page
+            // gets the same Specific cinema dropdown so the user can pick
+            // there without leaving the page.
+            $awaitCinema = empty($cinemaFilter);
+            if ($awaitCinema) {
+                $this->set(compact('awaitCinema'));
+                $this->set([
+                    'sessionGroups'    => [],
+                    'dateOptions'      => [],
+                    'dateFilter'       => $today,
+                    'states'           => [],
+                    'cinemasList'      => [],
+                    'q'                => $q ?? '',
+                    'stateFilter'      => $stateFilter ?? '',
+                    'cinemaFilter'     => [],
+                    'chainFilter'      => $chainFilter ?? [],
+                    'captionFilter'    => $captionFilter ?? [],
+                    'hasMore'          => false,
+                    'currentPage'      => 1,
+                    'perPage'          => 0,
+                    'totalMoviesAll'   => 0,
+                    'totalSessionsAll' => 0,
+                ]);
+                $this->set('embedResultCount', 0);
+                return;
+            }
+
             // Decide pagination mode up front because the new two-pass query
             // path (paginated) needs to know perPage/page before fetching
             // anything. The single-query path (movie detail, homepage strip,
@@ -454,7 +485,11 @@ class SessionsController extends AppController
                     $cinema  = $cGroup['cinema'];
                     $address = (string)($cinema->address ?? '');
                     $state   = (string)($cinema->state_code ?? '');
-                    $location = trim(implode(', ', array_filter([$address, $state])));
+                    // The scraped address already ends with the state code
+                    // (and usually the postcode) for every chain we track,
+                    // so the old implode produced "..., VIC, 3122, VIC".
+                    // Fall back to state_code only when the address is blank.
+                    $location = trim($address) !== '' ? trim($address) : $state;
 
                     $slots = [];
                     $today    = date('Y-m-d');
