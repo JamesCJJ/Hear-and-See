@@ -1,65 +1,104 @@
-# CakePHP Application Skeleton
+# CinemaAccess (Hear and See – HAS Captions)
 
-![Build Status](https://github.com/cakephp/app/actions/workflows/ci.yml/badge.svg?branch=5.x)
-[![Total Downloads](https://img.shields.io/packagist/dt/cakephp/app.svg?style=flat-square)](https://packagist.org/packages/cakephp/app)
-[![PHPStan](https://img.shields.io/badge/PHPStan-level%208-brightgreen.svg?style=flat-square)](https://github.com/phpstan/phpstan)
+Live demo: https://staging.hearandsee.com.au/
 
-A skeleton for creating applications with [CakePHP](https://cakephp.org) 5.x.
+CinemaAccess is a web app that helps people find **accessible cinema sessions** across Australia — including **Open Captions (OC)** and **Subtitled** sessions — by aggregating session data and making it searchable by movie, date, and location.
 
-The framework source code can be found here: [cakephp/cakephp](https://github.com/cakephp/cakephp).
+## Key Features
 
-## Installation
+- **Browse accessible movies**: a movie catalogue with accessible session indicators.
+- **Search & filter**: filter movies/sessions by title query, caption type, date, state, and cinema.
+- **Movie details page**: see upcoming sessions, cinemas, and caption types for a single movie.
+- **Cinemas & sessions listings**: dedicated pages for `/cinemas` and `/sessions`.
+- **User accounts**: register/login, password reset, and a user dashboard.
+- **Saved items & alerts**: save movies and manage dashboard alerts.
+- **Admin dashboard**: manage site content and sessions via `/admin/*` routes.
+- **Poster fallback**: optional TMDB integration for resolving missing poster URLs.
+- **Spam protection**: Google reCAPTCHA support for auth and contact forms.
 
-1. Download [Composer](https://getcomposer.org/doc/00-intro.md) or update `composer self-update`.
-2. Run `php composer.phar create-project --prefer-dist cakephp/app [app_name]`.
+## Technologies Used
 
-If Composer is installed globally, run
+- **Backend**: PHP 8.2+, CakePHP 5.x
+- **Database**: MySQL / MariaDB (schema SQL files included)
+- **Dependency management**: Composer
+- **Frontend**: Server-rendered CakePHP templates (HTML/CSS/JS)
+- **External services (optional)**:
+  - Google reCAPTCHA (login/register/contact)
+  - TMDB API (poster lookup fallback)
+
+## Setup / Installation (Local)
+
+### Prerequisites
+
+- PHP **8.2+**
+- Composer
+- MySQL or MariaDB
+
+### Install dependencies
 
 ```bash
-composer create-project --prefer-dist cakephp/app
+composer install
 ```
 
-In case you want to use a custom app dir name (e.g. `/myapp/`):
+### Configure local settings
+
+This project uses `config/app_local.php` for local overrides and credentials.
+
+1. Copy the example config:
 
 ```bash
-composer create-project --prefer-dist cakephp/app myapp
+cp config/app_local.example.php config/app_local.php
 ```
 
-You can now either use your machine's webserver to view the default home page, or start
-up the built-in webserver with:
+2. Update database + service settings inside `config/app_local.php`:
+   - **Datasources**: your local MySQL credentials (or set `DATABASE_URL`)
+   - **Recaptcha**: `siteKey` and `secretKey` (optional)
+   - **Tmdb**: `bearerToken` or `apiKey` (optional)
+   - **Contact.adminEmail**: where contact form submissions should go (optional)
+
+### Create the database schema
+
+SQL schema files are provided under `config/schema/`. Import them into your database in this order (adjust as needed for your environment):
+
+- `config/schema/users.sql`
+- `config/schema/sessions.sql`
+- `config/schema/event_scraper.sql`
+- `config/schema/fit3048_event_only_addon.sql` (adds scraper tables; see file header notes)
+- `config/schema/i18n.sql` (optional)
+
+Example (MySQL):
+
+```bash
+mysql -u <user> -p <database_name> < config/schema/users.sql
+mysql -u <user> -p <database_name> < config/schema/sessions.sql
+mysql -u <user> -p <database_name> < config/schema/event_scraper.sql
+mysql -u <user> -p <database_name> < config/schema/fit3048_event_only_addon.sql
+```
+
+### Run the app
 
 ```bash
 bin/cake server -p 8765
 ```
 
-Then visit `http://localhost:8765` to see the welcome page.
+Open `http://localhost:8765`.
 
-## Demo app
+## Visuals
 
-Check out the [5.x-demo branch](https://github.com/cakephp/app/tree/5.x-demo), which contains demo migrations and a seeder.
-See the [README](https://github.com/cakephp/app/blob/5.x-demo/README.md) on how to get it running.
+- **Logo**: `webroot/img/hearandsee_logo.png`
+- **UI screenshot/GIF (recommended)**: add a screenshot (e.g. `docs/screenshot.png`) and embed it here:
 
-## Update
+```md
+![CinemaAccess homepage](docs/screenshot.png)
+```
 
-Since this skeleton is a starting point for your application and various files
-would have been modified as per your needs, there isn't a way to provide
-automated upgrades, so you have to do any updates manually.
+## Useful Routes (Quick Reference)
 
-## Configuration
-
-Read and edit the environment specific `config/app_local.php` and set up the
-`'Datasources'` and any other configuration relevant for your application.
-Other environment agnostic settings can be changed in `config/app.php`.
-
-### Contact form
-
-- Page: `/contact` (also linked from the home page as **Contact**).
-- **reCAPTCHA**: uses the same keys as login/register (`Recaptcha` in `app_local.php`).
-- **Email**: set `Contact.adminEmail` in `app_local.php` (or env `CONTACT_ADMIN_EMAIL`) to the address that should receive messages. Configure `EmailTransport` / `Email` in `app_local.php` for SMTP if needed.
-- If no admin email is set or sending fails, the message is logged to `logs/contact.log`.
-
-## Layout
-
-The app skeleton uses [Milligram](https://milligram.io/) (v1.3) minimalist CSS
-framework by default. You can, however, replace it with any other library or
-custom styles.
+- **Home**: `/`
+- **Movies**: `/movies` and `/movies/{slug}`
+- **Cinemas**: `/cinemas`
+- **Sessions**: `/sessions`
+- **Auth**: `/login`, `/register`, `/reset-password/*`
+- **Dashboard**: `/dashboard`
+- **Admin**: `/admin/dashboard`, `/admin/content`, `/admin/sessions`
+- **Contact**: `/contact`
